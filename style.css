@@ -572,7 +572,7 @@ body{background:#dde4ec}
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
-.login-screen { background: linear-gradient(160deg, var(--navy) 0%, var(--navy-2) 60%, #21153f 100%); }
+.login-screen { background: linear-gradient(160deg, #241a3f 0%, #34215f 60%, #171126 100%); }
 .landing-screen { overflow: hidden; }
 .landing-bg {
   position: absolute;
