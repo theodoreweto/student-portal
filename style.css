@@ -779,6 +779,14 @@ body{background:#dde4ec}
   .dh-detail-grid{grid-template-columns:1fr}
 }
 
+@media(min-width:1024px){
+  .sidebar{transform:translateX(0);max-width:none;box-shadow:none}
+  .hamburger{display:none}
+  .overlay{display:none}
+  .topbar{max-width:none;margin-left:280px;padding-right:24px;padding-left:24px}
+  .main{max-width:1280px;margin-left:280px;margin-right:auto;padding:26px 30px 56px}
+}
+
 .profile-edit-card{max-width:760px;padding:24px}
 .profile-edit-photo{display:flex;align-items:center;gap:22px;padding-bottom:22px;border-bottom:1px solid var(--border)}
 .profile-edit-photo-actions{width:100%;max-width:320px}

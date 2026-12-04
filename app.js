@@ -392,6 +392,9 @@ function defaultAttendance(baseWeek) {
         hamburger.addEventListener('click', function () {
         sidebar.classList.contains('open') ? closeSidebar() : openSidebar(); });
         overlay.addEventListener('click', closeSidebar);
+        window.addEventListener('resize', function() {
+          if (window.matchMedia('(min-width: 1024px)').matches) closeSidebar();
+        });
 
         /* ============ AUTH ============ */
         function attemptLogin() {
