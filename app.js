@@ -4,42 +4,54 @@ document.addEventListener('DOMContentLoaded', function() {
 'use strict';
 
 /* ============ STORAGE ============ */
-var KEY = 'presec_portal_v3';
-var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-var FULL_DAYS = { Mon:'Monday', Tue:'Tuesday', Wed:'Wednesday', Thu:'Thursday',
-Fri:'Friday' };
-
+var KEY = 'ati_student_portal_demo_v1';
+var HOUSE_COLOURS = {
+  Axorlu: { name:'Green', value:'#15803d' },
+  Gbordzo: { name:'Blue', value:'#2563eb' },
+  Wenya: { name:'Yellow', value:'#a16207' },
+  Tamaklo: { name:'Red', value:'#dc2626' }
+};
 function defaultTimetable() {
-var base = [
-{ time:'07:30–08:10', subject:'Core Mathematics', teacher:'Mr. Owusu-Ansah',
-room:'B / Rm 12' },
-{ time:'08:10–08:50', subject:'English Language', teacher:'Mrs. Adjei', room:'A / Rm 8' },
-{ time:'08:50–09:30', subject:'Integrated Science', teacher:'Mr. Boateng',
-room:'Lab 2' },
-{ time:'09:30–10:10', subject:'Physics', teacher:'Mr. Yeboah', room:'Lab 1' },
-{ time:'10:10–10:30', subject:'Break', type:'break', room:'—' },
-{ time:'10:30–11:10', subject:'Chemistry', teacher:'Mrs. Amankwah', room:'Lab 3'
-},
-{ time:'11:10–11:50', subject:'Social Studies', teacher:'Mr. Frimpong', room:'Rm 5' },
-{ time:'11:50–12:30', subject:'Lunch', type:'break', room:'—' },
-{ time:'12:30–13:10', subject:'Biology', teacher:'Ms. Darko', room:'Lab 4' },
-{ time:'13:10–13:50', subject:'Elective Mathematics', teacher:'Mr. Owusu-Ansah',
-room:'B / Rm 12' }
+var slots = [
+  { time:'07:30–08:45' },
+  { time:'08:45–09:30', subject:'Breakfast', type:'break' },
+  { time:'09:30–10:45' },
+  { time:'10:45–12:00' },
+  { time:'12:00–12:50', subject:'Lunch', type:'break' },
+  { time:'12:50–14:05' },
+  { time:'14:05–15:20' },
+  { time:'15:20–15:30', subject:'Pack-up and dismissal', type:'close' }
 ];
-function vary(swaps) {
-return base.map(function (p, i) {
-var c = Object.assign({}, p);
-if (swaps[i]) { c.subject = swaps[i].s; c.teacher = swaps[i].t; }
-return c;
-});
+var subjects = {
+  'Core Mathematics': { teacher:'Mr. Owusu-Ansah', room:'B / Rm 12' },
+  'English Language': { teacher:'Mrs. Adjei', room:'A / Rm 8' },
+  'Integrated Science': { teacher:'Mr. Boateng', room:'Lab 2' },
+  'Physics': { teacher:'Mr. Yeboah', room:'Lab 1' },
+  'Chemistry': { teacher:'Mrs. Amankwah', room:'Lab 3' },
+  'Social Studies': { teacher:'Mr. Frimpong', room:'Rm 5' },
+  'Biology': { teacher:'Ms. Darko', room:'Lab 4' },
+  'Elective Mathematics': { teacher:'Mr. Owusu-Ansah', room:'B / Rm 12' }
+};
+function buildDay(subjectList) {
+  var subjectIndex = 0;
+  return slots.map(function(slot) {
+    if (slot.type) return Object.assign({}, slot);
+    var subject = subjectList[subjectIndex++];
+    var details = subjects[subject];
+    return {
+      time:slot.time,
+      subject:subject,
+      teacher:details.teacher,
+      room:details.room
+    };
+  });
 }
 return {
-Mon: vary({}),
-Tue: vary({ 0:{s:'Physics',t:'Mr. Yeboah'}, 2:{s:'Chemistry',t:'Mrs. Amankwah'},
-6:{s:'Biology',t:'Ms. Darko'} }),
-Wed: vary({ 3:{s:'Elective Mathematics',t:'Mr. Owusu-Ansah'}, 5:{s:'English Language',t:'Mrs. Adjei'} }),
-Thu: vary({ 1:{s:'Core Mathematics',t:'Mr. Owusu-Ansah'}, 6:{s:'Physics',t:'Mr. Yeboah'} }),
-Fri: vary({ 0:{s:'Integrated Science',t:'Mr. Boateng'}, 5:{s:'Social Studies',t:'Mr. Frimpong'}, 8:{s:'Chemistry',t:'Mrs. Amankwah'} })
+  Mon:buildDay(['Core Mathematics','English Language','Integrated Science','Physics','Chemistry']),
+  Tue:buildDay(['Physics','Core Mathematics','Chemistry','Social Studies','Biology']),
+  Wed:buildDay(['English Language','Integrated Science','Elective Mathematics','Biology','Social Studies']),
+  Thu:buildDay(['Integrated Science','Physics','Social Studies','Chemistry','Core Mathematics']),
+  Fri:buildDay(['Chemistry','Social Studies','Biology','English Language','Elective Mathematics'])
 };
 }
 
@@ -68,12 +80,12 @@ function defaultAttendance(baseWeek) {
     weeks.push({ weekNum: wkNum, rows: rows });
   }
   return weeks;
-} var DEFAULTS={ version: 3,
+} var DEFAULTS={ version: 5,
   session: { loggedIn: false, role: 'student' }, settings: { theme: 'light' ,
   notifications: { fees:true, exams:true, announcements:true, assignments:true
   }, language: 'en' }, profile: { name:'Kwabena Asante', initials:'KA',
-  id:'PRS-2023-0471', pin:'1234',
-  studentId:'PRS-2023-0471',
+  id:'ATI-DEMO-0471', pin:'1234',
+  studentId:'ATI-DEMO-0471',
   admissionDate:'12 Sep 2023',
   course:'General Science',
   programme:'General Science',
@@ -88,17 +100,17 @@ function defaultAttendance(baseWeek) {
   phone:'+233 24 111 2233',
   guardian:'Mr. Yaw Asante',
   guardianPhone:'+233 24 555 0198',
-  email:'kwabena.asante@presec.edu.gh',
-  house:'Aggrey',
-  form:'Form 2 Science · Aggrey House',
+  email:'kwabena.asante@example.com',
+  house:'Axorlu',
+  form:'SHS 2 · General Science',
   avatar:null },
-  term: { name:'Term 2, 2024/2025', week:8, totalWeeks:12 }, stats: {
+  term: { name:'Term 2 · Sample data', week:8, totalWeeks:12, nextExamDate:'' }, stats: {
   average:69.8, attendance:94, rank:15, classSize:48 }, fees: { items: [ {
   id:'tuition', desc:'Tuition & Academic Fees', amount:1500, paid:1500,
-  note:'Paid in full · 05 Jan 2025' }, { id:'boarding', desc:'Boarding & Feeding', amount:600, paid:300, note:'Part payment · 20 Feb 2025' }, {
+  note:'Sample payment record' }, { id:'boarding', desc:'Boarding & Feeding', amount:600, paid:300, note:'Sample part payment' }, {
   id:'pta', desc:'PTA Levy', amount:250, paid:0, note:'Outstanding' }, {
   id:'exam', desc:'Examination Fees', amount:400, paid:0, note:'Outstanding' }
-  ], payments: [ { id:'REC-2025-0091', date:'20 Feb 2025', method:'Mobile Money', amount:300 }, { id:'REC-2025-0043', date:'05 Jan 2025', method:'Bank Transfer', amount:1500 } ] }, grades: [ { subject:'Core Mathematics',
+  ], payments: [ { id:'DEMO-REC-002', date:'Sample date', method:'Mobile Money', amount:300 }, { id:'DEMO-REC-001', date:'Sample date', method:'Bank Transfer', amount:1500 } ] }, grades: [ { subject:'Core Mathematics',
   score:78, ca:26, caMax:30, exam:52, examMax:70, grade:'B2', classAvg:64,
   teacher:'Mr. Owusu-Ansah', comment:'Consistent effort. Work on time management in the exam.' }, { subject:'English Language', score:71, ca:24, caMax:30,
   exam:47, examMax:70, grade:'B2', classAvg:66, teacher:'Mrs. Adjei',
@@ -113,55 +125,60 @@ function defaultAttendance(baseWeek) {
   teacher:'Ms. Darko', comment:'Satisfactory. Diagrams need labelling practice.'
   }, { subject:'Elective Mathematics', score:null, ca:null, caMax:30, exam:null,
   examMax:70, grade:'Pending', classAvg:null, teacher:'Mr. Owusu-Ansah',
-  comment:'Mid-term paper not yet returned.' } ], termHistory: [ { term:'Term 1, 2024/2025', average:68.2, aggregate:14, subjects:[ { subject:'Core Mathematics', score:75 }, { subject:'English Language', score:70 }, {
+  comment:'Mid-term paper not yet returned.' } ], termHistory: [ { term:'Previous term · Sample', average:68.2, aggregate:14, subjects:[ { subject:'Core Mathematics', score:75 }, { subject:'English Language', score:70 }, {
   subject:'Integrated Science', score:79 }, { subject:'Social Studies', score:55
   }, { subject:'Physics', score:71 }, { subject:'Chemistry', score:65 }, {
-  subject:'Biology', score:63 } ]}, { term:'Term 3, 2023/2024', average:65.4,
+  subject:'Biology', score:63 } ]}, { term:'Earlier term · Sample', average:65.4,
   aggregate:17, subjects:[ { subject:'Core Mathematics', score:68 }, {
   subject:'English Language', score:66 }, { subject:'Integrated Science',
   score:74 }, { subject:'Social Studies', score:52 }, { subject:'Physics',
   score:66 }, { subject:'Chemistry', score:60 }, { subject:'Biology', score:61 }
   ]} ], timetable: defaultTimetable(), attendance: defaultAttendance(8),
-  announcements: [ { id:'a1', tag:'Urgent', tagClass:'urgent', when:'2 hours ago', source:'Academic Office', title:'Mid-term examination timetable released', body:'Exams begin Monday 17 March. Collect your personalized timetable from the notice board outside Block B. All students must clear outstanding fees before the first paper.',
-  full:[ 'The Academic Office has released the timetable for the Term 2 mid-term examinations. Examinations will begin on Monday, 17 March 2025 and run through Friday, 28 March 2025.'
-  , 'Each student should collect a personalized copy of their timetable from the notice board outside Block B. Copies will not be issued at the examination hall, and students will not be allowed to enter without a valid timetable slip and student ID card.'
-  , 'Please note that any student with an outstanding fees balance must clear it with the Accounts Office before the first paper. Students with unresolved balances will not be admitted to the examination hall.'
-  , 'All examination rules apply: no mobile phones, no unauthorized materials, and no communication between candidates during the paper. Malpractice will result in immediate disqualification and referral to the Disciplinary Committee.'
-  , 'For clarifications, contact the Academic Office (Block B, Room 1) during working hours.'
-  ], read:false }, { id:'a2', tag:'New', tagClass:'new', when:'Yesterday',
-  source:'Sports Department', title:'Inter-house sports day — 22 March',
-  body:'All students should report to their respective house masters for practice sessions. Athletic events start at 8:00 AM on the main field. Parents are invited.',
-  full:[ 'The annual inter-house sports day will take place on Saturday, 22 March 2025 on the main field. All four houses — Aggrey, Guggisberg, Clark and Rieper — will compete across track and field events.'
-  , 'All students should report to their respective house masters during the week for practice sessions and team selection. Events include the 100m, 200m, 400m, relay races, long jump, high jump, shot put and the traditional inter-house march-past.'
-  , 'Athletic events start at 8:00 AM sharp. Students should arrive by 7:30 AM in their house colours. Parents and guardians are warmly invited to attend and support the students.'
-  , 'Refreshments will be available on the field. Students should bring water bottles and sun protection. The event is expected to end by 3:00 PM.'
-  ], read:false }, { id:'a3', tag:'General', tagClass:'', when:'3 days ago',
-  source:'Health Office', title:'NHIS registration for new students',
-  body:'Students without a valid NHIS card should visit the school nurse (Block A, Room 3) this week. Bring a passport photograph and a copy of your birth certificate.',
-  full:[ 'The school health office is running NHIS registration for all new students this week. The National Health Insurance Scheme card is required for any medical treatment at the school clinic and for off-campus hospital referrals.'
-  , 'Students without a valid NHIS card should visit the school nurse at Block A, Room 3, between 9:00 AM and 3:00 PM on weekdays. Please bring one passport-sized photograph and a photocopy of your birth certificate.'
-  , 'The registration is free for students under 18. Those who already have an NHIS card should present it at the health office for verification and update.'
-  ], read:false }, { id:'a4', tag:'Library', tagClass:'', when:'5 days ago',
-  source:'Library', title:'Extended library hours during exams', body:'The main library will remain open until 9:00 PM on weekdays starting 10 March. Group study rooms can be booked at the front desk.',
-  full:[ 'Starting Monday, 10 March, the main library will remain open until 9:00 PM on weekdays to support students preparing for the mid-term examinations. Normal closing time of 5:00 PM will resume after the examination period.'
-  , 'Group study rooms on the first floor can be booked at the front desk. Each booking is for a maximum of two hours, and rooms may be reserved up to three days in advance.'
-  , 'Students are reminded that library rules still apply after hours: no food or drink, no loud discussion, and all borrowed materials must be returned before closing. The librarian on duty will enforce these rules.'
-  ], read:true }, { id:'a5', tag:'Sports', tagClass:'', when:'1 week ago',
-  source:'Sports Department', title:'Football trials postponed', body:'Football trials for the school team have been postponed to next term. A new date will be communicated in due course.',
-  full:[ 'The football trials for the school team, originally scheduled for Saturday 8 March, have been postponed to next term. The Sports Department apologises for any inconvenience caused.'
-  , 'All registered players should keep training and maintain their fitness levels. A new date for the trials will be communicated through the house masters and the notice board once it is confirmed.'
-  , 'For further information, contact the Sports Department at Block C, Room 2.'
-  ], read:true } ], assignments: [ { id:'as1', subject:'Core Mathematics',
-  title:'Quadratic Equations Worksheet', due:'Tomorrow, 4:00 PM',
+  announcements: [
+  { id:'a1', tag:'Academic', tagClass:'', when:'Sample notice',
+  source:'Academic Office', title:'Assessment timetable',
+  body:'The assessment timetable will be shared here once the school confirms the dates.',
+  full:[ 'Check here for the assessment timetable once the dates have been confirmed.',
+  "For questions, contact the Academic Office through the school's usual channels." ],
+  read:false },
+  { id:'a2', tag:'General', tagClass:'', when:'Sample notice',
+  source:'Sports Department', title:'Sports day information',
+  body:'Details and dates for school sports activities will be posted here when confirmed.',
+  full:[ 'Check this page for updates about school sports activities.',
+  'Dates and arrangements should be confirmed by the school before students make plans.' ],
+  read:false },
+  { id:'a3', tag:'General', tagClass:'', when:'Sample notice',
+  source:'Health Office', title:'Student health services',
+  body:'Check with the school office for current information about student health services.',
+  full:[ 'For current information about student health services, please contact the school office.' ],
+  read:false },
+  { id:'a4', tag:'Library', tagClass:'', when:'Sample notice',
+  source:'Library', title:'Library information',
+  body:'Please check with the library for current opening hours and services.',
+  full:[ 'Opening hours and available services can change during the school year. Check with the library for current information.' ],
+  read:true },
+  { id:'a5', tag:'Sports', tagClass:'', when:'Sample notice',
+  source:'Sports Department', title:'Sports team trials',
+  body:'Trial dates will be posted here once confirmed.',
+  full:[ 'Check this page or contact the Sports Department for confirmed trial dates.' ],
+  read:true }
+  ], assignments: [ { id:'as1', subject:'Core Mathematics',
+  title:'Quadratic Equations Worksheet', due:'Sample deadline · 4:00 PM',
   status:'pending' }, { id:'as2', subject:'English Language',
-  title:'Argumentative Essay — 600 words', due:'Friday, 12:00 PM',
+  title:'Argumentative Essay — 600 words', due:'Sample deadline · Friday, noon',
   status:'pending' }, { id:'as3', subject:'Integrated Science', title:'Practical Report — Titration', due:'Yesterday', status:'overdue' }, { id:'as4',
   subject:'Physics', title:'Projectile Motion Problems', due:'Submitted',
-  status:'submitted' }, { id:'as5', subject:'Chemistry', title:'Organic Chemistry Flashcards', due:'Next week', status:'pending' }, { id:'as6',
+  status:'submitted' }, { id:'as5', subject:'Chemistry',   title:'Organic Chemistry Flashcards', due:'Sample deadline · Next week', status:'pending' }, { id:'as6',
   subject:'Social Studies', title:'Group Presentation — Governance',
   due:'Submitted', status:'submitted' } ] }; function clone(o) { return JSON.parse(JSON.stringify(o)); } function load() { try { var
   r=localStorage.getItem(KEY); if (!r) return null; var p=JSON.parse(r); if (p
-  && p.version===3) {
+  && (p.version===4 || p.version===5)) {
+    if (p.version === 4) {
+      p.version = 5;
+      p.timetable = defaultTimetable();
+      needsStorageMigration = true;
+    }
+    if (p.profile && !p.profile.house) p.profile.house = 'Axorlu';
     if (!Array.isArray(p.attendance) || !p.attendance.length || (p.attendance[0] && typeof p.attendance[0].status === 'string')) {
       p.attendance = defaultAttendance((p.term && p.term.week) ? p.term.week : 8);
     }
@@ -169,17 +186,13 @@ function defaultAttendance(baseWeek) {
   } } catch (e) { console.warn('load failed', e); }
   return null; } function save() { try { localStorage.setItem(KEY,
   JSON.stringify(data)); return true; } catch (e) { console.warn('save failed', e); return false; } } var
-  data=load(); if (!data) { data=clone(DEFAULTS); save(); }
+  needsStorageMigration = false; var data=load(); if (!data) { data=clone(DEFAULTS); save(); } else if (needsStorageMigration) { save(); }
   /*============HELPERS============*/ function $(id) { return document.getElementById(id); } function money(n) { return '₵' +
   Number(n).toFixed(2); } function esc(s) { return String(s).replace(/[&<>"']/g,
   function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
     function balance() { return data.fees.items.reduce(function (s, i) { return s + Math.max(0, i.amount - i.paid); }, 0); }
     function unreadAnn() { return data.announcements.filter(function (a) {
     return !a.read; }).length; }
-    function todayKey() { var d = DAYS[new Date().getDay()]; return (d === 'Sat'
-    || d === 'Sun') ? 'Mon' : d; }
-    function nextExamDate() { var now = new Date(), y = now.getFullYear(); var d
-    = new Date(y, 2, 17); if (d < now) d=new Date(y + 1, 2, 17); return d; }
       function daysUntil(d) { var a=new Date(); a.setHours(0,0,0,0); var b=new
       Date(d); b.setHours(0,0,0,0); return Math.round((b - a) / 86400000); }
       function greetWord() { var h=new Date().getHours(); return h < 12
@@ -196,29 +209,27 @@ function defaultAttendance(baseWeek) {
       iconSvg:'bell', title:a.title, body:a.source + ' · ' + a.when,
       view:'announcement', params:{ id:a.id, from:'notifications' } }); }); if
       (data.settings.notifications.fees && balance()> 0) {
-      n.push({ id:'fee-due', type:'fee', iconSvg:'wallet', cls:'warn', title:'Fees balance: ' + money(balance()), body:'Next installment due 15 March 2025',
+      n.push({ id:'fee-due', type:'fee', iconSvg:'wallet', cls:'warn', title:'Fees balance: ' + money(balance()), body:'Outstanding balance on sample account',
       view:'fees', params:{} });
       }
-      var exam = nextExamDate(), days = daysUntil(exam);
-      if (data.settings.notifications.exams && days >= 0 && days <= 14) {
-        n.push({ id:'exam-count', type:'exam', iconSvg:'doc', cls:'danger',
-        title:'Mid-term exams in ' + days + ' day' + (days===1 ? '' : 's' ),
-        body:'Begins ' + exam.toLocaleDateString('en-GB', { day:'numeric',
-        month:'short', year:'numeric' }), view:'timetable', params:{} }); } if
+      var configuredExamDate = data.term && data.term.nextExamDate;
+      if (data.settings.notifications.exams && configuredExamDate) {
+        var exam = new Date(configuredExamDate + 'T00:00:00');
+        var days = daysUntil(exam);
+        if (!isNaN(exam.getTime()) && days >= 0 && days <= 14) {
+          n.push({ id:'exam-count', type:'exam', iconSvg:'doc', cls:'danger',
+          title:'Exams in ' + days + ' day' + (days===1 ? '' : 's'),
+          body:'Begins ' + exam.toLocaleDateString('en-GB', { day:'numeric',
+          month:'short', year:'numeric' }), view:'timetable', params:{} });
+        }
+      }
+      if
         (data.settings.notifications.assignments) {
         data.assignments.forEach(function (a) { if (a.status==='overdue' )
         n.push({ id:'as-' + a.id, type:'assignment', iconSvg:'warn', cls:'danger',
         title:'Overdue: ' + a.title, body:a.subject + ' · was due ' + a.due, view:'assignments', params:{} }); else if
-        (a.status==='pending' && /tomorrow/i.test(a.due)) n.push({ id:'as-' +
-        a.id, type:'assignment', iconSvg:'pin', cls:'warn', title:'Due soon: ' + a.title, body:a.subject + ' · due ' + a.due, view:'assignments', params:{} }); }); } return n; } function getNextPeriod() {
-        var list=data.timetable[todayKey()] || []; var now=new Date(),
-        nowMin=now.getHours() * 60 + now.getMinutes(); for (var i=0; i <
-        list.length; i++) { var p=list[i]; if (p.type==='break' ) continue; var
-        s=p.time.split('–')[0].split(':'); if (Number(s[0]) * 60 + Number(s[1])>
-        nowMin) return p;
-        }
-        return null;
-        }
+        (a.status==='pending' && /tomorrow/i.test(a.due))         n.push({ id:'as-' +
+        a.id, type:'assignment', iconSvg:'pin', cls:'warn', title:'Due soon: ' + a.title, body:a.subject + ' · due ' + a.due, view:'assignments', params:{} }); }); } return n; }
 
         /* ============ TOAST, MODAL, THEME ============ */
         var toastEl = $('toast'), toastTimer;
@@ -311,7 +322,7 @@ function defaultAttendance(baseWeek) {
             : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
         }
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', t === 'dark' ? '#08141f' : '#0d2b45');
+        if (meta) meta.setAttribute('content', t === 'dark'         ? '#171126' : '#34215f');
         }
 
         var sidebar = $('sidebar'), overlay = $('overlay'), hamburger =
@@ -507,7 +518,7 @@ function defaultAttendance(baseWeek) {
                 var html3 =
                 '<div class="modal-head"> <h2>Payment Successful</h2><button class="modal-close" aria-label="Close">✕</button> </div>' +
                 '<div class="receipt">' +
-                  '<div class="r-head"> <div class="r-school">Presec Boys\' Senior High</div> <div class="r-sub">Official Payment Receipt</div> </div>' +
+                  '<div class="r-head"> <div class="r-school">Anlo Technical Institute</div> <div class="r-sub">Sample receipt · Demo only</div> </div>' +
                   '<div class="r-row"><span class="k">Receipt No.</span><span class="v">' + esc(r.id) + '</span></div>' +
                   '<div class="r-row"><span class="k">Date</span><span class="v">' + esc(r.date) + '</span></div>' +
                   '<div class="r-row"><span class="k">Student</span><span class="v">' + esc(data.profile.name) + '</span></div>' +
@@ -553,7 +564,7 @@ function defaultAttendance(baseWeek) {
                   function printReceipt(r) {
                   var html = '<html> <head> <title>Receipt ' + esc(r.id) + '</title> <style> ' +
  'body{font-family:system-ui,sans-serif;padding:24px;max-width:420px;margin:0 auto;color:#1c2b3a}'+'.h{text-align:center;border-bottom:1px dashed #999;padding-bottom:14px;margin-bottom:14px}'+'.h b{font-size:16px}.h div{font-size:11px;color:#666;margin-top:2px}'+'.row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px}'+'.row .k{color:#666}.row .v{font-weight:600}'+'.tot{border-top:1px dashed #999;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:16px;font-weight:800}'+'.foot{margin-top:24px;text-align:center;font-size:10px;color:#999}'+' </style> </head> <body>' +
-                    '<div class="h"><b>Presec Boys\' Senior High</b> <div>Official Payment Receipt</div> </div>' +
+                    '<div class="h"><b>Anlo Technical Institute</b> <div>Sample receipt · Demo only</div> </div>' +
                     '<div class="row"><span class="k">Receipt No.</span><span class="v">' + esc(r.id) + '</span></div>' +
                     '<div class="row"><span class="k">Date</span><span class="v">' + esc(r.date) + '</span></div>' +
                     '<div class="row"><span class="k">Student</span><span class="v">' + esc(data.profile.name) + '</span></div>' +
@@ -626,6 +637,8 @@ function defaultAttendance(baseWeek) {
                   var p = data.profile || {};
                   var firstName = p.name ? String(p.name).trim().split(' ')[0] : 'Student';
                   var term = data.term || {};
+                  var house = p.house || '';
+                  var houseColor = HOUSE_COLOURS[house] || { name:'', value:'#64748b' };
                   var semesterWeek = term.week
                     ? 'Week ' + term.week + (term.totalWeeks ? ' of ' + term.totalWeeks : '')
                     : 'Semester week unavailable';
@@ -647,6 +660,7 @@ function defaultAttendance(baseWeek) {
                             '<div class="sd-identity-text">' +
                               '<p class="dh-eyebrow">Full name</p>' +
                               '<h2 class="sd-name">' + esc(p.name || 'Student') + '</h2>' +
+                              (house ? '<span class="house-badge" style="--house-color:' + houseColor.value + '"><span class="house-badge-dot" aria-hidden="true"></span>' + esc(house) + ' House · ' + esc(houseColor.name) + '</span>' : '') +
                             '</div>' +
                           '</div>' +
                           '<button type="button" class="btn-primary sd-edit-btn" id="dashEditProfileBtn">Edit profile details</button>' +
@@ -690,11 +704,13 @@ function defaultAttendance(baseWeek) {
 
                         template.forEach(function(slot, idx) {
                         var isBreak = slot.type === 'break';
-                        tableHTML += '<tr' + (isBreak ? ' class="break-row"'
-                          : '' ) + '>' ; tableHTML +='<td class="time-col">' +
+                        var isClosing = slot.type === 'close';
+                        var rowClass = isBreak ? 'break-row' : (isClosing ? 'closing-row' : '');
+                        tableHTML += '<tr' + (rowClass ? ' class="' + rowClass + '"' : '') + '>' ;
+                        tableHTML +='<td class="time-col">' +
                           esc(slot.time) + '</td>' ; days.forEach(function(day)
-                          { var p=data.timetable[day][idx]; if (isBreak) {
-                          tableHTML +='<td>' + (p ? esc(p.subject) : 'Break' )
+                          { var p=data.timetable[day][idx]; if (isBreak || isClosing) {
+                          tableHTML +='<td>' + esc((p && p.subject) || slot.subject)
                           + '</td>' ; } else if (p) { tableHTML +='<td>'
                           + '<div class="subject">' + esc(p.subject) + '</div>'
                           + (p.teacher ? '<div class="teacher">' +
@@ -703,13 +719,16 @@ function defaultAttendance(baseWeek) {
                           + '</td>' ; } else { tableHTML +='<td>-</td>' ; } });
                           tableHTML +='</tr>' ; }); tableHTML
                           +='</tbody></table>' ;
-                          el.innerHTML='<div class="page-head"><h1>Timetable</h1><p>Semester Schedule · '
-                          + esc(data.profile.level) + ' A</p></div>'
-                          + '<p style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">Swipe left/right to view the full week</p>'
+                          el.innerHTML='<div class="page-head timetable-page-head"><div><h1>Weekly timetable</h1><p>Provisional sample schedule · '
+                          + esc(data.profile.form || data.profile.level || '') + '</p></div><button type="button" class="btn-inline timetable-print-btn" id="printTimetable">Print / save as PDF</button></div>'
+                          + '<p class="timetable-note">Five lessons each day, from 7:30 AM to 3:30 PM. Estimated breaks: breakfast 8:45–9:30 AM and lunch 12:00–12:50 PM. This weekly pattern is intended to repeat throughout the semester. Break times are estimates; confirm the school bell schedule before relying on a printed copy.</p>'
+                          + '<p class="timetable-scroll-hint">Swipe left or right to see every day.</p>'
                           + '<div class="timetable-wrapper">' + tableHTML
                           + '</div>'
-                          + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">Timetable may change during examination week. Confirm with your form master.</p>'
-                          ; } function renderGrades() { var el=$('view-grades');
+                          ;
+                    var printButton = $('printTimetable');
+                    if (printButton) printButton.addEventListener('click', function() { window.print(); });
+                    } function renderGrades() { var el=$('view-grades');
                           var tabs='<button class="tab' +
                           (state.gradesTab==='current' ? ' active' : '' )
                           + '" data-tab="current">Current Term</button>' +
@@ -1242,15 +1261,17 @@ function openAnnouncement(id) {
                             var p = data.profile;
                             function row(k, v) { return '<div class="info-row"> <span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + '</span></div>'; }
                             el.innerHTML =
-                            '<div class="page-head"> <h1>My Profile</h1> <p>Student record · view only</p> </div>' +
+                            '<div class="page-head"> <h1>My Profile</h1> <p>Your school and contact details</p> </div>' +
                             '<div class="card"> <div class="profile-top"> <div class="big-av">' + esc(p.initials) + ' </div>' +
-                                '<h2>' + esc(p.name) + '</h2> <p>' + esc(p.form) + '</p> </div>' +
+                                '<h2>' + esc(p.name) + '</h2> <p>' + esc(p.form) + '</p>' +
+                                (p.house ? '<span class="house-badge" style="--house-color:' + (HOUSE_COLOURS[p.house] || { value:'#64748b', name:'' }).value + '"><span class="house-badge-dot" aria-hidden="true"></span>' + esc(p.house) + ' House · ' + esc((HOUSE_COLOURS[p.house] || { name:'' }).name) + '</span>' : '') +
+                              '</div>' +
                               row('Student ID', p.id) + row('Programme',
-                              p.programme) + row('Level', p.level) +
-                              row('House', p.house) + row('Date of Birth',
+                              p.programme) +                                                             row('Level', p.level) +
+                              row('Date of Birth',
                               p.dob) + row('Email', p.email) +
                               row('Guardian', p.guardian) + row('Guardian Phone', p.guardianPhone) + ' </div>' +
-                            '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;"> To correct any information on this page, please see the registrar\'s office in the Admin Block. </p>';
+                            '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">To correct information on this page, please contact the school office.</p>';
                             }
 
                             function renderSettings() {
@@ -1287,12 +1308,12 @@ function openAnnouncement(id) {
                                   + (isParent ? ' checked' : '' )
                                   + '><span class="slider"></span></label></div></div>'
                                   + '<div class="card"><div class="card-head"><h3>PIN</h3></div>'
-                                  + '<p class="settings-note" style="margin-bottom:0;">Your Student ID and PIN are issued by the school after admission. Students cannot change the PIN here; parents and guardians use the same sign-in details to view this portal.</p></div>'
+                                  + '<p class="settings-note" style="margin-bottom:0;">This static preview has no account service. The demo ID and PIN are visible in the source, so never use real credentials here.</p></div>'
                                   + '<div class="card"><div class="card-head"><h3>Data</h3></div>'
                                   + '<p class="settings-note" style="margin-bottom:12px;">Everything is stored locally on this device. Resetting the demo restores default data and clears your payments.</p>'
                                   + '<button id="settingsReset" class="btn-ghost">Reset demo data</button>'
                                   + '<button id="settingsLogout" class="btn-ghost">Log out</button></div>'
-                                  + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">Presec Portal v3.6.0 · ICT Department · Simulated backend</p>'
+                                  + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">Anlo Technical Institute · Demo preview · Data stored in this browser</p>'
                                   ; el.querySelectorAll('[data-pref]').forEach(function
                                   (cb) { cb.addEventListener('change', function
                                   () {
