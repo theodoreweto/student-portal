@@ -582,7 +582,7 @@ body{background:#dde4ec}
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  opacity: 0.32;
+  opacity: 0.55;
   z-index: 0;
 }
 .landing-overlay {
@@ -594,7 +594,7 @@ body{background:#dde4ec}
 .landing-card {
   width: 100%;
   max-width: 460px;
-  background: rgba(16,27,40,0.35);
+  background: rgba(16,27,40,0.88);
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: 14px;
   padding: 32px 24px;
