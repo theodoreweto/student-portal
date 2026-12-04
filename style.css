@@ -582,13 +582,15 @@ body{background:#dde4ec}
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  opacity: 0.8;
+  opacity: 1;
   z-index: 0;
 }
 .landing-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(160deg, rgba(24,16,42,0.35) 0%, rgba(52,33,95,0.48) 45%, rgba(16,11,27,0.60) 100%);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(125,94,208,0.16) 0%, rgba(91,63,166,0.10) 54%, rgba(52,33,95,0.22) 100%),
+    linear-gradient(160deg, rgba(52,33,95,0.12) 0%, rgba(52,33,95,0.18) 55%, rgba(23,17,38,0.24) 100%);
   z-index: 1;
 }
 .landing-card {
