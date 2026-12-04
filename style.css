@@ -225,25 +225,26 @@ sticky;left: 0;z-index: 9;}
 var(--heading);line-height: 1.2;margin-bottom: 3px;}
 .timetable-table .teacher {font-size: 9.5px;color:
 var(--text-muted);margin-bottom: 4px;}
-.timetable-table .room {font-size: 9px;background: var(--chip);color:
-var(--heading);padding: 2px 5px;border-radius: 4px;display: inline-block;}
 .timetable-table .break-row td {background: var(--amber-soft);color:
 var(--warning);font-weight: 600;font-style: italic;vertical-align: middle;}
 .timetable-table .closing-row td{background:var(--surface-2);color:var(--text-muted);font-weight:600;font-style:italic;vertical-align:middle}
 .timetable-page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.timetable-print-btn{flex:none;margin:0;white-space:nowrap}
+.timetable-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.timetable-export-btn{flex:none;margin:0;white-space:nowrap}
 .timetable-note{margin:0 0 12px;padding:12px 14px;border-left:3px solid var(--navy);background:var(--surface);color:var(--text);font-size:13px;line-height:1.55}
+.timetable-export-note{font-size:11.5px;color:var(--text-muted);margin:0 0 8px}
 .timetable-scroll-hint{display:none;margin:0 0 8px;color:var(--text-muted);font-size:12px}
 @media(max-width:520px){
   .timetable-page-head{flex-direction:column}
-  .timetable-print-btn{width:100%}
+  .timetable-actions{width:100%;flex-direction:column}
+  .timetable-export-btn{width:100%}
   .timetable-scroll-hint{display:block}
 }
 
 @media print{
   @page{size:landscape;margin:12mm}
   body{background:#fff!important;color:#111!important}
-  .topbar,.sidebar,.overlay,.role-banner,.global-back-container,.toast,.page-loader,.timetable-print-btn,.timetable-scroll-hint{display:none!important}
+  .topbar,.sidebar,.overlay,.role-banner,.global-back-container,.toast,.page-loader,.timetable-actions,.timetable-export-note,.timetable-scroll-hint{display:none!important}
   #appShell{display:block!important}
   .main{width:100%;max-width:none;margin:0;padding:0;background:#fff!important}
   .view{display:none!important}
@@ -256,7 +257,7 @@ var(--warning);font-weight: 600;font-style: italic;vertical-align: middle;}
   .timetable-table{width:100%;min-width:0;font-size:9pt;page-break-inside:avoid}
   .timetable-table th,.timetable-table td{position:static!important;padding:7px 5px;color:#111!important;border:1px solid #555}
   .timetable-table th,.timetable-table .time-col,.timetable-table .break-row td,.timetable-table .closing-row td{background:#eee!important}
-  .timetable-table .teacher,.timetable-table .room{color:#222!important;background:#fff!important}
+  .timetable-table .teacher{color:#222!important;background:#fff!important}
 }
 
 .grade-row{padding:11px 0;border-bottom:1px solid

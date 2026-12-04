@@ -23,14 +23,14 @@ var slots = [
   { time:'15:20–15:30', subject:'Pack-up and dismissal', type:'close' }
 ];
 var subjects = {
-  'Core Mathematics': { teacher:'Mr. Owusu-Ansah', room:'B / Rm 12' },
-  'English Language': { teacher:'Mrs. Adjei', room:'A / Rm 8' },
-  'Integrated Science': { teacher:'Mr. Boateng', room:'Lab 2' },
-  'Physics': { teacher:'Mr. Yeboah', room:'Lab 1' },
-  'Chemistry': { teacher:'Mrs. Amankwah', room:'Lab 3' },
-  'Social Studies': { teacher:'Mr. Frimpong', room:'Rm 5' },
-  'Biology': { teacher:'Ms. Darko', room:'Lab 4' },
-  'Elective Mathematics': { teacher:'Mr. Owusu-Ansah', room:'B / Rm 12' }
+  'Core Mathematics': { teacher:'Mr. Owusu-Ansah' },
+  'English Language': { teacher:'Mrs. Adjei' },
+  'Integrated Science': { teacher:'Mr. Boateng' },
+  'Physics': { teacher:'Mr. Yeboah' },
+  'Chemistry': { teacher:'Mrs. Amankwah' },
+  'Social Studies': { teacher:'Mr. Frimpong' },
+  'Biology': { teacher:'Ms. Darko' },
+  'Elective Mathematics': { teacher:'Mr. Owusu-Ansah' }
 };
 function buildDay(subjectList) {
   var subjectIndex = 0;
@@ -41,8 +41,7 @@ function buildDay(subjectList) {
     return {
       time:slot.time,
       subject:subject,
-      teacher:details.teacher,
-      room:details.room
+      teacher:details.teacher
     };
   });
 }
@@ -80,7 +79,7 @@ function defaultAttendance(baseWeek) {
     weeks.push({ weekNum: wkNum, rows: rows });
   }
   return weeks;
-} var DEFAULTS={ version: 7,
+} var DEFAULTS={ version: 8,
   session: { loggedIn: false, role: 'student' }, settings: { theme: 'light' ,
   notifications: { fees:true, exams:true, announcements:true, assignments:true
   }, language: 'en' }, profile: { name:'Kwabena Asante', initials:'KA',
@@ -172,7 +171,7 @@ function defaultAttendance(baseWeek) {
   subject:'Social Studies', title:'Group Presentation — Governance',
   due:'Submitted', status:'submitted' } ] }; function clone(o) { return JSON.parse(JSON.stringify(o)); } function load() { try { var
   r=localStorage.getItem(KEY); if (!r) return null; var p=JSON.parse(r); if (p
-  && (p.version===4 || p.version===5 || p.version===6 || p.version===7)) {
+  && (p.version===4 || p.version===5 || p.version===6 || p.version===7 || p.version===8)) {
     if (p.version === 4) {
       p.version = 5;
       p.timetable = defaultTimetable();
@@ -215,6 +214,21 @@ function defaultAttendance(baseWeek) {
         p.assignments.forEach(function(assignment) {
           if (typeof assignment.due === 'string' && assignment.due.indexOf('Sample deadline') === 0) {
             assignment.due = 'To be confirmed';
+          }
+        });
+      }
+      needsStorageMigration = true;
+    }
+    if (p.version === 7) {
+      p.version = 8;
+      if (p.timetable) {
+        Object.keys(p.timetable).forEach(function(day) {
+          if (Array.isArray(p.timetable[day])) {
+            p.timetable[day].forEach(function(period) {
+              if (period && Object.prototype.hasOwnProperty.call(period, 'room')) {
+                delete period.room;
+              }
+            });
           }
         });
       }
@@ -755,19 +769,55 @@ function defaultAttendance(baseWeek) {
                           + '<div class="subject">' + esc(p.subject) + '</div>'
                           + (p.teacher ? '<div class="teacher">' +
                           esc(p.teacher) + '</div>' : '' )
-                          + '<div class="room">' + esc(p.room) + '</div>'
                           + '</td>' ; } else { tableHTML +='<td>-</td>' ; } });
                           tableHTML +='</tr>' ; }); tableHTML
                           +='</tbody></table>' ;
                           el.innerHTML='<div class="page-head timetable-page-head"><div><h1>Weekly timetable</h1><p>Weekly schedule · '
-                          + esc(data.profile.form || data.profile.level || '') + '</p></div><button type="button" class="btn-inline timetable-print-btn" id="printTimetable">Print / save as PDF</button></div>'
+                          + esc(data.profile.form || data.profile.level || '') + '</p></div><div class="timetable-actions"><button type="button" class="btn-inline timetable-export-btn" id="downloadTimetableCsv">Download CSV</button><button type="button" class="btn-inline timetable-export-btn" id="printTimetable">Save as PDF</button></div></div>'
                           + '<p class="timetable-note">Five lessons each day, from 7:30 AM to 3:30 PM. Estimated breaks: breakfast 8:45–9:30 AM and lunch 12:00–12:50 PM. This weekly pattern is intended to repeat throughout the semester. Break times are estimates; confirm the school bell schedule before relying on a printed copy.</p>'
+                          + '<p class="timetable-export-note">CSV downloads directly. To download a PDF, choose Save as PDF in the print dialog.</p>'
                           + '<p class="timetable-scroll-hint">Swipe left or right to see every day.</p>'
                           + '<div class="timetable-wrapper">' + tableHTML
                           + '</div>'
                           ;
                     var printButton = $('printTimetable');
                     if (printButton) printButton.addEventListener('click', function() { window.print(); });
+                    var csvButton = $('downloadTimetableCsv');
+                    if (csvButton) csvButton.addEventListener('click', function() {
+                      if (!window.Blob || !window.URL || typeof URL.createObjectURL !== 'function') {
+                        toast('CSV download is not supported in this browser.');
+                        return;
+                      }
+                      var csvRows = [['Time','Monday','Tuesday','Wednesday','Thursday','Friday']];
+                      template.forEach(function(slot, idx) {
+                        var row = [slot.time];
+                        days.forEach(function(day) {
+                          var period = data.timetable[day][idx];
+                          var value = '';
+                          if (slot.type === 'break' || slot.type === 'close') {
+                            value = (period && period.subject) || slot.subject || '';
+                          } else if (period) {
+                            value = [period.subject, period.teacher]
+                              .filter(Boolean).join(' · ');
+                          }
+                          row.push(value);
+                        });
+                        csvRows.push(row);
+                      });
+                      var csv = '\uFEFF' + csvRows.map(function(row) {
+                        return row.map(function(value) {
+                          return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
+                        }).join(',');
+                      }).join('\r\n');
+                      var url = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+                      var download = document.createElement('a');
+                      download.href = url;
+                      download.download = 'ATI-weekly-timetable.csv';
+                      document.body.appendChild(download);
+                      download.click();
+                      download.remove();
+                      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+                    });
                     } function renderGrades() { var el=$('view-grades');
                           var tabs='<button class="tab' +
                           (state.gradesTab==='current' ? ' active' : '' )
@@ -1246,8 +1296,7 @@ function openAnnouncement(id) {
                             (p.teacher && p.teacher.toLowerCase().indexOf(q) !==
                             -1)) {
                             (groups['Timetable · ' + day] = groups['Timetable · ' + day] || []).push({
-                            title: p.subject, meta: p.time + ' · ' + p.room +
-                            (p.teacher ? ' · ' + p.teacher : ''),
+                            title: p.subject, meta: [p.time, p.teacher].filter(Boolean).join(' · '),
                             action: function () { switchView('timetable'); }
                             });
                             }
