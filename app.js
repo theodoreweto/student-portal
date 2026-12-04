@@ -80,12 +80,12 @@ function defaultAttendance(baseWeek) {
     weeks.push({ weekNum: wkNum, rows: rows });
   }
   return weeks;
-} var DEFAULTS={ version: 5,
+} var DEFAULTS={ version: 7,
   session: { loggedIn: false, role: 'student' }, settings: { theme: 'light' ,
   notifications: { fees:true, exams:true, announcements:true, assignments:true
   }, language: 'en' }, profile: { name:'Kwabena Asante', initials:'KA',
-  id:'ATI-DEMO-0471', pin:'1234',
-  studentId:'ATI-DEMO-0471',
+  id:'ATI-0471', pin:'1234',
+  studentId:'ATI-0471',
   admissionDate:'12 Sep 2023',
   course:'General Science',
   programme:'General Science',
@@ -104,13 +104,13 @@ function defaultAttendance(baseWeek) {
   house:'Axorlu',
   form:'SHS 2 · General Science',
   avatar:null },
-  term: { name:'Term 2 · Sample data', week:8, totalWeeks:12, nextExamDate:'' }, stats: {
+  term: { name:'Term 2', week:8, totalWeeks:12, nextExamDate:'' }, stats: {
   average:69.8, attendance:94, rank:15, classSize:48 }, fees: { items: [ {
   id:'tuition', desc:'Tuition & Academic Fees', amount:1500, paid:1500,
-  note:'Sample payment record' }, { id:'boarding', desc:'Boarding & Feeding', amount:600, paid:300, note:'Sample part payment' }, {
+  note:'Payment received' }, { id:'boarding', desc:'Boarding & Feeding', amount:600, paid:300, note:'Part payment' }, {
   id:'pta', desc:'PTA Levy', amount:250, paid:0, note:'Outstanding' }, {
   id:'exam', desc:'Examination Fees', amount:400, paid:0, note:'Outstanding' }
-  ], payments: [ { id:'DEMO-REC-002', date:'Sample date', method:'Mobile Money', amount:300 }, { id:'DEMO-REC-001', date:'Sample date', method:'Bank Transfer', amount:1500 } ] }, grades: [ { subject:'Core Mathematics',
+  ], payments: [ { id:'REC-002', date:'Date not recorded', method:'Mobile Money', amount:300 }, { id:'REC-001', date:'Date not recorded', method:'Bank Transfer', amount:1500 } ] }, grades: [ { subject:'Core Mathematics',
   score:78, ca:26, caMax:30, exam:52, examMax:70, grade:'B2', classAvg:64,
   teacher:'Mr. Owusu-Ansah', comment:'Consistent effort. Work on time management in the exam.' }, { subject:'English Language', score:71, ca:24, caMax:30,
   exam:47, examMax:70, grade:'B2', classAvg:66, teacher:'Mrs. Adjei',
@@ -125,57 +125,99 @@ function defaultAttendance(baseWeek) {
   teacher:'Ms. Darko', comment:'Satisfactory. Diagrams need labelling practice.'
   }, { subject:'Elective Mathematics', score:null, ca:null, caMax:30, exam:null,
   examMax:70, grade:'Pending', classAvg:null, teacher:'Mr. Owusu-Ansah',
-  comment:'Mid-term paper not yet returned.' } ], termHistory: [ { term:'Previous term · Sample', average:68.2, aggregate:14, subjects:[ { subject:'Core Mathematics', score:75 }, { subject:'English Language', score:70 }, {
+  comment:'Mid-term paper not yet returned.' } ], termHistory: [ { term:'Previous term', average:68.2, aggregate:14, subjects:[ { subject:'Core Mathematics', score:75 }, { subject:'English Language', score:70 }, {
   subject:'Integrated Science', score:79 }, { subject:'Social Studies', score:55
   }, { subject:'Physics', score:71 }, { subject:'Chemistry', score:65 }, {
-  subject:'Biology', score:63 } ]}, { term:'Earlier term · Sample', average:65.4,
+  subject:'Biology', score:63 } ]  }, { term:'Earlier term', average:65.4,
   aggregate:17, subjects:[ { subject:'Core Mathematics', score:68 }, {
   subject:'English Language', score:66 }, { subject:'Integrated Science',
   score:74 }, { subject:'Social Studies', score:52 }, { subject:'Physics',
   score:66 }, { subject:'Chemistry', score:60 }, { subject:'Biology', score:61 }
   ]} ], timetable: defaultTimetable(), attendance: defaultAttendance(8),
   announcements: [
-  { id:'a1', tag:'Academic', tagClass:'', when:'Sample notice',
+  { id:'a1', tag:'Academic', tagClass:'', when:'Date to be confirmed',
   source:'Academic Office', title:'Assessment timetable',
   body:'The assessment timetable will be shared here once the school confirms the dates.',
   full:[ 'Check here for the assessment timetable once the dates have been confirmed.',
   "For questions, contact the Academic Office through the school's usual channels." ],
   read:false },
-  { id:'a2', tag:'General', tagClass:'', when:'Sample notice',
+  { id:'a2', tag:'General', tagClass:'', when:'Date to be confirmed',
   source:'Sports Department', title:'Sports day information',
   body:'Details and dates for school sports activities will be posted here when confirmed.',
   full:[ 'Check this page for updates about school sports activities.',
   'Dates and arrangements should be confirmed by the school before students make plans.' ],
   read:false },
-  { id:'a3', tag:'General', tagClass:'', when:'Sample notice',
+  { id:'a3', tag:'General', tagClass:'', when:'Date to be confirmed',
   source:'Health Office', title:'Student health services',
   body:'Check with the school office for current information about student health services.',
   full:[ 'For current information about student health services, please contact the school office.' ],
   read:false },
-  { id:'a4', tag:'Library', tagClass:'', when:'Sample notice',
+  { id:'a4', tag:'Library', tagClass:'', when:'Date to be confirmed',
   source:'Library', title:'Library information',
   body:'Please check with the library for current opening hours and services.',
   full:[ 'Opening hours and available services can change during the school year. Check with the library for current information.' ],
   read:true },
-  { id:'a5', tag:'Sports', tagClass:'', when:'Sample notice',
+  { id:'a5', tag:'Sports', tagClass:'', when:'Date to be confirmed',
   source:'Sports Department', title:'Sports team trials',
   body:'Trial dates will be posted here once confirmed.',
   full:[ 'Check this page or contact the Sports Department for confirmed trial dates.' ],
   read:true }
   ], assignments: [ { id:'as1', subject:'Core Mathematics',
-  title:'Quadratic Equations Worksheet', due:'Sample deadline · 4:00 PM',
+  title:'Quadratic Equations Worksheet', due:'To be confirmed',
   status:'pending' }, { id:'as2', subject:'English Language',
-  title:'Argumentative Essay — 600 words', due:'Sample deadline · Friday, noon',
+  title:'Argumentative Essay — 600 words', due:'To be confirmed',
   status:'pending' }, { id:'as3', subject:'Integrated Science', title:'Practical Report — Titration', due:'Yesterday', status:'overdue' }, { id:'as4',
   subject:'Physics', title:'Projectile Motion Problems', due:'Submitted',
-  status:'submitted' }, { id:'as5', subject:'Chemistry',   title:'Organic Chemistry Flashcards', due:'Sample deadline · Next week', status:'pending' }, { id:'as6',
+  status:'submitted' }, { id:'as5', subject:'Chemistry',   title:'Organic Chemistry Flashcards', due:'To be confirmed', status:'pending' }, { id:'as6',
   subject:'Social Studies', title:'Group Presentation — Governance',
   due:'Submitted', status:'submitted' } ] }; function clone(o) { return JSON.parse(JSON.stringify(o)); } function load() { try { var
   r=localStorage.getItem(KEY); if (!r) return null; var p=JSON.parse(r); if (p
-  && (p.version===4 || p.version===5)) {
+  && (p.version===4 || p.version===5 || p.version===6 || p.version===7)) {
     if (p.version === 4) {
       p.version = 5;
       p.timetable = defaultTimetable();
+      needsStorageMigration = true;
+    }
+    if (p.version === 5) {
+      p.version = 6;
+      if (p.profile && p.profile.id === 'ATI-DEMO-0471') p.profile.id = 'ATI-0471';
+      if (p.profile && p.profile.studentId === 'ATI-DEMO-0471') p.profile.studentId = 'ATI-0471';
+      needsStorageMigration = true;
+    }
+    if (p.version === 6) {
+      p.version = 7;
+      if (p.term && p.term.name === 'Term 2 · Sample data') p.term.name = 'Term 2';
+      if (p.fees && Array.isArray(p.fees.items)) {
+        p.fees.items.forEach(function(item) {
+          if (item.note === 'Sample payment record') item.note = 'Payment received';
+          if (item.note === 'Sample part payment') item.note = 'Part payment';
+        });
+      }
+      if (p.fees && Array.isArray(p.fees.payments)) {
+        p.fees.payments.forEach(function(payment) {
+          if (payment.id === 'DEMO-REC-002') payment.id = 'REC-002';
+          if (payment.id === 'DEMO-REC-001') payment.id = 'REC-001';
+          if (payment.date === 'Sample date') payment.date = 'Date not recorded';
+        });
+      }
+      if (Array.isArray(p.termHistory)) {
+        p.termHistory.forEach(function(term) {
+          if (term.term === 'Previous term · Sample') term.term = 'Previous term';
+          if (term.term === 'Earlier term · Sample') term.term = 'Earlier term';
+        });
+      }
+      if (Array.isArray(p.announcements)) {
+        p.announcements.forEach(function(announcement) {
+          if (announcement.when === 'Sample notice') announcement.when = 'Date to be confirmed';
+        });
+      }
+      if (Array.isArray(p.assignments)) {
+        p.assignments.forEach(function(assignment) {
+          if (typeof assignment.due === 'string' && assignment.due.indexOf('Sample deadline') === 0) {
+            assignment.due = 'To be confirmed';
+          }
+        });
+      }
       needsStorageMigration = true;
     }
     if (p.profile && !p.profile.house) p.profile.house = 'Axorlu';
@@ -209,7 +251,7 @@ function defaultAttendance(baseWeek) {
       iconSvg:'bell', title:a.title, body:a.source + ' · ' + a.when,
       view:'announcement', params:{ id:a.id, from:'notifications' } }); }); if
       (data.settings.notifications.fees && balance()> 0) {
-      n.push({ id:'fee-due', type:'fee', iconSvg:'wallet', cls:'warn', title:'Fees balance: ' + money(balance()), body:'Outstanding balance on sample account',
+      n.push({ id:'fee-due', type:'fee', iconSvg:'wallet', cls:'warn', title:'Fees balance: ' + money(balance()), body:'Review your account balance in Fees & Payments.',
       view:'fees', params:{} });
       }
       var configuredExamDate = data.term && data.term.nextExamDate;
@@ -471,7 +513,6 @@ function defaultAttendance(baseWeek) {
                 '<input inputmode="numeric" maxlength="1" aria-label="PIN digit 3">' +
                 '<input inputmode="numeric" maxlength="1" aria-label="PIN digit 4">' +
                 '</div>' +
-              '<div class="secure-note"><span class="secure-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Demo PIN is <strong>1234</strong></div>' +
               '<button id="gwPay" class="btn-primary" style="margin-top:18px;">Pay ' + money(gw.amount) + '</button>'
               +
               '<button id="gwBack" class="btn-ghost" style="margin-top:8px;">Back</button>';
@@ -518,7 +559,7 @@ function defaultAttendance(baseWeek) {
                 var html3 =
                 '<div class="modal-head"> <h2>Payment Successful</h2><button class="modal-close" aria-label="Close">✕</button> </div>' +
                 '<div class="receipt">' +
-                  '<div class="r-head"> <div class="r-school">Anlo Technical Institute</div> <div class="r-sub">Sample receipt · Demo only</div> </div>' +
+                  '<div class="r-head"> <div class="r-school">Anlo Technical Institute</div> <div class="r-sub">Payment Receipt</div> </div>' +
                   '<div class="r-row"><span class="k">Receipt No.</span><span class="v">' + esc(r.id) + '</span></div>' +
                   '<div class="r-row"><span class="k">Date</span><span class="v">' + esc(r.date) + '</span></div>' +
                   '<div class="r-row"><span class="k">Student</span><span class="v">' + esc(data.profile.name) + '</span></div>' +
@@ -564,7 +605,7 @@ function defaultAttendance(baseWeek) {
                   function printReceipt(r) {
                   var html = '<html> <head> <title>Receipt ' + esc(r.id) + '</title> <style> ' +
  'body{font-family:system-ui,sans-serif;padding:24px;max-width:420px;margin:0 auto;color:#1c2b3a}'+'.h{text-align:center;border-bottom:1px dashed #999;padding-bottom:14px;margin-bottom:14px}'+'.h b{font-size:16px}.h div{font-size:11px;color:#666;margin-top:2px}'+'.row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px}'+'.row .k{color:#666}.row .v{font-weight:600}'+'.tot{border-top:1px dashed #999;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:16px;font-weight:800}'+'.foot{margin-top:24px;text-align:center;font-size:10px;color:#999}'+' </style> </head> <body>' +
-                    '<div class="h"><b>Anlo Technical Institute</b> <div>Sample receipt · Demo only</div> </div>' +
+                    '<div class="h"><b>Anlo Technical Institute</b> <div>Payment Receipt</div> </div>' +
                     '<div class="row"><span class="k">Receipt No.</span><span class="v">' + esc(r.id) + '</span></div>' +
                     '<div class="row"><span class="k">Date</span><span class="v">' + esc(r.date) + '</span></div>' +
                     '<div class="row"><span class="k">Student</span><span class="v">' + esc(data.profile.name) + '</span></div>' +
@@ -572,7 +613,6 @@ function defaultAttendance(baseWeek) {
                     '<div class="row"><span class="k">Method</span><span class="v">' + esc(r.method) + '</span></div>' +
                     '<div class="tot"><span>Amount Paid</span><span>' +
                         money(r.amount) + '</span></div>' +
-                    '<div class="foot">This is a computer-generated demo receipt.</div>' +
                     '</body> </html>';
                   var w = window.open('', '_blank', 'width=460,height=620');
                   if (!w) { toast('Allow pop-ups to print'); return; }
@@ -583,7 +623,7 @@ function defaultAttendance(baseWeek) {
                   }
 
                   function resetDemo() {
-                  if (!confirm('Reset all demo data? This clears payments, read states, and settings.')) return;
+                  if (!confirm('Reset all portal data? This clears payments, read states, and settings.')) return;
                   data = clone(DEFAULTS);
                   data.session.loggedIn = true;
                   save();
@@ -592,7 +632,7 @@ function defaultAttendance(baseWeek) {
                   renderAll();
                   navHistory = [];
                   switchView('dashboard', 'dashboard');
-                  toast('Demo data restored');
+                  toast('Portal data restored');
                   }
 
                   /* ============ STATE + RENDERERS ============ */
@@ -719,7 +759,7 @@ function defaultAttendance(baseWeek) {
                           + '</td>' ; } else { tableHTML +='<td>-</td>' ; } });
                           tableHTML +='</tr>' ; }); tableHTML
                           +='</tbody></table>' ;
-                          el.innerHTML='<div class="page-head timetable-page-head"><div><h1>Weekly timetable</h1><p>Provisional sample schedule · '
+                          el.innerHTML='<div class="page-head timetable-page-head"><div><h1>Weekly timetable</h1><p>Weekly schedule · '
                           + esc(data.profile.form || data.profile.level || '') + '</p></div><button type="button" class="btn-inline timetable-print-btn" id="printTimetable">Print / save as PDF</button></div>'
                           + '<p class="timetable-note">Five lessons each day, from 7:30 AM to 3:30 PM. Estimated breaks: breakfast 8:45–9:30 AM and lunch 12:00–12:50 PM. This weekly pattern is intended to repeat throughout the semester. Break times are estimates; confirm the school bell schedule before relying on a printed copy.</p>'
                           + '<p class="timetable-scroll-hint">Swipe left or right to see every day.</p>'
@@ -1307,13 +1347,10 @@ function openAnnouncement(id) {
                                   + '<label class="switch"><input type="checkbox" id="parentToggle"'
                                   + (isParent ? ' checked' : '' )
                                   + '><span class="slider"></span></label></div></div>'
-                                  + '<div class="card"><div class="card-head"><h3>PIN</h3></div>'
-                                  + '<p class="settings-note" style="margin-bottom:0;">This static preview has no account service. The demo ID and PIN are visible in the source, so never use real credentials here.</p></div>'
                                   + '<div class="card"><div class="card-head"><h3>Data</h3></div>'
-                                  + '<p class="settings-note" style="margin-bottom:12px;">Everything is stored locally on this device. Resetting the demo restores default data and clears your payments.</p>'
-                                  + '<button id="settingsReset" class="btn-ghost">Reset demo data</button>'
+                                  + '<button id="settingsReset" class="btn-ghost">Reset data</button>'
                                   + '<button id="settingsLogout" class="btn-ghost">Log out</button></div>'
-                                  + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">Anlo Technical Institute · Demo preview · Data stored in this browser</p>'
+                                  + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">Anlo Technical Institute · Student Portal</p>'
                                   ; el.querySelectorAll('[data-pref]').forEach(function
                                   (cb) { cb.addEventListener('change', function
                                   () {

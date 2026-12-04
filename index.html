@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3.7.3">
+<link rel="stylesheet" href="style.css?v=3.7.5">
 </head>
 <body>
 
@@ -22,7 +22,6 @@
     <h1 class="landing-school">Anlo Technical Institute</h1>
     <p class="landing-tagline">Student Portal</p>
     <p class="landing-desc">Your timetable, grades, fees and school updates in one place.</p>
-    <p class="landing-note">Demo preview · sample records only. This site is not connected to school systems.</p>
     <button class="btn-primary landing-btn" id="goLoginBtn">Enter Student Portal</button>
   </div>
 </section>
@@ -33,12 +32,12 @@
     <div class="login-brand">Anlo Technical Institute</div>
     <div class="login-sub">Student sign-in</div>
     <label for="loginId">Student ID</label>
-    <input id="loginId" value="ATI-DEMO-0471" autocomplete="username">
+    <input id="loginId" value="ATI-0471" autocomplete="username">
     <label for="loginPin">PIN</label>
     <input id="loginPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="current-password">
     <div class="login-error" id="loginError"></div>
     <button class="btn-primary" id="loginBtn">Sign in</button>
-    <div class="login-hint">Demo sign-in: ATI-DEMO-0471 · PIN: 1234. This preview stores changes only in this browser.</div>
+    <div class="login-hint">Sign in with your Student ID and PIN.</div>
   </div>
 </section>
 
@@ -56,8 +55,6 @@
   </div>
 
   <div class="role-banner" id="roleBanner"></div>
-  <div class="demo-banner" role="note">Demo preview · Sample records only. Not connected to school systems.</div>
-
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
       <div class="avatar" id="sideAvatar">KA</div>
@@ -80,8 +77,8 @@
       <a class="nav-link" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
     </nav>
     <div class="sidebar-foot">
-      <div class="ver">Demo preview</div>
-      <div class="links"><a id="resetBtn">Reset demo</a><a id="logoutBtn">Log out</a></div>
+      <div class="ver">Student Portal</div>
+      <div class="links"><a id="resetBtn">Reset data</a><a id="logoutBtn">Log out</a></div>
     </div>
   </aside>
 
@@ -115,6 +112,6 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=3.7.3"></script>
+<script src="app.js?v=3.7.5"></script>
 </body>
 </html>
