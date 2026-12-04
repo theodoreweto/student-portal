@@ -111,17 +111,17 @@ function defaultAttendance(baseWeek) {
   id:'exam', desc:'Examination Fees', amount:400, paid:0, note:'Outstanding' }
   ], payments: [ { id:'REC-002', date:'Date not recorded', method:'Mobile Money', amount:300 }, { id:'REC-001', date:'Date not recorded', method:'Bank Transfer', amount:1500 } ] }, grades: [ { subject:'Core Mathematics',
   score:78, ca:26, caMax:30, exam:52, examMax:70, grade:'B2', classAvg:64,
-  teacher:'Mr. Owusu-Ansah', comment:'Consistent effort. Work on time management in the exam.' }, { subject:'English Language', score:71, ca:24, caMax:30,
+  teacher:'Mr. Owusu-Ansah', comment:'Demonstrates consistent academic effort. Improvement is advised in examination time management.' }, { subject:'English Language', score:71, ca:24, caMax:30,
   exam:47, examMax:70, grade:'B2', classAvg:66, teacher:'Mrs. Adjei',
-  comment:'Good comprehension. Essay structure needs tightening.' }, {
+  comment:'Shows good comprehension and analytical ability. Essay organisation requires further development.' }, {
   subject:'Integrated Science', score:82, ca:28, caMax:30, exam:54, examMax:70,
-  grade:'A1', classAvg:61, teacher:'Mr. Boateng', comment:'Excellent grasp of practicals. Keep it up.' }, { subject:'Social Studies', score:58, ca:20,
-  caMax:30, exam:38, examMax:70, grade:'C5', classAvg:60, teacher:'Mr. Frimpong', comment:'Below your potential. Attend the remedial class on Thursdays.' }, { subject:'Physics', score:74, ca:25, caMax:30, exam:49,
-  examMax:70, grade:'B2', classAvg:58, teacher:'Mr. Yeboah', comment:'Steady improvement from Term 1.' }, { subject:'Chemistry', score:68, ca:22, caMax:30,
+  grade:'A1', classAvg:61, teacher:'Mr. Boateng', comment:'Excellent understanding of scientific concepts and practical procedures.' }, { subject:'Social Studies', score:58, ca:20,
+  caMax:30, exam:38, examMax:70, grade:'C5', classAvg:60, teacher:'Mr. Frimpong', comment:'Performance is below expectation. Participation in remedial sessions is recommended.' }, { subject:'Physics', score:74, ca:25, caMax:30, exam:49,
+  examMax:70, grade:'B2', classAvg:58, teacher:'Mr. Yeboah', comment:'Displays steady improvement from the preceding term.' }, { subject:'Chemistry', score:68, ca:22, caMax:30,
   exam:46, examMax:70, grade:'B3', classAvg:59, teacher:'Mrs. Amankwah',
-  comment:'Revise organic chemistry before mid-term.' }, { subject:'Biology',
+  comment:'Further revision of organic chemistry topics is recommended.' }, { subject:'Biology',
   score:65, ca:21, caMax:30, exam:44, examMax:70, grade:'B3', classAvg:62,
-  teacher:'Ms. Darko', comment:'Satisfactory. Diagrams need labelling practice.'
+  teacher:'Ms. Darko', comment:'Satisfactory performance. Greater accuracy is required in the labelling of diagrams.'
   }, { subject:'Elective Mathematics', score:null, ca:null, caMax:30, exam:null,
   examMax:70, grade:'Pending', classAvg:null, teacher:'Mr. Owusu-Ansah',
   comment:'Mid-term paper not yet returned.' } ], termHistory: [ { term:'Previous term', average:68.2, aggregate:14, subjects:[ { subject:'Core Mathematics', score:75 }, { subject:'English Language', score:70 }, {
@@ -832,21 +832,23 @@ function defaultAttendance(baseWeek) {
                           if (state.gradesTab==='current' ) {
                           body=data.grades.map(function (g) { if
                           (g.score===null) {
-                          return '<div class="grade-row"><div class="grade-top"><span class="grade-name">'
-                          + esc(g.subject) + '</span>'
+                          return '<div class="grade-row"><div class="grade-top"><span class="grade-name-wrap"><span class="grade-badge pending">'
+                          + esc(g.grade) + '</span><span class="grade-name">'
+                          + esc(g.subject) + '</span></span>'
                           + '<span class="grade-total pending">' + esc(g.grade)
                           + '</span></div>'
-                          + '<div class="grade-sub">Mid-term paper not yet returned</div></div>'
+                          + '<div class="grade-sub">Assessment result awaiting publication</div></div>'
                           ; } var low=g.score < 60;
                           return '<div class="grade-row" data-subject="' +
                           esc(g.subject) + '">'
-                          + '<div class="grade-top"><span class="grade-name">' +
-                          esc(g.subject) + '</span>'
+                          + '<div class="grade-top"><span class="grade-name-wrap"><span class="grade-badge' + (low ? ' low' : '') + '">'
+                          + esc(g.grade) + '</span><span class="grade-name">' +
+                          esc(g.subject) + '</span></span>'
                           + '<span class="grade-total' + (low ? ' low' : '' )
                           + '">' + g.score
                           + '% <span class="grade-arrow">›</span></span></div>'
-                          + '<div class="grade-sub">' + esc(g.grade) + ' · CA '
-                          + g.ca + '/' + g.caMax + ' · Exam ' + g.exam + '/' +
+                          + '<div class="grade-sub">' + esc(g.grade) + ' · Assessment '
+                          + g.ca + '/' + g.caMax + ' · Examination ' + g.exam + '/' +
                           g.examMax + '</div>'
                           + '<div class="bar"><span class="' + (low ? 'low' : ''
                           ) + '" style="width:' + g.score
@@ -865,9 +867,20 @@ function defaultAttendance(baseWeek) {
                           + '<div class="bar"><span class="' + (low ? 'low' : ''
                           ) + '" style="width:' + s.score
                           + '%"></span></div></div>' ; }).join(''); }
-                          el.innerHTML='<div class="page-head"><h1>Grades</h1><p>Continuous assessment and mid-term scores</p></div>'
+                          var graded=data.grades.filter(function(g){return g.score!==null});
+                          var average=graded.length ? graded.reduce(function(sum,g){return sum+g.score;},0)/graded.length : 0;
+                          var strongest=graded.reduce(function(best,g){return g.score>best.score ? g : best;},graded[0]||{subject:'-',score:0});
+                          var summary=state.gradesTab==='current'
+                            ? '<div class="grades-summary">'
+                              + '<div class="grades-stat"><span class="k">Average</span><span class="v">'+average.toFixed(1)+'%</span></div>'
+                              + '<div class="grades-stat"><span class="k">Best Subject</span><span class="v">'+esc(strongest.subject.replace(/Core |Integrated /,'').slice(0,10))+'</span></div>'
+                              + '<div class="grades-stat warn"><span class="k">Needs Attention</span><span class="v">'+graded.filter(function(g){return g.score<60;}).length+'</span></div>'
+                              + '</div>'
+                            : '';
+                          el.innerHTML='<div class="page-head"><h1>Academic Grades</h1><p>Term 2 · Assessment and examination performance</p></div>'
                           + '<div class="tabs">' + tabs + '</div>'
-                          + '<div class="card">' + body + '</div>'
+                          + summary
+                          + '<div class="card grades-card">' + body + '</div>'
                           + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">'
                           + (state.gradesTab==='current'
                           ? 'Tap a subject to see the detailed breakdown. WAEC scale: A1 (75–100), B2 (70–74), B3 (65–69), C4–C6 (50–64), D7–F9 (&lt;50).'
@@ -884,30 +897,30 @@ function defaultAttendance(baseWeek) {
                           g=findGrade(subject); if (!g) return; var
                           el=$('view-grade-detail'); var low=g.score < 60; var
                           diff=g.score - g.classAvg; var diffText=diff>= 0 ? '+'
-                          + diff + ' above class average' : diff + ' below class average';
+                          + diff + ' points above class average' : Math.abs(diff) + ' points below class average';
                           var diffClass = diff >= 0 ?
                           'style="color:var(--success)"' :
                           'style="color:var(--danger)"';
 
                           el.innerHTML =
-                          '<div class="page-head"> <h1>' + esc(g.subject) + '</h1> <p>' + esc(g.grade) + ' · ' + esc(g.teacher) + '</p> </div>' +
+                          '<div class="page-head"><h1>'+esc(g.subject)+'</h1><p>'+esc(g.grade)+' · '+esc(g.teacher)+'</p></div>' +
                           '<div class="card">' +
-                            '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;"> ' +
-                              '<span style="font-size:11px;color:var(--text-muted);font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Total Score</span>' +
-                              '<span style="font-size:26px;font-weight:800;color:var(--heading);">'
-                                + g.score + '%</span></div>' +
-                            '<div class="bar" style="height:6px;"><span class="' + (low ? 'low' : '') + '" style="width:' + g.score + '%"></span></div>' +
-                            '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;" ' + diffClass + '> ' + diffText + ' (' + g.classAvg + '%)</div> </div>' +
-                          '<div class="card"> <div class="card-head"> <h3>Breakdown</h3> </div>' +
-                            '<div class="info-row"><span class="k">Continuous Assessment</span><span class="v">' + g.ca + ' / ' + g.caMax + '</span></div>' +
-                            '<div class="info-row"><span class="k">Examination</span><span class="v">' +
-                                g.exam + ' / ' + g.examMax + '</span></div>' +
-                            '<div class="info-row"><span class="k">Class Average</span><span class="v">' + g.classAvg +
-                                '%</span></div>' +
-                            '<div class="info-row"><span class="k">Teacher</span><span class="v">' +
-                                esc(g.teacher) + '</span></div> </div>' +
-                          '<div class="card"> <div class="card-head"> <h3>Teacher\'s Comment</h3> </div>' +
-                            '<p style="font-size:13.5px;line-height:1.6;color:var(--text);"> ' + esc(g.comment) + '</p> </div>';
+                            '<div class="grade-detail-head">' +
+                              '<span style="font-size:11px;color:var(--text-muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase;">Total Score</span>' +
+                              '<span class="grade-detail-score'+(low?' low':'')+'">'+g.score+'<small>%</small></span>' +
+                            '</div>' +
+                            '<div class="bar" style="height:7px;"><span class="'+(low?'low':'')+'" style="width:'+g.score+'%"></span></div>' +
+                            '<div style="font-size:12px;margin-top:8px;" '+diffClass+'>'+diffText+' ('+g.classAvg+'%)</div>' +
+                          '</div>' +
+                          '<div class="card"><div class="card-head"><h3>Score Breakdown</h3></div>' +
+                            '<div class="grade-detail-grid">' +
+                              '<div class="info-row"><span class="k">Continuous Assessment</span><span class="v">'+g.ca+' / '+g.caMax+'</span></div>' +
+                              '<div class="info-row"><span class="k">Examination</span><span class="v">'+g.exam+' / '+g.examMax+'</span></div>' +
+                              '<div class="info-row"><span class="k">Class Average</span><span class="v">'+g.classAvg+'%</span></div>' +
+                              '<div class="info-row"><span class="k">Teacher</span><span class="v">'+esc(g.teacher)+'</span></div>' +
+                            '</div></div>' +
+                          '<div class="card"><div class="card-head"><h3>Teacher\'s Comment</h3></div>' +
+                            '<p style="font-size:13.5px;line-height:1.65;color:var(--text);">'+esc(g.comment)+'</p></div>';
 
                           switchView('grade-detail', 'grades');
                           window.scrollTo({ top: 0, behavior: 'smooth' });

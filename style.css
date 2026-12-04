@@ -272,6 +272,30 @@ var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .grade-total.pending{color:var(--text-muted);font-size:11.5px;font-weight:600;font-style:italic}
 .grade-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px;font-variant-numeric:tabular-nums}
 .grade-arrow{font-size:11px;color:var(--text-muted);margin-left:6px}
+.grades-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:11px}
+.grades-stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center}
+.grades-stat .k{display:block;font-size:9.5px;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.grades-stat .v{display:block;font-size:20px;color:var(--heading);font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+.grades-stat.warn .v{color:var(--danger)}
+.grades-card{padding:4px 12px 12px}
+.grade-row{border-radius:8px;padding:12px 0}
+.grade-row[data-subject]{cursor:pointer;transition:background .15s ease,transform .15s ease}
+.grade-row[data-subject]:hover{background:var(--surface-2)}
+.grade-row[data-subject]:active{transform:scale(.995)}
+.grade-name-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.grade-badge{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;background:var(--chip);color:var(--heading);font-size:12px;font-weight:800}
+.grade-badge.low{background:rgba(200,76,76,.12);color:var(--danger)}
+.grade-badge.pending{color:var(--text-muted);font-size:9px}
+.grade-detail-head{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px;margin-bottom:10px}
+.grade-detail-score{font-size:28px;font-weight:800;color:var(--heading);line-height:1;font-variant-numeric:tabular-nums}
+.grade-detail-score small{font-size:12px;color:var(--text-muted)}
+.grade-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grade-detail-grid .info-row{min-height:58px;margin:0;padding:9px 10px;border:1px solid var(--line);border-radius:9px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.grade-detail-grid .k{font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.grade-detail-grid .v{font-size:13px}
+.grade-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.grade-history-score{text-align:right}
+@media(max-width:380px){.grades-summary{gap:5px}.grades-stat{padding:10px 5px}.grades-stat .v{font-size:18px}.grade-detail-grid{grid-template-columns:1fr}}
 .bar{height:4px;background:var(--chip);border-radius:10px;margin-top:6px;overflow:hidden}
 .bar>span{display:block;height:100%;background:var(--navy);border-radius:10px}
 .bar>span.low{background:var(--danger)}
