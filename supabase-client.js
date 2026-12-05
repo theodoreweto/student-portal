@@ -1,0 +1,328 @@
+(function (window) {
+  'use strict';
+
+  var config = window.ATI_SUPABASE_CONFIG || {};
+  var sdk = window.supabase;
+  var studentEmailDomain = String(config.studentEmailDomain || 'students.anlo.invalid')
+    .replace(/^@+/, '').toLowerCase();
+  var isConfigured = Boolean(
+    sdk &&
+    config.url &&
+    config.publishableKey &&
+    config.url.indexOf('YOUR_') === -1 &&
+    config.publishableKey.indexOf('YOUR_') === -1
+  );
+  var client = isConfigured
+    ? sdk.createClient(config.url, config.publishableKey)
+    : null;
+
+  function asDateLabel(value) {
+    if (!value) return 'Date to be confirmed';
+    var date = new Date(value);
+    return isNaN(date.getTime())
+      ? 'Date to be confirmed'
+      : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function authEmail(studentId) {
+    return String(studentId).trim().toLowerCase() + '@' + studentEmailDomain;
+  }
+
+  async function loadStudentData(user) {
+    var requests = await Promise.all([
+      client.from('student_profiles').select('*').eq('user_id', user.id).single(),
+      client.from('academic_terms').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      client.from('student_grades').select('*').eq('user_id', user.id).eq('is_published', true),
+      client.from('timetable_entries').select('*').eq('user_id', user.id).order('weekday').order('period'),
+      client.from('attendance_records').select('*').eq('user_id', user.id).order('week_number', { ascending: false }),
+      client.from('fee_items').select('*').eq('user_id', user.id).order('created_at'),
+      client.from('fee_payments').select('*').eq('user_id', user.id).eq('status', 'confirmed').order('paid_at', { ascending: false }),
+      client.from('announcements').select('*').order('published_at', { ascending: false }),
+      client.from('announcement_reads').select('announcement_id').eq('user_id', user.id),
+      client.from('student_assignments').select('*').eq('user_id', user.id).order('due_at'),
+      client.from('student_preferences').select('*').eq('user_id', user.id).maybeSingle()
+    ]);
+
+    requests.forEach(function (result) {
+      if (result.error) throw result.error;
+    });
+
+    var profile = requests[0].data;
+    if (!profile) throw new Error('No student profile is linked to this account.');
+
+    var terms = requests[1].data || [];
+    var grades = requests[2].data || [];
+    var timetableRows = requests[3].data || [];
+    var attendanceRows = requests[4].data || [];
+    var feeRows = requests[5].data || [];
+    var payments = requests[6].data || [];
+    var announcements = requests[7].data || [];
+    var readIds = new Set((requests[8].data || []).map(function (row) {
+      return row.announcement_id;
+    }));
+    var assignments = requests[9].data || [];
+    var preferences = requests[10].data || {};
+    var currentTerm = terms.find(function (term) { return term.is_current; }) || terms[0] || null;
+
+    function mapGrade(row) {
+      return {
+        subject: row.subject,
+        score: row.score === null ? null : Number(row.score),
+        ca: row.assessment_score === null ? null : Number(row.assessment_score),
+        caMax: Number(row.assessment_max),
+        exam: row.examination_score === null ? null : Number(row.examination_score),
+        examMax: Number(row.examination_max),
+        grade: row.grade_code || (row.is_published ? '' : 'Pending'),
+        classAvg: row.class_average === null ? null : Number(row.class_average),
+        teacher: row.teacher_name || '',
+        comment: row.teacher_comment || ''
+      };
+    }
+
+    function gradesForTerm(termId) {
+      return grades.filter(function (grade) { return grade.term_id === termId; });
+    }
+
+    var currentTermGrades = currentTerm ? gradesForTerm(currentTerm.id) : [];
+    var currentScores = currentTermGrades.filter(function (grade) { return grade.score !== null; });
+    var average = currentScores.length
+      ? currentScores.reduce(function (sum, grade) { return sum + Number(grade.score); }, 0) / currentScores.length
+      : null;
+    var officialAverage = currentTerm && currentTerm.average !== null
+      ? Number(currentTerm.average)
+      : average;
+    var currentAttendance = attendanceRows.filter(function (row) {
+      return currentTerm && row.term_id === currentTerm.id;
+    });
+    var totalSessions = currentAttendance.reduce(function (sum, row) {
+      return sum + Number(row.present) + Number(row.absent);
+    }, 0);
+    var presentSessions = currentAttendance.reduce(function (sum, row) {
+      return sum + Number(row.present);
+    }, 0);
+    var weeklyAttendance = {};
+    currentAttendance.forEach(function (row) {
+      var week = weeklyAttendance[row.week_number] || (weeklyAttendance[row.week_number] = []);
+      week.push({
+        subject: row.subject,
+        present: Number(row.present),
+        absent: Number(row.absent),
+        total: Number(row.present) + Number(row.absent)
+      });
+    });
+
+    var timetable = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [] };
+    var dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    timetableRows.forEach(function (row) {
+      var day = dayNames[Number(row.weekday) - 1];
+      if (!day) return;
+      timetable[day].push({
+        time: String(row.starts_at).slice(0, 5) + '–' + String(row.ends_at).slice(0, 5),
+        subject: row.subject,
+        teacher: row.teacher_name || '',
+        type: row.entry_type === 'break' ? 'break' : row.entry_type === 'closing' ? 'close' : ''
+      });
+    });
+
+    return {
+      version: 9,
+      session: { loggedIn: true, role: 'student' },
+      settings: {
+        theme: preferences.theme === 'dark' ? 'dark' : 'light',
+        notifications: Object.assign(
+          { fees: true, exams: true, announcements: true, assignments: true },
+          preferences.notifications || {}
+        )
+      },
+      profile: {
+        name: profile.full_name,
+        initials: profile.initials || '',
+        id: profile.student_id,
+        studentId: profile.student_id,
+        admissionDate: asDateLabel(profile.admission_date),
+        course: profile.programme || '',
+        programme: profile.programme || '',
+        currentLevel: profile.current_level || '',
+        level: profile.current_level || '',
+        gender: profile.gender || '',
+        hometown: profile.hometown || '',
+        yearOfCompletion: profile.year_of_completion || '',
+        dateOfBirth: asDateLabel(profile.date_of_birth),
+        dob: asDateLabel(profile.date_of_birth),
+        studentPhone: profile.student_phone || '',
+        phone: profile.student_phone || '',
+        guardian: profile.guardian_name || '',
+        guardianPhone: profile.guardian_phone || '',
+        email: profile.contact_email || '',
+        house: profile.house || '',
+        form: profile.form || profile.current_level || '',
+        avatar: profile.avatar_url || null
+      },
+      term: {
+        name: currentTerm ? currentTerm.name : 'Current term',
+        week: currentTerm ? Number(currentTerm.week) : 0,
+        totalWeeks: currentTerm ? Number(currentTerm.total_weeks) : 0,
+        average: officialAverage,
+        nextExamDate: currentTerm && currentTerm.next_exam_date || ''
+      },
+      stats: {
+        average: officialAverage === null ? 0 : Number(officialAverage.toFixed(1)),
+        attendance: totalSessions ? Math.round((presentSessions / totalSessions) * 100) : 0,
+        rank: profile.class_rank || 0,
+        classSize: profile.class_size || 0
+      },
+      fees: {
+        items: feeRows.filter(function (row) {
+          return !currentTerm || !row.term_id || row.term_id === currentTerm.id;
+        }).map(function (row) {
+          return {
+            id: row.id,
+            desc: row.description,
+            amount: Number(row.amount),
+            paid: Number(row.amount_paid),
+            note: row.note || ''
+          };
+        }),
+        payments: payments.map(function (row) {
+          return {
+            id: row.receipt_number,
+            date: asDateLabel(row.paid_at),
+            method: row.payment_method,
+            amount: Number(row.amount)
+          };
+        })
+      },
+      grades: currentTermGrades.map(mapGrade),
+      termHistory: terms.filter(function (term) {
+        return !currentTerm || term.id !== currentTerm.id;
+      }).map(function (term) {
+        var termGrades = gradesForTerm(term.id).map(mapGrade).filter(function (grade) {
+          return grade.score !== null;
+        });
+        var termAverage = term.average === null
+          ? (termGrades.length ? termGrades.reduce(function (sum, grade) {
+            return sum + grade.score;
+          }, 0) / termGrades.length : 0)
+          : Number(term.average);
+        return {
+          term: term.name,
+          average: termAverage,
+          aggregate: term.aggregate || 0,
+          subjects: termGrades.map(function (grade) {
+            return { subject: grade.subject, score: grade.score };
+          })
+        };
+      }),
+      timetable: timetable,
+      attendance: Object.keys(weeklyAttendance).sort(function (a, b) {
+        return Number(b) - Number(a);
+      }).map(function (week) {
+        return { weekNum: Number(week), rows: weeklyAttendance[week] };
+      }),
+      announcements: announcements.map(function (row) {
+        return {
+          id: row.id,
+          tag: row.category,
+          tagClass: '',
+          when: asDateLabel(row.published_at),
+          source: row.source || 'School Office',
+          title: row.title,
+          body: row.body,
+          full: [row.body],
+          read: readIds.has(row.id)
+        };
+      }),
+      assignments: assignments.map(function (row) {
+        return {
+          id: row.id,
+          subject: row.subject,
+          title: row.title,
+          due: row.due_at ? asDateLabel(row.due_at) : 'To be confirmed',
+          status: row.status
+        };
+      })
+    };
+  }
+
+  async function signIn(studentId, password) {
+    if (!client) throw new Error('The student portal backend has not been configured.');
+    var normalizedId = String(studentId || '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{3,30}$/.test(normalizedId)) {
+      throw new Error('Enter a valid Student ID.');
+    }
+    var result = await client.auth.signInWithPassword({
+      email: authEmail(normalizedId),
+      password: password
+    });
+    if (result.error) throw new Error('The Student ID or password is incorrect.');
+    try {
+      return await loadStudentData(result.data.user);
+    } catch (error) {
+      await client.auth.signOut();
+      throw error;
+    }
+  }
+
+  async function restoreSession() {
+    if (!client) return null;
+    var result = await client.auth.getSession();
+    if (result.error) throw result.error;
+    return result.data.session ? loadStudentData(result.data.session.user) : null;
+  }
+
+  async function signOut() {
+    if (!client) return;
+    var result = await client.auth.signOut();
+    if (result.error) throw result.error;
+  }
+
+  async function savePreferences(settings) {
+    if (!client) throw new Error('The student portal backend has not been configured.');
+    var sessionResult = await client.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    var user = sessionResult.data.session && sessionResult.data.session.user;
+    if (!user) throw new Error('Your session has expired. Please sign in again.');
+    var result = await client.from('student_preferences').upsert({
+      user_id: user.id,
+      theme: settings.theme === 'dark' ? 'dark' : 'light',
+      notifications: settings.notifications
+    });
+    if (result.error) throw result.error;
+  }
+
+  async function updateContactDetails(profile) {
+    if (!client) throw new Error('The student portal backend has not been configured.');
+    var sessionResult = await client.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    var user = sessionResult.data.session && sessionResult.data.session.user;
+    if (!user) throw new Error('Your session has expired. Please sign in again.');
+    var result = await client.from('student_profiles').update({
+      student_phone: profile.studentPhone,
+      guardian_phone: profile.guardianPhone
+    }).eq('user_id', user.id);
+    if (result.error) throw result.error;
+  }
+
+  async function markAnnouncementsRead(ids) {
+    if (!client || !ids.length) return;
+    var sessionResult = await client.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    var user = sessionResult.data.session && sessionResult.data.session.user;
+    if (!user) throw new Error('Your session has expired. Please sign in again.');
+    var rows = ids.map(function (id) {
+      return { user_id: user.id, announcement_id: id };
+    });
+    var result = await client.from('announcement_reads').upsert(rows);
+    if (result.error) throw result.error;
+  }
+
+  window.ATI_PORTAL_BACKEND = {
+    isConfigured: function () { return Boolean(client); },
+    signIn: signIn,
+    restoreSession: restoreSession,
+    signOut: signOut,
+    savePreferences: savePreferences,
+    updateContactDetails: updateContactDetails,
+    markAnnouncementsRead: markAnnouncementsRead
+  };
+})(window);

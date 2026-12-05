@@ -9,7 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3.9.11">
+<link rel="stylesheet" href="style.css?v=4.0.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+<script src="supabase-client.js"></script>
 </head>
 <body>
 
@@ -32,12 +35,12 @@
     <div class="login-brand">Anlo Technical Institute</div>
     <div class="login-sub">Student sign-in</div>
     <label for="loginId">Student ID</label>
-    <input id="loginId" value="ATI-0471" autocomplete="username">
-    <label for="loginPin">PIN</label>
-    <input id="loginPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="current-password">
+    <input id="loginId" autocomplete="username" autocapitalize="characters" spellcheck="false">
+    <label for="loginPassword">Password</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
     <div class="login-error" id="loginError"></div>
     <button class="btn-primary" id="loginBtn">Sign in</button>
-    <div class="login-hint">Sign in with your Student ID and PIN.</div>
+    <div class="login-hint">Sign in with your Student ID and school-issued password.</div>
   </div>
 </section>
 
@@ -57,8 +60,8 @@
   <div class="role-banner" id="roleBanner"></div>
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
-      <div class="avatar" id="sideAvatar">KA</div>
-      <div class="who"><div class="n" id="sideName">Kwabena Asante</div><div class="m" id="sideMeta">Form 2 Science · General Science</div></div>
+      <div class="avatar" id="sideAvatar">ST</div>
+      <div class="who"><div class="n" id="sideName">Student</div><div class="m" id="sideMeta">Student Portal</div></div>
     </div>
     <nav class="sidebar-nav">
       <div class="nav-label">Main</div>
@@ -78,7 +81,7 @@
     </nav>
     <div class="sidebar-foot">
       <div class="ver">Student Portal</div>
-      <div class="links"><a id="resetBtn">Reset data</a><a id="logoutBtn">Log out</a></div>
+      <div class="links"><span>School-managed records</span><a id="logoutBtn">Log out</a></div>
     </div>
   </aside>
 
@@ -112,6 +115,6 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=3.9.11"></script>
+<script src="app.js?v=4.0.0"></script>
 </body>
 </html>

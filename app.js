@@ -4,246 +4,46 @@ document.addEventListener('DOMContentLoaded', function() {
 'use strict';
 
 /* ============ STORAGE ============ */
-var KEY = 'ati_student_portal_demo_v1';
+var backend = window.ATI_PORTAL_BACKEND;
 var HOUSE_COLOURS = {
   Axorlu: { name:'Green', value:'#15803d' },
   Gbordzo: { name:'Blue', value:'#2563eb' },
   Wenya: { name:'Yellow', value:'#a16207' },
   Tamaklo: { name:'Red', value:'#dc2626' }
 };
-function defaultTimetable() {
-var slots = [
-  { time:'07:30–08:45' },
-  { time:'08:45–09:30', subject:'Breakfast', type:'break' },
-  { time:'09:30–10:45' },
-  { time:'10:45–12:00' },
-  { time:'12:00–12:50', subject:'Lunch', type:'break' },
-  { time:'12:50–14:05' },
-  { time:'14:05–15:20' },
-  { time:'15:20–15:30', subject:'Pack-up and dismissal', type:'close' }
-];
-var subjects = {
-  'Core Mathematics': { teacher:'Mr. Owusu-Ansah' },
-  'English Language': { teacher:'Mrs. Adjei' },
-  'Integrated Science': { teacher:'Mr. Boateng' },
-  'Physics': { teacher:'Mr. Yeboah' },
-  'Chemistry': { teacher:'Mrs. Amankwah' },
-  'Social Studies': { teacher:'Mr. Frimpong' },
-  'Biology': { teacher:'Ms. Darko' },
-  'Elective Mathematics': { teacher:'Mr. Owusu-Ansah' }
-};
-function buildDay(subjectList) {
-  var subjectIndex = 0;
-  return slots.map(function(slot) {
-    if (slot.type) return Object.assign({}, slot);
-    var subject = subjectList[subjectIndex++];
-    var details = subjects[subject];
-    return {
-      time:slot.time,
-      subject:subject,
-      teacher:details.teacher
-    };
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function save() {
+  if (!backend || !backend.isConfigured() || !data.session.loggedIn) return false;
+  backend.savePreferences(data.settings).catch(function(error) {
+    console.error('Could not save student preferences', error);
+    toast('Your settings could not be saved. Check your connection and try again.');
   });
+  return true;
 }
-return {
-  Mon:buildDay(['Core Mathematics','English Language','Integrated Science','Physics','Chemistry']),
-  Tue:buildDay(['Physics','Core Mathematics','Chemistry','Social Studies','Biology']),
-  Wed:buildDay(['English Language','Integrated Science','Elective Mathematics','Biology','Social Studies']),
-  Thu:buildDay(['Integrated Science','Physics','Social Studies','Chemistry','Core Mathematics']),
-  Fri:buildDay(['Chemistry','Social Studies','Biology','English Language','Elective Mathematics'])
+
+var EMPTY_PORTAL_DATA = {
+  version: 9,
+  session: { loggedIn: false, role: 'student' },
+  settings: {
+    theme: 'light',
+    notifications: { fees: true, exams: true, announcements: true, assignments: true }
+  },
+  profile: {},
+  term: { name: 'Current term', week: 0, totalWeeks: 0, average: null },
+  stats: { average: 0, attendance: 0, rank: 0, classSize: 0 },
+  fees: { items: [], payments: [] },
+  grades: [],
+  termHistory: [],
+  timetable: { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [] },
+  attendance: [],
+  announcements: [],
+  assignments: []
 };
-}
-
-function attendancePctFromWeeks(weeks){
-  var allRows=[];
-  (weeks||[]).forEach(function(w){ if(w && w.rows) w.rows.forEach(function(r){ allRows.push(r); }); });
-  var total = allRows.reduce(function(sum,r){ return sum + (r.total||0); }, 0);
-  var present = allRows.reduce(function(sum,r){ return sum + (r.present||0); }, 0);
-  if(total<=0) return 0;
-  return Math.round((present/total)*100);
-}
-
-function defaultAttendance(baseWeek) {
-  var subjects = ['Core Mathematics','English Language','Integrated Science','Social Studies','Physics','Chemistry','Biology'];
-  var weeks = [];
-  var bw = (typeof baseWeek === 'number') ? baseWeek : ((data && data.term && data.term.week) ? data.term.week : 8);
-  for (var w = 0; w < 4; w++) {
-    var wkNum = Math.max(1, bw - w);
-    var rows = subjects.map(function(subj, si) {
-      var present = 4, absent = 0;
-      var seed = w * 10 + si;
-      if (seed % 7 === 0) { present = 3; absent = 1; }
-      if (seed % 11 === 0) { present = 4; absent = 0; }
-      return { subject: subj, present: present, absent: absent, total: present + absent };
-    });
-    weeks.push({ weekNum: wkNum, rows: rows });
-  }
-  return weeks;
-} var DEFAULTS={ version: 8,
-  session: { loggedIn: false, role: 'student' }, settings: { theme: 'light' ,
-  notifications: { fees:true, exams:true, announcements:true, assignments:true
-  }, language: 'en' }, profile: { name:'Kwabena Asante', initials:'KA',
-  id:'ATI-0471', pin:'1234',
-  studentId:'ATI-0471',
-  admissionDate:'12 Sep 2023',
-  course:'General Science',
-  programme:'General Science',
-  currentLevel:'SHS 2 (Form 2)',
-  level:'SHS 2 (Form 2)',
-  gender:'Male',
-  hometown:'Cape Coast, Central Region',
-  yearOfCompletion:'2026',
-  dateOfBirth:'14 Aug 2008',
-  dob:'14 Aug 2008',
-  studentPhone:'+233 24 111 2233',
-  phone:'+233 24 111 2233',
-  guardian:'Mr. Yaw Asante',
-  guardianPhone:'+233 24 555 0198',
-  email:'kwabena.asante@example.com',
-  house:'Axorlu',
-  form:'SHS 2 · General Science',
-  avatar:null },
-  term: { name:'Term 2', week:8, totalWeeks:12, nextExamDate:'' }, stats: {
-  average:69.8, attendance:94, rank:15, classSize:48 }, fees: { items: [ {
-  id:'tuition', desc:'Tuition & Academic Fees', amount:1500, paid:1500,
-  note:'Payment received' }, { id:'boarding', desc:'Boarding & Feeding', amount:600, paid:300, note:'Part payment' }, {
-  id:'pta', desc:'PTA Levy', amount:250, paid:0, note:'Outstanding' }, {
-  id:'exam', desc:'Examination Fees', amount:400, paid:0, note:'Outstanding' }
-  ], payments: [ { id:'REC-002', date:'Date not recorded', method:'Mobile Money', amount:300 }, { id:'REC-001', date:'Date not recorded', method:'Bank Transfer', amount:1500 } ] }, grades: [ { subject:'Core Mathematics',
-  score:78, ca:26, caMax:30, exam:52, examMax:70, grade:'B2', classAvg:64,
-  teacher:'Mr. Owusu-Ansah', comment:'Demonstrates consistent academic effort. Improvement is advised in examination time management.' }, { subject:'English Language', score:71, ca:24, caMax:30,
-  exam:47, examMax:70, grade:'B2', classAvg:66, teacher:'Mrs. Adjei',
-  comment:'Shows good comprehension and analytical ability. Essay organisation requires further development.' }, {
-  subject:'Integrated Science', score:82, ca:28, caMax:30, exam:54, examMax:70,
-  grade:'A1', classAvg:61, teacher:'Mr. Boateng', comment:'Excellent understanding of scientific concepts and practical procedures.' }, { subject:'Social Studies', score:58, ca:20,
-  caMax:30, exam:38, examMax:70, grade:'C5', classAvg:60, teacher:'Mr. Frimpong', comment:'Performance is below expectation. Participation in remedial sessions is recommended.' }, { subject:'Physics', score:74, ca:25, caMax:30, exam:49,
-  examMax:70, grade:'B2', classAvg:58, teacher:'Mr. Yeboah', comment:'Displays steady improvement from the preceding term.' }, { subject:'Chemistry', score:68, ca:22, caMax:30,
-  exam:46, examMax:70, grade:'B3', classAvg:59, teacher:'Mrs. Amankwah',
-  comment:'Further revision of organic chemistry topics is recommended.' }, { subject:'Biology',
-  score:65, ca:21, caMax:30, exam:44, examMax:70, grade:'B3', classAvg:62,
-  teacher:'Ms. Darko', comment:'Satisfactory performance. Greater accuracy is required in the labelling of diagrams.'
-  }, { subject:'Elective Mathematics', score:null, ca:null, caMax:30, exam:null,
-  examMax:70, grade:'Pending', classAvg:null, teacher:'Mr. Owusu-Ansah',
-  comment:'Mid-term paper not yet returned.' } ], termHistory: [ { term:'Previous term', average:68.2, aggregate:14, subjects:[ { subject:'Core Mathematics', score:75 }, { subject:'English Language', score:70 }, {
-  subject:'Integrated Science', score:79 }, { subject:'Social Studies', score:55
-  }, { subject:'Physics', score:71 }, { subject:'Chemistry', score:65 }, {
-  subject:'Biology', score:63 } ]  }, { term:'Earlier term', average:65.4,
-  aggregate:17, subjects:[ { subject:'Core Mathematics', score:68 }, {
-  subject:'English Language', score:66 }, { subject:'Integrated Science',
-  score:74 }, { subject:'Social Studies', score:52 }, { subject:'Physics',
-  score:66 }, { subject:'Chemistry', score:60 }, { subject:'Biology', score:61 }
-  ]} ], timetable: defaultTimetable(), attendance: defaultAttendance(8),
-  announcements: [
-  { id:'a1', tag:'Academic', tagClass:'', when:'Date to be confirmed',
-  source:'Academic Office', title:'Assessment timetable',
-  body:'The assessment timetable will be shared here once the school confirms the dates.',
-  full:[ 'Check here for the assessment timetable once the dates have been confirmed.',
-  "For questions, contact the Academic Office through the school's usual channels." ],
-  read:false },
-  { id:'a2', tag:'General', tagClass:'', when:'Date to be confirmed',
-  source:'Sports Department', title:'Sports day information',
-  body:'Details and dates for school sports activities will be posted here when confirmed.',
-  full:[ 'Check this page for updates about school sports activities.',
-  'Dates and arrangements should be confirmed by the school before students make plans.' ],
-  read:false },
-  { id:'a3', tag:'General', tagClass:'', when:'Date to be confirmed',
-  source:'Health Office', title:'Student health services',
-  body:'Check with the school office for current information about student health services.',
-  full:[ 'For current information about student health services, please contact the school office.' ],
-  read:false },
-  { id:'a4', tag:'Library', tagClass:'', when:'Date to be confirmed',
-  source:'Library', title:'Library information',
-  body:'Please check with the library for current opening hours and services.',
-  full:[ 'Opening hours and available services can change during the school year. Check with the library for current information.' ],
-  read:true },
-  { id:'a5', tag:'Sports', tagClass:'', when:'Date to be confirmed',
-  source:'Sports Department', title:'Sports team trials',
-  body:'Trial dates will be posted here once confirmed.',
-  full:[ 'Check this page or contact the Sports Department for confirmed trial dates.' ],
-  read:true }
-  ], assignments: [ { id:'as1', subject:'Core Mathematics',
-  title:'Quadratic Equations Worksheet', due:'To be confirmed',
-  status:'pending' }, { id:'as2', subject:'English Language',
-  title:'Argumentative Essay — 600 words', due:'To be confirmed',
-  status:'pending' }, { id:'as3', subject:'Integrated Science', title:'Practical Report — Titration', due:'Yesterday', status:'overdue' }, { id:'as4',
-  subject:'Physics', title:'Projectile Motion Problems', due:'Submitted',
-  status:'submitted' }, { id:'as5', subject:'Chemistry',   title:'Organic Chemistry Flashcards', due:'To be confirmed', status:'pending' }, { id:'as6',
-  subject:'Social Studies', title:'Group Presentation — Governance',
-  due:'Submitted', status:'submitted' } ] }; function clone(o) { return JSON.parse(JSON.stringify(o)); } function load() { try { var
-  r=localStorage.getItem(KEY); if (!r) return null; var p=JSON.parse(r); if (p
-  && (p.version===4 || p.version===5 || p.version===6 || p.version===7 || p.version===8)) {
-    if (p.version === 4) {
-      p.version = 5;
-      p.timetable = defaultTimetable();
-      needsStorageMigration = true;
-    }
-    if (p.version === 5) {
-      p.version = 6;
-      if (p.profile && p.profile.id === 'ATI-DEMO-0471') p.profile.id = 'ATI-0471';
-      if (p.profile && p.profile.studentId === 'ATI-DEMO-0471') p.profile.studentId = 'ATI-0471';
-      needsStorageMigration = true;
-    }
-    if (p.version === 6) {
-      p.version = 7;
-      if (p.term && p.term.name === 'Term 2 · Sample data') p.term.name = 'Term 2';
-      if (p.fees && Array.isArray(p.fees.items)) {
-        p.fees.items.forEach(function(item) {
-          if (item.note === 'Sample payment record') item.note = 'Payment received';
-          if (item.note === 'Sample part payment') item.note = 'Part payment';
-        });
-      }
-      if (p.fees && Array.isArray(p.fees.payments)) {
-        p.fees.payments.forEach(function(payment) {
-          if (payment.id === 'DEMO-REC-002') payment.id = 'REC-002';
-          if (payment.id === 'DEMO-REC-001') payment.id = 'REC-001';
-          if (payment.date === 'Sample date') payment.date = 'Date not recorded';
-        });
-      }
-      if (Array.isArray(p.termHistory)) {
-        p.termHistory.forEach(function(term) {
-          if (term.term === 'Previous term · Sample') term.term = 'Previous term';
-          if (term.term === 'Earlier term · Sample') term.term = 'Earlier term';
-        });
-      }
-      if (Array.isArray(p.announcements)) {
-        p.announcements.forEach(function(announcement) {
-          if (announcement.when === 'Sample notice') announcement.when = 'Date to be confirmed';
-        });
-      }
-      if (Array.isArray(p.assignments)) {
-        p.assignments.forEach(function(assignment) {
-          if (typeof assignment.due === 'string' && assignment.due.indexOf('Sample deadline') === 0) {
-            assignment.due = 'To be confirmed';
-          }
-        });
-      }
-      needsStorageMigration = true;
-    }
-    if (p.version === 7) {
-      p.version = 8;
-      if (p.timetable) {
-        Object.keys(p.timetable).forEach(function(day) {
-          if (Array.isArray(p.timetable[day])) {
-            p.timetable[day].forEach(function(period) {
-              if (period && Object.prototype.hasOwnProperty.call(period, 'room')) {
-                delete period.room;
-              }
-            });
-          }
-        });
-      }
-      needsStorageMigration = true;
-    }
-    if (p.profile && !p.profile.house) p.profile.house = 'Axorlu';
-    if (!Array.isArray(p.attendance) || !p.attendance.length || (p.attendance[0] && typeof p.attendance[0].status === 'string')) {
-      p.attendance = defaultAttendance((p.term && p.term.week) ? p.term.week : 8);
-    }
-    return p;
-  } } catch (e) { console.warn('load failed', e); }
-  return null; } function save() { try { localStorage.setItem(KEY,
-  JSON.stringify(data)); return true; } catch (e) { console.warn('save failed', e); return false; } } var
-  needsStorageMigration = false; var data=load(); if (!data) { data=clone(DEFAULTS); save(); } else if (needsStorageMigration) { save(); }
-  /*============HELPERS============*/ function $(id) { return document.getElementById(id); } function money(n) { return '₵' +
+var data = clone(EMPTY_PORTAL_DATA);
+/*============HELPERS============*/ function $(id) { return document.getElementById(id); } function money(n) { return '₵' +
   Number(n).toFixed(2); } function esc(s) { return String(s).replace(/[&<>"']/g,
   function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
     function balance() { return data.fees.items.reduce(function (s, i) { return s + Math.max(0, i.amount - i.paid); }, 0); }
@@ -397,16 +197,29 @@ function defaultAttendance(baseWeek) {
         });
 
         /* ============ AUTH ============ */
-        function attemptLogin() {
-          var id = $('loginId').value.trim(), pin = $('loginPin').value.trim(),
-          err = $('loginError');
-          if (!id || !pin) { err.textContent = 'Enter your Student ID and PIN.'; return; }
-          if (id !== data.profile.id || pin !== data.profile.pin) {
-            err.textContent = 'Incorrect Student ID or PIN. Try again.'; return; }
+        async function attemptLogin() {
+          var id = $('loginId').value.trim(), password = $('loginPassword').value,
+          err = $('loginError'), loginButton = $('loginBtn');
+          if (!id || !password) { err.textContent = 'Enter your Student ID and password.'; return; }
+          if (!backend || !backend.isConfigured()) {
+            err.textContent = 'Secure sign-in is not configured yet. Contact the portal administrator.';
+            return;
+          }
           err.textContent = '';
-          data.session.loggedIn = true; save();
-          enterApp();
-          toast('Signed in as ' + (data.profile.name || 'Student'));
+          loginButton.disabled = true;
+          try {
+            data = await backend.signIn(id, password);
+            $('loginPassword').value = '';
+            enterApp();
+            toast('Signed in as ' + (data.profile.name || 'Student'));
+          } catch (error) {
+            console.error('Student sign-in failed', error);
+            err.textContent = error && error.message === 'The Student ID or password is incorrect.'
+              ? error.message
+              : 'Sign-in could not be completed. Contact the school office if the problem continues.';
+          } finally {
+            loginButton.disabled = false;
+          }
         }
         function enterApp() {
           $('landingScreen').style.display = 'none';
@@ -442,183 +255,68 @@ function defaultAttendance(baseWeek) {
           try { localStorage.setItem('ati_last_active', String(Date.now())); } catch(e){}
           if (data.session.loggedIn) scheduleInactivityLogout();
         }
-        function doLogout() {
+        async function doLogout() {
           clearInactivityTimer();
           try { localStorage.removeItem('ati_last_active'); } catch(e){}
-          data.session.loggedIn = false; save();
+          try {
+            if (backend) await backend.signOut();
+          } catch (error) {
+            console.error('Student sign-out failed', error);
+            toast('Could not securely end your session. Check your connection and try again.');
+            return;
+          }
+          data = clone(EMPTY_PORTAL_DATA);
           $('appShell').style.display = 'none';
           $('loginScreen').style.display = 'none';
           $('landingScreen').style.display = 'flex';
-          var lp = $('loginPin'); if (lp) lp.value = '';
+          var lp = $('loginPassword'); if (lp) lp.value = '';
           var le = $('loginError'); if (le) le.textContent = '';
           navHistory = [];
           applyTheme();
         }
-        function setRole(role) {
-        data.session.role = role; save(); applyRoleUI();
-        toast(role === 'parent' ? 'Switched to Parent View' : 'Switched to Student View');
-        }
         function applyRoleUI() {
-        var parent = data.session.role === 'parent';
-        $('roleBanner').classList.toggle('show', parent);
-        $('roleBanner').textContent = parent ? 'Viewing as parent of ' +
-        data.profile.name : '';
-        $('brandSub').textContent = parent ? 'Parent Portal' : 'Student Portal';
+        $('roleBanner').classList.remove('show');
+        $('roleBanner').textContent = '';
+        $('brandSub').textContent = 'Student Portal';
         }
 
         /* ============ ACTIONS ============ */
-        function markRead(id) { var a = findAnn(id); if (!a || a.read) return false; a.read = true; save(); return true; }
+        function markRead(id) {
+          var announcement = findAnn(id);
+          if (!announcement || announcement.read) return false;
+          announcement.read = true;
+          backend.markAnnouncementsRead([id]).catch(function(error) {
+            announcement.read = false;
+            console.error('Could not update announcement read status', error);
+            toast('Announcement status could not be saved.');
+            renderAnnouncements();
+            renderDashboard();
+            renderNotifications();
+            updateBadges();
+          });
+          return true;
+        }
         function markAllRead() {
-        var c = false;
-        data.announcements.forEach(function (a) { if (!a.read) { a.read = true;
-        c = true; } });
-        if (c) save();
-        return c;
+          var unread = data.announcements.filter(function (announcement) {
+            return !announcement.read;
+          });
+          if (!unread.length) return false;
+          unread.forEach(function (announcement) { announcement.read = true; });
+          backend.markAnnouncementsRead(unread.map(function (announcement) {
+            return announcement.id;
+          })).catch(function(error) {
+            unread.forEach(function (announcement) { announcement.read = false; });
+            console.error('Could not update announcement read statuses', error);
+            toast('Announcement statuses could not be saved.');
+            renderAnnouncements();
+            renderDashboard();
+            renderNotifications();
+            updateBadges();
+          });
+          return true;
         }
 
-        /* ============ PAYMENT GATEWAY (simulated) ============ */
-        var gw = { step:'form', amount:0, method:'Mobile Money', receipt:null };
-        function openPaymentGateway(prefillAmount, prefillMethod) {
-        gw = { step:'form', amount: prefillAmount || 0, method: prefillMethod ||
-        'Mobile Money', receipt:null };
-        renderGateway();
-        }
-        function renderGateway() {
-        if (gw.step === 'form') {
-        var bal = balance();
-        var html =
-        '<div class="modal-head"> <h2>Pay Fees</h2><button class="modal-close" aria-label="Close">✕</button> </div>' +
-        '<div class="pay-form">' +
-          '<div style="font-size:11px;color:var(--text-muted);font-weight:700;letter-spacing:0.06em;text-transform:uppercase;"> Outstanding balance</div>' +
-          '<div style="font-size:22px;font-weight:800;color:var(--heading);margin-bottom:6px;"> ' + money(bal) + '</div>' +
-          '<label for="gwAmount">Amount (₵)</label>' +
-          '<input id="gwAmount" type="number" inputmode="decimal" min="1" step="0.01" value="' + (gw.amount || '') + '" placeholder="0.00">' +
-          '<label for="gwMethod">Payment method</label>' +
-          '<select id="gwMethod">' +
-            '<option' + (gw.method==='Mobile Money' ? ' selected' : '' )
-              + '>Mobile Money</option>' + '<option' +
-              (gw.method==='Bank Transfer' ? ' selected' : '' )
-              + '>Bank Transfer</option>' + '<option' + (gw.method==='Card'
-              ? ' selected' : '' ) + '>Card</option>' + '</select>'
-              + '<button id="gwNext" class="btn-primary">Continue</button>'
-              + '<p class="note">Simulated gateway — no real money moves. Applied to outstanding items in the order shown on the Fees page.</p>'
-              + '</div>' ; openModal(html);
-              $('gwNext').addEventListener('click', function () { var
-              amt=Number($('gwAmount').value), bal=balance(); if (!isFinite(amt)
-              || amt <=0) { toast('Enter a valid amount'); return; } if (amt>
-              bal) { toast('Amount exceeds balance of ' + money(bal)); return; }
-              gw.amount = Math.round(amt * 100) / 100;
-              gw.method = $('gwMethod').value;
-              gw.step = 'pin';
-              renderGateway();
-              });
-              return;
-              }
-
-              if (gw.step === 'pin') {
-              var html2 =
-              '<div class="modal-head"> <h2>Confirm Payment</h2><button class="modal-close" aria-label="Close">✕</button> </div>' +
-              '<div style="text-align:center;margin-bottom:6px;">' +
-                '<div style="font-size:11px;color:var(--text-muted);font-weight:700;letter-spacing:0.06em;text-transform:uppercase;"> Paying</div>' +
-                '<div style="font-size:30px;font-weight:800;color:var(--heading);letter-spacing:-0.02em;"> ' + money(gw.amount) + '</div>' +
-                '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;"> via ' + esc(gw.method) + '</div>' +
-                '</div>' +
-              '<div style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:14px;"> Enter your 4-digit PIN</div>' +
-              '<div class="pin-boxes" id="pinBoxes">' +
-                '<input inputmode="numeric" maxlength="1" aria-label="PIN digit 1">' +
-                '<input inputmode="numeric" maxlength="1" aria-label="PIN digit 2">' +
-                '<input inputmode="numeric" maxlength="1" aria-label="PIN digit 3">' +
-                '<input inputmode="numeric" maxlength="1" aria-label="PIN digit 4">' +
-                '</div>' +
-              '<button id="gwPay" class="btn-primary" style="margin-top:18px;">Pay ' + money(gw.amount) + '</button>'
-              +
-              '<button id="gwBack" class="btn-ghost" style="margin-top:8px;">Back</button>';
-              openModal(html2);
-              var boxes = document.querySelectorAll('#pinBoxes input');
-              boxes.forEach(function (b, i) {
-              b.addEventListener('input', function () {
-              b.value = b.value.replace(/\D/g, '').slice(0, 1);
-              if (b.value && i < boxes.length - 1) boxes[i + 1].focus(); });
-                b.addEventListener('keydown', function (e) { if
-                (e.key==='Backspace' && !b.value && i> 0) boxes[i - 1].focus();
-                });
-                });
-                setTimeout(function () { boxes[0].focus(); }, 80);
-                $('gwBack').addEventListener('click', function () { gw.step =
-                'form'; renderGateway(); });
-                $('gwPay').addEventListener('click', function () {
-                var pin = Array.prototype.map.call(boxes, function (b) { return b.value; }).join('');
-                if (pin !== data.profile.pin) { toast('Incorrect PIN'); return;
-                }
-                gw.step = 'processing';
-                renderGateway();
-                setTimeout(function () {
-                gw.receipt = applyPayment(gw.amount, gw.method);
-                gw.step = 'success';
-                renderGateway();
-                }, 1600);
-                });
-                return;
-                }
-
-                if (gw.step === 'processing') {
-                openModal(
-                '<div class="modal-head"> <h2>Processing</h2> </div>' +
-                '<div class="spinner"></div>' +
-                '<div style="text-align:center;font-size:13px;color:var(--text-muted);"> Contacting ' + esc(gw.method) + '…</div>',
-                { dismissible: false }
-                );
-                return;
-                }
-
-                if (gw.step === 'success') {
-                var r = gw.receipt;
-                var html3 =
-                '<div class="modal-head"> <h2>Payment Successful</h2><button class="modal-close" aria-label="Close">✕</button> </div>' +
-                '<div class="receipt">' +
-                  '<div class="r-head"> <div class="r-school">Anlo Technical Institute</div> <div class="r-sub">Payment Receipt</div> </div>' +
-                  '<div class="r-row"><span class="k">Receipt No.</span><span class="v">' + esc(r.id) + '</span></div>' +
-                  '<div class="r-row"><span class="k">Date</span><span class="v">' + esc(r.date) + '</span></div>' +
-                  '<div class="r-row"><span class="k">Student</span><span class="v">' + esc(data.profile.name) + '</span></div>' +
-                  '<div class="r-row"><span class="k">Student ID</span><span class="v">' + esc(data.profile.id) + '</span></div>' +
-                  '<div class="r-row"><span class="k">Method</span><span class="v">' + esc(r.method) + '</span></div>' +
-                  '<div class="r-total"><span>Amount Paid</span><span>' +
-                      money(r.amount) + '</span></div>' +
-                  '</div>' +
-                '<button id="gwPrint" class="btn-primary">Print receipt</button>' +
-                '<button id="gwDone" class="btn-ghost" style="margin-top:8px;">Done</button>';
-                openModal(html3);
-                $('gwPrint').addEventListener('click', function () {
-                printReceipt(r); });
-                $('gwDone').addEventListener('click', function () {
-                closeModal();
-                renderFees(); renderDashboard(); renderNotifications();
-                updateBadges();
-                });
-                }
-                }
-
-                function applyPayment(amount, method) {
-                var remaining = amount, touched = [];
-                data.fees.items.forEach(function (item) {
-                if (remaining <= 0.001) return; var owed=item.amount -
-                  item.paid; if (owed <=0) return; var applied=Math.min(owed,
-                  remaining); item.paid=Math.round((item.paid + applied) * 100)
-                  / 100; remaining=Math.round((remaining - applied) * 100) /
-                  100; touched.push(item); }); var d=new Date(); var
-                  dateStr=d.toLocaleDateString('en-GB', { day:'2-digit',
-                  month:'short', year:'numeric' }); touched.forEach(function
-                  (item) { item.note=item.paid>= item.amount ? 'Paid in full · '
-                  + dateStr : 'Part payment · ' + dateStr;
-                  });
-                  var receipt = { id:'REC-' + d.getFullYear() + '-' +
-                  String(Math.floor(Math.random() * 9000) + 1000), date:dateStr,
-                  method:method, amount:amount };
-                  data.fees.payments.unshift(receipt);
-                  save();
-                  return receipt;
-                  }
-
+        /* ============ PAYMENT HISTORY ============ */
                   function printReceipt(r) {
                   var html = '<html> <head> <title>Receipt ' + esc(r.id) + '</title> <style> ' +
  'body{font-family:system-ui,sans-serif;padding:24px;max-width:420px;margin:0 auto;color:#1c2b3a}'+'.h{text-align:center;border-bottom:1px dashed #999;padding-bottom:14px;margin-bottom:14px}'+'.h b{font-size:16px}.h div{font-size:11px;color:#666;margin-top:2px}'+'.row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px}'+'.row .k{color:#666}.row .v{font-weight:600}'+'.tot{border-top:1px dashed #999;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:16px;font-weight:800}'+'.foot{margin-top:24px;text-align:center;font-size:10px;color:#999}'+' </style> </head> <body>' +
@@ -637,19 +335,6 @@ function defaultAttendance(baseWeek) {
                   w.document.close();
                   w.focus();
                   setTimeout(function () { w.print(); }, 300);
-                  }
-
-                  function resetDemo() {
-                  if (!confirm('Reset all portal data? This clears payments, read states, and settings.')) return;
-                  data = clone(DEFAULTS);
-                  data.session.loggedIn = true;
-                  save();
-                  applyTheme();
-                  applyRoleUI();
-                  renderAll();
-                  navHistory = [];
-                  switchView('dashboard', 'dashboard');
-                  toast('Portal data restored');
                   }
 
                   /* ============ STATE + RENDERERS ============ */
@@ -744,7 +429,7 @@ function defaultAttendance(baseWeek) {
                             '<div class="dh-detail"><span class="sd-label">Guardian phone number</span><span class="sd-value">' + esc(p.guardianPhone || '—') + '</span></div>' +
                           '</div>' +
                         '</section>' +
-                        '<p class="sd-footnote">You can update your profile picture and phone numbers. Other student details are managed by the school.</p>' +
+                        '<p class="sd-footnote">You can update your phone numbers. Other student details are managed by the school.</p>' +
                       '</div>' +
                     '</section>';
                   var editBtn = $('dashEditProfileBtn');
@@ -868,7 +553,9 @@ function defaultAttendance(baseWeek) {
                           ) + '" style="width:' + s.score
                           + '%"></span></div></div>' ; }).join(''); }
                           var graded=data.grades.filter(function(g){return g.score!==null});
-                          var average=graded.length ? graded.reduce(function(sum,g){return sum+g.score;},0)/graded.length : 0;
+                          var calculatedAverage=graded.length ? graded.reduce(function(sum,g){return sum+g.score;},0)/graded.length : 0;
+                          var average=data.term && data.term.average !== null && data.term.average !== undefined
+                            ? Number(data.term.average) : calculatedAverage;
                           var strongest=graded.reduce(function(best,g){return g.score>best.score ? g : best;},graded[0]||{subject:'-',score:0});
                           var summary=state.gradesTab==='current'
                             ? '<div class="grades-summary">'
@@ -877,7 +564,7 @@ function defaultAttendance(baseWeek) {
                               + '<div class="grades-stat warn"><span class="k">Needs Attention</span><span class="v">'+graded.filter(function(g){return g.score<60;}).length+'</span></div>'
                               + '</div>'
                             : '';
-                          el.innerHTML='<div class="page-head"><h1>Academic Grades</h1><p>Term 2 · Assessment and examination performance</p></div>'
+                          el.innerHTML='<div class="page-head"><h1>Academic Grades</h1><p>'+esc(data.term.name)+' · Assessment and examination performance</p></div>'
                           + '<div class="tabs">' + tabs + '</div>'
                           + summary
                           + '<div class="card grades-card">' + body + '</div>'
@@ -1075,23 +762,9 @@ function renderProfileEdit() {
   var el = $('view-profile-edit');
   if (!el) return;
   var p = data.profile || {};
-  var pendingAvatar = p.avatar || null;
-  var avatarMarkup = pendingAvatar
-    ? '<img src="' + esc(pendingAvatar) + '" alt="Profile picture preview">'
-    : '<span>' + esc(p.initials || 'S') + '</span>';
-
   el.innerHTML =
-    '<div class="page-head"><h1>Edit profile details</h1><p>Change your profile picture and contact phone numbers.</p></div>' +
+    '<div class="page-head"><h1>Edit contact details</h1><p>Update the phone numbers associated with your account.</p></div>' +
     '<div class="card profile-edit-card">' +
-      '<div class="profile-edit-photo">' +
-        '<div class="pm-avatar-preview" id="profileEditAvatarPreview">' + avatarMarkup + '</div>' +
-        '<div class="profile-edit-photo-actions">' +
-          '<label class="btn-ghost profile-photo-button" for="profileEditAvatarInput">Choose profile picture</label>' +
-          '<input type="file" id="profileEditAvatarInput" accept="image/*" hidden>' +
-          '<button type="button" class="btn-ghost profile-remove-button" id="profileRemovePhoto"' + (pendingAvatar ? '' : ' hidden') + '>Remove picture</button>' +
-          '<p class="pm-hint">Select a JPG or PNG image up to 2 MB.</p>' +
-        '</div>' +
-      '</div>' +
       '<div class="profile-edit-fields">' +
         '<div class="pm-field"><label class="pm-label" for="profileEditStudentPhone">Student phone number</label>' +
           '<input class="pm-input" id="profileEditStudentPhone" type="tel" value="' + esc(p.studentPhone || p.phone || '') + '" placeholder="e.g. +233 24 000 0000"></div>' +
@@ -1105,72 +778,30 @@ function renderProfileEdit() {
       '</div>' +
     '</div>';
 
-  var avatarInput = $('profileEditAvatarInput');
-  var avatarPreview = $('profileEditAvatarPreview');
-  var removeBtn = $('profileRemovePhoto');
-  if (avatarInput) {
-    avatarInput.addEventListener('change', function() {
-      var file = avatarInput.files && avatarInput.files[0];
-      if (!file) return;
-      if (!file.type || file.type.indexOf('image/') !== 0) {
-        avatarInput.value = '';
-        toast('Please choose an image file.');
-        return;
-      }
-      if (file.size > 2 * 1024 * 1024) {
-        avatarInput.value = '';
-        toast('Image must be 2 MB or smaller.');
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function() {
-        pendingAvatar = typeof reader.result === 'string' ? reader.result : null;
-        if (avatarPreview && pendingAvatar) {
-          avatarPreview.innerHTML = '<img src="' + esc(pendingAvatar) + '" alt="Profile picture preview">';
-        }
-        if (removeBtn && pendingAvatar) removeBtn.hidden = false;
-      };
-      reader.onerror = function() {
-        toast('The image could not be read. Please try another file.');
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-  if (removeBtn) {
-    removeBtn.addEventListener('click', function() {
-      pendingAvatar = null;
-      if (avatarInput) avatarInput.value = '';
-      if (avatarPreview) avatarPreview.innerHTML = '<span>' + esc(p.initials || 'S') + '</span>';
-      removeBtn.hidden = true;
-    });
-  }
   var cancelBtn = $('profileEditCancel');
   if (cancelBtn) cancelBtn.addEventListener('click', goBack);
   var saveBtn = $('profileEditSave');
-  if (saveBtn) saveBtn.addEventListener('click', function() {
-    var previous = {
-      studentPhone: data.profile.studentPhone,
-      phone: data.profile.phone,
-      guardianPhone: data.profile.guardianPhone,
-      avatar: data.profile.avatar
-    };
+  if (saveBtn) saveBtn.addEventListener('click', async function() {
     var studentPhone = $('profileEditStudentPhone').value.trim();
     var guardianPhone = $('profileEditGuardianPhone').value.trim();
-    data.profile.studentPhone = studentPhone;
-    data.profile.phone = studentPhone;
-    data.profile.guardianPhone = guardianPhone;
-    data.profile.avatar = pendingAvatar;
-    if (!save()) {
-      data.profile.studentPhone = previous.studentPhone;
-      data.profile.phone = previous.phone;
-      data.profile.guardianPhone = previous.guardianPhone;
-      data.profile.avatar = previous.avatar;
-      toast('Profile changes could not be saved. Try a smaller picture or free up browser storage.');
-      return;
+    saveBtn.disabled = true;
+    try {
+      await backend.updateContactDetails({
+        studentPhone: studentPhone,
+        guardianPhone: guardianPhone
+      });
+      data.profile.studentPhone = studentPhone;
+      data.profile.phone = studentPhone;
+      data.profile.guardianPhone = guardianPhone;
+      renderDashboard();
+      toast('Contact details updated');
+      goBack();
+    } catch (error) {
+      console.error('Could not update contact details', error);
+      toast('Contact details could not be saved. Check your connection and try again.');
+    } finally {
+      saveBtn.disabled = false;
     }
-    renderDashboard();
-    toast('Profile updated');
-    goBack();
   });
 }
 
@@ -1382,7 +1013,6 @@ function openAnnouncement(id) {
                             function renderSettings() {
                             var el = $('view-settings');
                             var s = data.settings;
-                            var isParent = data.session.role === 'parent';
 
                             function toggleRow(label, desc, key, checked) {
                             return '<div class="toggle-row"> <div> <div class="label">' + esc(label) + '</div>' +
@@ -1406,14 +1036,8 @@ function openAnnouncement(id) {
                                   toggleRow('Assignments', 'Due soon and overdue items'
                                   , 'assignments' , s.notifications.assignments)
                                   + '</div>'
-                                  + '<div class="card"><div class="card-head"><h3>View as</h3></div>'
-                                  + '<div class="toggle-row"><div><div class="label">Parent view</div>'
-                                  + '<div class="desc">Read-only view for guardians</div></div>'
-                                  + '<label class="switch"><input type="checkbox" id="parentToggle"'
-                                  + (isParent ? ' checked' : '' )
-                                  + '><span class="slider"></span></label></div></div>'
-                                  + '<div class="card"><div class="card-head"><h3>Data</h3></div>'
-                                  + '<button id="settingsReset" class="btn-ghost">Reset data</button>'
+                                  + '<div class="card"><div class="card-head"><h3>Account</h3></div>'
+                                  + '<p class="note">Student records are managed by authorized school staff.</p>'
                                   + '<button id="settingsLogout" class="btn-ghost">Log out</button></div>'
                                   + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">Anlo Technical Institute · Student Portal</p>'
                                   ; el.querySelectorAll('[data-pref]').forEach(function
@@ -1424,12 +1048,6 @@ function openAnnouncement(id) {
                                   }); });
                                   var dt = $('darkToggle');
                                   if (dt) dt.addEventListener('change', function(e){ data.settings.theme = e.target.checked ? 'dark' : 'light'; save(); applyTheme(); });
-                                  $('parentToggle').addEventListener('change',
-                                  function (e) { setRole(e.target.checked
-                                  ? 'parent' : 'student' ); });
-
-                                  $('settingsReset').addEventListener('click',
-                                  resetDemo);
                                   $('settingsLogout').addEventListener('click',
                                   doLogout); }
                                   /*============ROUTER============*/ var
@@ -1503,10 +1121,10 @@ function openAnnouncement(id) {
                                 /* ============ EVENT WIRING ============ */
                                 var loginBtn = $('loginBtn');
                                 if (loginBtn) loginBtn.addEventListener('click', attemptLogin);
-                                var lp = $('loginPin');
+                                var lp = $('loginPassword');
                                 if (lp) lp.addEventListener('keydown', function (e) { if (e.key === 'Enter') attemptLogin(); });
                                 var lid = $('loginId');
-                                if (lid) lid.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var p=$('loginPin'); if(p) p.focus(); } });
+                                if (lid) lid.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var p=$('loginPassword'); if(p) p.focus(); } });
 
                                 // Sidebar navigation
                                 document.querySelectorAll('.nav-link').forEach(function
@@ -1535,7 +1153,6 @@ function openAnnouncement(id) {
                                 $('globalBackBtn').addEventListener('click', goBack);
 
                                 // Sidebar footer
-                                $('resetBtn').addEventListener('click', resetDemo);
                                 $('logoutBtn').addEventListener('click', doLogout);
 
                                 // Boot
@@ -1544,7 +1161,7 @@ function openAnnouncement(id) {
                                   goBtn.addEventListener('click', function(){
                                     $('landingScreen').style.display = 'none';
                                     $('loginScreen').style.display = 'flex';
-                                    setTimeout(function(){ var p=$('loginPin'); if(p) p.focus(); }, 100);
+                                    setTimeout(function(){ var p=$('loginPassword'); if(p) p.focus(); }, 100);
                                   });
                                 }
                                 // inactivity tracking
@@ -1554,24 +1171,29 @@ function openAnnouncement(id) {
                                 document.addEventListener('visibilitychange', function(){
                                   if (!document.hidden && data.session.loggedIn) touchActivity();
                                 });
-                                if (data.session.loggedIn) {
-                                  var last = parseInt(localStorage.getItem('ati_last_active') || '0', 10);
-                                  if (last && (Date.now() - last) > (5 * 60 * 1000)) {
-                                    data.session.loggedIn = false; save();
-                                    try { localStorage.removeItem('ati_last_active'); } catch(e){}
-                                    $('landingScreen').style.display = 'flex';
-                                    $('loginScreen').style.display = 'none';
-                                    $('appShell').style.display = 'none';
-                                    applyTheme();
-                                  } else {
-                                    $('landingScreen').style.display = 'none';
-                                    enterApp();
-                                  }
-                                } else {
+                                async function restoreAuthentication() {
                                   $('landingScreen').style.display = 'flex';
                                   $('loginScreen').style.display = 'none';
                                   $('appShell').style.display = 'none';
                                   applyTheme();
+                                  if (!backend || !backend.isConfigured()) return;
+                                  try {
+                                    var restoredData = await backend.restoreSession();
+                                    if (!restoredData) return;
+                                    var last = parseInt(localStorage.getItem('ati_last_active') || '0', 10);
+                                    if (last && Date.now() - last > 5 * 60 * 1000) {
+                                      await backend.signOut();
+                                      localStorage.removeItem('ati_last_active');
+                                      return;
+                                    }
+                                    data = restoredData;
+                                    enterApp();
+                                  } catch (error) {
+                                    console.error('Could not restore the student session', error);
+                                    $('loginError').textContent = 'Your session could not be restored. Please sign in again.';
+                                    $('loginScreen').style.display = 'flex';
+                                  }
                                 }
+                                restoreAuthentication();
                                 })();
                                 });
