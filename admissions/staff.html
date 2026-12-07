@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css">
+  <link rel="stylesheet" href="staff.css?v=202612072130">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612071800" defer></script>
+  <script src="staff.js?v=202612072130" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -46,11 +46,53 @@
       <div class="page-heading">
         <div>
           <div class="eyebrow">Admissions office</div>
-          <h1>Application review</h1>
-          <p class="muted">Record applications, review candidates, and track decisions.</p>
+          <h1>Admissions &amp; students</h1>
+          <p class="muted">Review applications, manage enrollments, and maintain student records.</p>
         </div>
         <button id="newApplicationButton" class="button button-primary" type="button">Record application</button>
       </div>
+
+      <section class="card dashboard-section">
+        <div class="dashboard-section-head">
+          <div>
+            <p class="section-eyebrow">Enrolled students</p>
+            <h2 class="section-title">Student directory</h2>
+            <p class="muted section-desc">Manage enrolled accounts. Sort by department (programme) to find students quickly.</p>
+          </div>
+        </div>
+        <div class="toolbar students-toolbar">
+          <label class="search-field">Search students
+            <input id="studentSearchInput" type="search" placeholder="Name, student ID, or programme">
+          </label>
+          <label class="filter-field">Sort by department
+            <select id="studentDepartmentSort">
+              <option value="programme_asc">Programme A–Z</option>
+              <option value="programme_desc">Programme Z–A</option>
+              <option value="name_asc">Name A–Z</option>
+              <option value="name_desc">Name Z–A</option>
+              <option value="student_id_asc">Student ID (low–high)</option>
+              <option value="student_id_desc">Student ID (high–low)</option>
+            </select>
+          </label>
+          <button id="refreshStudentsButton" class="button button-outline" type="button">Refresh students</button>
+        </div>
+        <p id="studentsMessage" class="message" role="status"></p>
+        <div class="table-wrap students-table-wrap">
+          <table class="data-table students-table">
+            <thead>
+              <tr>
+                <th scope="col">Student</th>
+                <th scope="col">Student ID</th>
+                <th scope="col">Department / programme</th>
+                <th scope="col">Level / form</th>
+                <th scope="col">Contact</th>
+                <th scope="col" class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentRows"></tbody>
+          </table>
+        </div>
+      </section>
 
       <section id="newApplicationPanel" class="card application-form-card" hidden>
         <div class="card-heading">
