@@ -94,6 +94,7 @@ grant execute on function public.create_public_admission_application(
 ) to service_role;
 
 revoke all on public.admission_public_upload_tokens from anon, authenticated;
+grant all on public.admission_public_upload_tokens to service_role;
 
 -- Housekeeping: remove expired tokens. Safe to run at any time.
 create or replace function public.prune_expired_admission_upload_tokens()

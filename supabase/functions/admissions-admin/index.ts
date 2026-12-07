@@ -307,22 +307,24 @@ Deno.serve(async (request: Request) => {
       }
 
       const segments = objectPath.split("/");
+      const folderName = segments[0] || "";
+      const objectName = segments[1] || "";
       if (
         segments.length !== 2 ||
-        segments[0] !== tokenRow.application_id ||
-        !/^[0-9a-f-]{36}\.(pdf|jpg|png)$/i.test(segments[1])
+        folderName !== tokenRow.application_id ||
+        !/^[0-9a-f-]{36}\.(pdf|jpg|png)$/i.test(objectName)
       ) {
         return jsonResponse({ error: "The document path is not valid." }, 400, headers);
       }
 
       const { data: objects, error: listError } = await adminClient.storage
         .from(DOCUMENT_BUCKET)
-        .list(segments[0], { search: segments[1], limit: 20 });
+        .list(folderName, { search: objectName, limit: 20 });
       if (listError) {
         console.error("Could not verify uploaded document", listError.message);
         return jsonResponse({ error: "The uploaded document could not be verified." }, 503, headers);
       }
-      const stored = (objects || []).find((object) => object.name === segments[1]);
+      const stored = (objects || []).find((object) => object.name === objectName);
       if (!stored) {
         return jsonResponse({ error: "The uploaded document could not be found." }, 409, headers);
       }
