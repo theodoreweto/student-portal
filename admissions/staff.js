@@ -1,0 +1,401 @@
+(function () {
+  'use strict';
+
+  var config = window.ATI_ADMISSIONS_SUPABASE_CONFIG || {};
+  var sdk = window.supabase;
+  var client = sdk && config.url && config.publishableKey
+    ? sdk.createClient(config.url, config.publishableKey, {
+      auth: {
+        storage: window.sessionStorage,
+        autoRefreshToken: true,
+        persistSession: true
+      }
+    })
+    : null;
+  var applications = [];
+  var activeApplication = null;
+  var toastTimer = null;
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+      return {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[character];
+    });
+  }
+
+  function displayDate(value) {
+    if (!value) return '—';
+    var date = new Date(value);
+    return isNaN(date.getTime())
+      ? '—'
+      : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function showToast(message) {
+    var toast = $('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.classList.remove('show'); }, 3200);
+  }
+
+  function setMessage(id, message, isError) {
+    var element = $(id);
+    element.textContent = message || '';
+    element.classList.toggle('error', Boolean(isError));
+  }
+
+  function showDashboard(staff) {
+    $('loginPanel').hidden = true;
+    $('dashboardPanel').hidden = false;
+    $('staffIdentity').textContent = staff.role === 'principal' ? 'Principal' : 'Admissions staff';
+    $('staffIdentity').hidden = false;
+    $('logoutButton').hidden = false;
+    loadApplications();
+  }
+
+  function showLogin() {
+    $('loginPanel').hidden = false;
+    $('dashboardPanel').hidden = true;
+    $('staffIdentity').hidden = true;
+    $('logoutButton').hidden = true;
+  }
+
+  async function checkStaffAccess(user) {
+    var result = await client.from('admissions_staff')
+      .select('role, is_active')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data || !result.data.is_active) {
+      throw new Error('This account is not authorized for the admissions dashboard.');
+    }
+    return result.data;
+  }
+
+  async function restoreSession() {
+    if (!client) {
+      setMessage('loginError', 'Admissions portal configuration is missing.', true);
+      return;
+    }
+    var result = await client.auth.getSession();
+    if (result.error) {
+      setMessage('loginError', 'Could not restore the staff session. Please sign in again.', true);
+      return;
+    }
+    if (!result.data.session) return;
+    try {
+      var staff = await checkStaffAccess(result.data.session.user);
+      showDashboard(staff);
+    } catch (error) {
+      console.error('Could not verify admissions staff session', error);
+      await client.auth.signOut();
+      setMessage('loginError', error.message || 'This account is not authorized.', true);
+    }
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    if (!client) {
+      setMessage('loginError', 'Admissions portal configuration is missing.', true);
+      return;
+    }
+    var button = $('loginButton');
+    button.disabled = true;
+    setMessage('loginError', '', false);
+    try {
+      var result = await client.auth.signInWithPassword({
+        email: $('staffEmail').value.trim(),
+        password: $('staffPassword').value
+      });
+      if (result.error) throw result.error;
+      var staff = await checkStaffAccess(result.data.user);
+      $('staffPassword').value = '';
+      showDashboard(staff);
+    } catch (error) {
+      console.error('Admissions staff sign-in failed', error);
+      if (client) await client.auth.signOut();
+      setMessage('loginError', error.message === 'Invalid login credentials'
+        ? 'The email or password is incorrect.'
+        : error.message || 'Sign-in could not be completed.', true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function signOut() {
+    if (!client) return;
+    var result = await client.auth.signOut();
+    if (result.error) {
+      console.error('Admissions staff sign-out failed', result.error);
+      showToast('Could not securely end the session. Please try again.');
+      return;
+    }
+    showLogin();
+    applications = [];
+  }
+
+  function filteredApplications() {
+    var query = $('searchInput').value.trim().toLowerCase();
+    var status = $('statusFilter').value;
+    return applications.filter(function (application) {
+      var statusMatches = status === 'all' || application.status === status;
+      var queryMatches = !query || [
+        application.applicant_name,
+        application.programme_choice,
+        application.id
+      ].some(function (value) {
+        return String(value || '').toLowerCase().indexOf(query) !== -1;
+      });
+      return statusMatches && queryMatches;
+    });
+  }
+
+  function renderApplications() {
+    var rows = $('applicationRows');
+    var filtered = filteredApplications();
+    if (!filtered.length) {
+      rows.innerHTML = '<tr><td colspan="5">No applications match this view.</td></tr>';
+      return;
+    }
+    rows.innerHTML = filtered.map(function (application) {
+      return '<tr>' +
+        '<td>' + escapeHtml(application.applicant_name) + '</td>' +
+        '<td>' + escapeHtml(application.programme_choice) + '</td>' +
+        '<td>' + escapeHtml(displayDate(application.submitted_at)) + '</td>' +
+        '<td><span class="status status-' + escapeHtml(application.status) + '">' +
+          escapeHtml(application.status.replace('_', ' ')) + '</span></td>' +
+        '<td><button class="row-action" type="button" data-open-application="' +
+          escapeHtml(application.id) + '">Review</button></td>' +
+        '</tr>';
+    }).join('');
+    rows.querySelectorAll('[data-open-application]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        openApplication(button.getAttribute('data-open-application'));
+      });
+    });
+  }
+
+  async function loadApplications() {
+    setMessage('dashboardMessage', 'Loading applications…', false);
+    var result = await client.from('admission_applications')
+      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, status, admission_year, student_id, submitted_at, decision_notes')
+      .order('submitted_at', { ascending: false })
+      .limit(250);
+    if (result.error) {
+      console.error('Could not load admissions applications', result.error);
+      applications = [];
+      setMessage('dashboardMessage', 'Applications could not be loaded. Check the admissions migration and staff access.', true);
+      renderApplications();
+      return;
+    }
+    applications = result.data || [];
+    setMessage('dashboardMessage', applications.length
+      ? applications.length + ' application' + (applications.length === 1 ? '' : 's')
+      : 'No applications have been recorded yet.', false);
+    renderApplications();
+  }
+
+  function detailItem(label, value) {
+    return '<div class="detail-item"><small>' + escapeHtml(label) +
+      '</small><div>' + escapeHtml(value || '—') + '</div></div>';
+  }
+
+  async function openApplication(id) {
+    var application = applications.find(function (item) { return item.id === id; });
+    if (!application) return;
+    activeApplication = application;
+    var result = await client.from('admission_status_events')
+      .select('previous_status, new_status, note, created_at')
+      .eq('application_id', id)
+      .order('created_at', { ascending: false });
+    if (result.error) {
+      console.error('Could not load application history', result.error);
+      showToast('Application history could not be loaded.');
+      return;
+    }
+    var results = application.academic_results && application.academic_results.notes
+      ? application.academic_results.notes
+      : JSON.stringify(application.academic_results || {});
+    $('applicationDetails').innerHTML =
+      '<div class="eyebrow">Application review</div>' +
+      '<h2>' + escapeHtml(application.applicant_name) + '</h2>' +
+      '<p class="muted">Reference: ' + escapeHtml(application.id) + '</p>' +
+      '<div class="detail-grid">' +
+        detailItem('Date of birth', displayDate(application.date_of_birth)) +
+        detailItem('Gender', application.gender) +
+        detailItem('Applicant phone', application.applicant_phone) +
+        detailItem('Applicant email', application.applicant_email) +
+        detailItem('Home town / address', application.home_address) +
+        detailItem('Parent / guardian', application.guardian_name) +
+        detailItem('Guardian phone', application.guardian_phone) +
+        detailItem('Guardian email', application.guardian_email) +
+        detailItem('Previous school', application.previous_school) +
+        detailItem('Programme applied for', application.programme_choice) +
+        detailItem('Academic results', results) +
+        detailItem('Current status', application.status.replace('_', ' ')) +
+        detailItem('Admission year', application.admission_year) +
+        detailItem('Student ID', application.student_id) +
+      '</div>' +
+      (application.status === 'accepted' && !application.student_id
+        ? '<div class="id-assignment"><label for="admissionYear">Admission year</label>' +
+          '<input id="admissionYear" type="number" min="2000" max="9999" step="1" required>' +
+          '<p class="muted">The year entered here is used in the generated ATI-YYYY-NNNN Student ID.</p>' +
+          '<button id="assignStudentIdButton" class="button button-primary" type="button">Assign Student ID</button></div>'
+        : '') +
+      '<label class="review-note">Decision / review note<textarea id="decisionNote" rows="3" maxlength="2000">' +
+        escapeHtml(application.decision_notes || '') + '</textarea></label>' +
+      '<div class="review-actions">' +
+        statusButton(application, 'under_review', 'Mark under review') +
+        statusButton(application, 'accepted', 'Accept') +
+        statusButton(application, 'rejected', 'Reject') +
+      '</div>' +
+      '<h3>Decision history</h3>' +
+      '<div id="historyList">' + renderHistory(result.data || []) + '</div>';
+    $('applicationDialog').showModal();
+    $('applicationDetails').querySelectorAll('[data-set-status]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        updateStatus(button.getAttribute('data-set-status'));
+      });
+    });
+    var assignButton = $('assignStudentIdButton');
+    if (assignButton) assignButton.addEventListener('click', assignStudentId);
+  }
+
+  function statusButton(application, status, label) {
+    var allowedTransitions = {
+      submitted: ['under_review', 'rejected'],
+      under_review: ['accepted', 'rejected'],
+      accepted: ['under_review'],
+      rejected: ['under_review'],
+      enrolled: []
+    };
+    if (!(allowedTransitions[application.status] || []).includes(status)) return '';
+    return '<button class="button ' + (status === 'rejected' ? 'button-outline' : 'button-primary') +
+      '" type="button" data-set-status="' + status + '">' + label + '</button>';
+  }
+
+  function renderHistory(events) {
+    if (!events.length) return '<p class="muted">No review history recorded.</p>';
+    return events.map(function (event) {
+      var transition = event.previous_status
+        ? event.previous_status.replace('_', ' ') + ' → ' + event.new_status.replace('_', ' ')
+        : event.new_status.replace('_', ' ');
+      return '<div class="detail-item"><small>' + escapeHtml(displayDate(event.created_at)) +
+        '</small><div><strong>' + escapeHtml(transition) + '</strong>' +
+        (event.note ? '<br>' + escapeHtml(event.note) : '') + '</div></div>';
+    }).join('');
+  }
+
+  async function invokeStaffAction(action, payload) {
+    var result = await client.functions.invoke('admissions-admin', {
+      body: Object.assign({ action: action }, payload)
+    });
+    if (result.error) {
+      var detail = result.data && result.data.error;
+      throw new Error(detail || result.error.message || 'The admissions action failed.');
+    }
+    if (result.data && result.data.error) throw new Error(result.data.error);
+    return result.data;
+  }
+
+  async function updateStatus(status) {
+    if (!activeApplication) return;
+    var buttons = $('applicationDetails').querySelectorAll('[data-set-status]');
+    buttons.forEach(function (button) { button.disabled = true; });
+    try {
+      await invokeStaffAction('set_status', {
+        application_id: activeApplication.id,
+        status: status,
+        note: $('decisionNote').value.trim()
+      });
+      $('applicationDialog').close();
+      await loadApplications();
+      showToast('Application status updated.');
+    } catch (error) {
+      console.error('Could not update application status', error);
+      showToast(error.message || 'Application status could not be updated.');
+      buttons.forEach(function (button) { button.disabled = false; });
+    }
+  }
+
+  async function assignStudentId() {
+    if (!activeApplication) return;
+    var yearInput = $('admissionYear');
+    var admissionYear = Number(yearInput.value);
+    if (!Number.isInteger(admissionYear) || admissionYear < 2000 || admissionYear > 9999) {
+      yearInput.focus();
+      showToast('Enter the admission year to generate the Student ID.');
+      return;
+    }
+    var button = $('assignStudentIdButton');
+    button.disabled = true;
+    try {
+      await invokeStaffAction('assign_student_id', {
+        application_id: activeApplication.id,
+        admission_year: admissionYear
+      });
+      var applicationId = activeApplication.id;
+      await loadApplications();
+      showToast('Student ID assigned.');
+      await openApplication(applicationId);
+    } catch (error) {
+      console.error('Could not assign Student ID', error);
+      showToast(error.message || 'Student ID could not be assigned.');
+      button.disabled = false;
+    }
+  }
+
+  function showApplicationForm(show) {
+    $('newApplicationPanel').hidden = !show;
+    if (show) $('applicationForm').querySelector('input').focus();
+    else {
+      $('applicationForm').reset();
+      setMessage('applicationError', '', false);
+    }
+  }
+
+  async function createApplication(event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var button = $('saveApplicationButton');
+    var values = new FormData(form);
+    var application = {};
+    values.forEach(function (value, key) { application[key] = String(value).trim(); });
+    button.disabled = true;
+    setMessage('applicationError', '', false);
+    try {
+      await invokeStaffAction('create_application', { application: application });
+      form.reset();
+      showApplicationForm(false);
+      await loadApplications();
+      showToast('Application recorded.');
+    } catch (error) {
+      console.error('Could not record admissions application', error);
+      setMessage('applicationError', error.message || 'The application could not be saved.', true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    $('loginForm').addEventListener('submit', signIn);
+    $('logoutButton').addEventListener('click', signOut);
+    $('newApplicationButton').addEventListener('click', function () { showApplicationForm(true); });
+    $('cancelApplicationButton').addEventListener('click', function () { showApplicationForm(false); });
+    $('applicationForm').addEventListener('submit', createApplication);
+    $('searchInput').addEventListener('input', renderApplications);
+    $('statusFilter').addEventListener('change', renderApplications);
+    $('refreshButton').addEventListener('click', loadApplications);
+    restoreSession();
+  });
+})();

@@ -36,6 +36,22 @@ Import verified records into the tables using the Supabase dashboard or a truste
 
 Before entering real student data, test the policies using Supabase's SQL/RLS tools and have the school approve its privacy, retention, recovery, and account-support procedures.
 
-## Planned admissions and administration
+## Admissions workflow foundation
 
-The student portal does not allow public account creation. A future admissions workflow should store applications separately from enrolled-student profiles. After an authorized staff member approves an application and assigns an official Student ID, a trusted server-side administrative process can create the Auth account and linked profile. Keep any privileged Supabase key on that server; never expose it in the student portal or a public application form.
+`migrations/20261205061500_admissions_workflow.sql` adds the separate admissions records, staff-role table, review history, yearly ID counters, activation-token records, and a private document bucket. It was applied to production on 2026-12-05 with the user's approval. The presence of all six tables, RLS on each table, four database functions, and the private bucket was verified. No admissions staff account has been provisioned yet.
+
+The `admissions/staff.html` dashboard is a local development draft. It supports authorized staff sign-in, recording applications, searching/filtering the application queue, viewing details, changing review status, and assigning an `ATI-YYYY-NNNN` Student ID to an accepted application. `admissions/supabase-config.js` has its own public project URL and publishable key and is currently pointed at the existing production project as requested. The public application form, document upload interface, enrollment, and account activation are still to be built. Do not enter real applicant data until an authorized staff account is provisioned and the remaining privacy, retention, and data-handling workflows are reviewed. The staff dashboard stores its auth session in the browser tab's session storage.
+
+The staff dashboard calls the `admissions-admin` Supabase Edge Function for writes. It was deployed to production on 2026-12-05 from the Supabase Dashboard. Its gateway JWT check is disabled because the function validates the bearer token with Supabase Auth and checks the caller's active staff record itself. Smoke tests confirmed an allowed local-origin preflight response and a 401 for an unauthenticated POST. The local Supabase CLI is not installed; use this command to deploy future source changes:
+
+```text
+supabase functions deploy admissions-admin
+```
+
+The function uses Supabase's server-side `SUPABASE_SERVICE_ROLE_KEY`; never copy that key into browser configuration or source control. Create staff Auth accounts through an authorized administrative process, then add their user UUID and role to `admissions_staff`. There is no public staff registration. Public pages must submit through server-side functions and must never receive direct access to private applications, documents, activation tokens, or the ID counter. Active admissions staff can read application records, while sensitive updates and enrollment actions must be handled by authorized server-side functions and recorded in the status history.
+
+The agreed Student ID pattern is `ATI-YYYY-NNNN`, where `YYYY` is the admission year selected during approval. A database-backed counter must allocate each year's sequence atomically. Student portal accounts are created only after approval and enrollment.
+
+Activation email should go to the applicant's supplied email, or the guardian's email if the applicant has none. Because the portal's internal Auth address uses the non-deliverable `students.anlo.invalid` domain, a server-side activation flow and a school-approved email sender are required. The activation link must be single-use and expire; the student then sets a password and continues to sign in with Student ID and password.
+
+Never put a `service_role` key, database password, email-provider secret, or other privileged secret in the repository or browser code. Do not enter real applicant data until access policies, document handling, email delivery, and the school's privacy/retention procedures have been reviewed.

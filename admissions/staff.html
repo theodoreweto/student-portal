@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b4d">
+  <title>Admissions | Anlo Technical Institute</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="staff.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="staff.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <img src="../ati-logo.jpeg" alt="">
+      <span>Anlo Technical Institute<small>Admissions</small></span>
+    </a>
+    <div class="topbar-actions">
+      <span id="staffIdentity" class="staff-identity" hidden></span>
+      <button id="logoutButton" class="button button-outline" type="button" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section id="loginPanel" class="login-panel">
+      <div class="eyebrow">Staff access</div>
+      <h1>Admissions dashboard</h1>
+      <p class="muted">Sign in with your authorized admissions staff account.</p>
+      <form id="loginForm">
+        <label for="staffEmail">Staff email</label>
+        <input id="staffEmail" type="email" autocomplete="username" required>
+        <label for="staffPassword">Password</label>
+        <input id="staffPassword" type="password" autocomplete="current-password" required>
+        <p id="loginError" class="message error" role="alert"></p>
+        <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+      </form>
+      <p class="security-note">Access is limited to accounts authorized by the school.</p>
+    </section>
+
+    <section id="dashboardPanel" hidden>
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">Admissions office</div>
+          <h1>Application review</h1>
+          <p class="muted">Record applications, review candidates, and track decisions.</p>
+        </div>
+        <button id="newApplicationButton" class="button button-primary" type="button">Record application</button>
+      </div>
+
+      <section id="newApplicationPanel" class="card application-form-card" hidden>
+        <div class="card-heading">
+          <div><h2>New application</h2><p class="muted">For applications received by admissions staff.</p></div>
+          <button id="cancelApplicationButton" class="button button-outline" type="button">Cancel</button>
+        </div>
+        <form id="applicationForm" class="form-grid">
+          <label>Applicant’s legal name<input name="applicant_name" maxlength="200" required></label>
+          <label>Date of birth<input name="date_of_birth" type="date" required></label>
+          <label>Gender<input name="gender" maxlength="80"></label>
+          <label>Applicant phone<input name="applicant_phone" type="tel" maxlength="40"></label>
+          <label>Applicant email<input name="applicant_email" type="email" maxlength="254"></label>
+          <label>Home town / address<input name="home_address" maxlength="500"></label>
+          <label>Parent / guardian name<input name="guardian_name" maxlength="200"></label>
+          <label>Guardian phone<input name="guardian_phone" type="tel" maxlength="40"></label>
+          <label>Guardian email<input name="guardian_email" type="email" maxlength="254"></label>
+          <label>Previous school<input name="previous_school" maxlength="200"></label>
+          <label>Programme applied for<input name="programme_choice" maxlength="160" required></label>
+          <label class="full-width">Previous academic results<textarea name="academic_results" rows="4" maxlength="5000"></textarea></label>
+          <p class="muted full-width">Document uploads will be added with the protected application intake workflow.</p>
+          <p id="applicationError" class="message error full-width" role="alert"></p>
+          <div class="form-actions full-width">
+            <button id="saveApplicationButton" class="button button-primary" type="submit">Save application</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <label class="search-field">Search applications
+            <input id="searchInput" type="search" placeholder="Name, programme, or application ID">
+          </label>
+          <label class="filter-field">Status
+            <select id="statusFilter">
+              <option value="all">All applications</option>
+              <option value="submitted">Submitted</option>
+              <option value="under_review">Under review</option>
+              <option value="accepted">Accepted</option>
+              <option value="rejected">Rejected</option>
+              <option value="enrolled">Enrolled</option>
+            </select>
+          </label>
+          <button id="refreshButton" class="button button-outline" type="button">Refresh</button>
+        </div>
+        <p id="dashboardMessage" class="message" role="status"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
+            <tbody id="applicationRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="applicationDialog" class="application-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
+    <div id="applicationDetails"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
