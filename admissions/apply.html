@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b4d">
+  <title>Apply for admission | Anlo Technical Institute</title>
+  <meta name="description" content="Apply for admission to Anlo Technical Institute. Submit your application and supporting documents online.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="apply.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="apply.js?v=1" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <img src="../ati-logo.jpeg" alt="">
+      <span>Anlo Technical Institute<small>Admissions</small></span>
+    </a>
+    <a class="button button-outline" href="../index.html">Student sign-in</a>
+  </header>
+
+  <main class="page">
+    <section class="intro" aria-labelledby="applyTitle">
+      <div class="eyebrow">Admissions</div>
+      <h1 id="applyTitle">Apply to Anlo Technical Institute</h1>
+      <p class="lead">Complete the form below to apply for admission. You can upload your supporting documents with your application. Fields marked <span class="required-mark">*</span> are required.</p>
+      <ol class="steps" aria-label="How it works">
+        <li><span class="step-num">1</span><span>Submit your details</span></li>
+        <li><span class="step-num">2</span><span>Upload documents</span></li>
+        <li><span class="step-num">3</span><span>Admissions reviews your application</span></li>
+      </ol>
+    </section>
+
+    <section id="applicationPanel" class="card" aria-labelledby="formTitle">
+      <div class="card-heading">
+        <div>
+          <h2 id="formTitle">Application form</h2>
+          <p class="muted">Take your time and use the name exactly as it appears on your documents.</p>
+        </div>
+      </div>
+
+      <form id="applicationForm" novalidate>
+        <fieldset>
+          <legend>Applicant details</legend>
+          <div class="form-grid">
+            <label class="full-width">Full legal name <span class="required-mark">*</span>
+              <input name="applicant_name" id="applicantName" maxlength="200" autocomplete="name" required>
+            </label>
+            <label>Date of birth <span class="required-mark">*</span>
+              <input name="date_of_birth" id="dateOfBirth" type="date" required>
+            </label>
+            <label>Gender
+              <select name="gender" id="gender">
+                <option value="">Select…</option>
+                <option>Female</option>
+                <option>Male</option>
+                <option>Other</option>
+                <option>Prefer not to say</option>
+              </select>
+            </label>
+            <label class="full-width">Home town / address
+              <input name="home_address" id="homeAddress" maxlength="500" autocomplete="address-line1">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>How can we reach you?</legend>
+          <p class="field-note">Provide at least one of the applicant's email address or phone number.</p>
+          <div class="form-grid">
+            <label>Applicant phone
+              <input name="applicant_phone" id="applicantPhone" type="tel" maxlength="40" autocomplete="tel">
+            </label>
+            <label>Applicant email
+              <input name="applicant_email" id="applicantEmail" type="email" maxlength="254" autocomplete="email">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Parent / guardian</legend>
+          <div class="form-grid">
+            <label>Guardian name
+              <input name="guardian_name" id="guardianName" maxlength="200">
+            </label>
+            <label>Guardian phone
+              <input name="guardian_phone" id="guardianPhone" type="tel" maxlength="40">
+            </label>
+            <label class="full-width">Guardian email
+              <input name="guardian_email" id="guardianEmail" type="email" maxlength="254">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Education</legend>
+          <div class="form-grid">
+            <label>Previous school
+              <input name="previous_school" id="previousSchool" maxlength="200">
+            </label>
+            <label>Programme applied for <span class="required-mark">*</span>
+              <input name="programme_choice" id="programmeChoice" maxlength="160" required placeholder="e.g. Building Construction">
+            </label>
+            <label class="full-width">Previous academic results
+              <textarea name="academic_results" id="academicResults" rows="4" maxlength="5000" placeholder="Subjects, grades, examinations and years"></textarea>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Supporting documents</legend>
+          <p class="field-note">Optional. Upload up to 6 files: PDF, JPEG or PNG, 10 MB each. Examples: results slip, birth certificate, testimonial.</p>
+          <label class="file-picker" for="documentInput">
+            <span class="file-picker-title">Choose documents</span>
+            <span class="file-picker-hint">Tap to browse your files</span>
+            <input id="documentInput" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple>
+          </label>
+          <ul id="fileList" class="file-list" aria-live="polite"></ul>
+          <p id="fileMessage" class="message" role="status"></p>
+        </fieldset>
+
+        <div class="hp-field" aria-hidden="true">
+          <label>Website<input name="website" id="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+
+        <label class="consent">
+          <input id="consent" type="checkbox" required>
+          <span>I confirm the information provided is accurate and complete, and I understand that submitting this form does not guarantee admission.</span>
+        </label>
+
+        <p id="applicationError" class="message error" role="alert"></p>
+
+        <div class="form-actions">
+          <button id="submitApplicationButton" class="button button-primary" type="submit">Submit application</button>
+        </div>
+        <p class="security-note">Your details are sent securely to the school admissions team. Do not share private documents with anyone else.</p>
+      </form>
+    </section>
+
+    <section id="successPanel" class="card success-panel" hidden aria-labelledby="successTitle">
+      <div class="success-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </div>
+      <h2 id="successTitle">Application received</h2>
+      <p class="lead">Thank you. The admissions team will review your application and contact you using the details you provided.</p>
+      <div class="reference">
+        <span>Application reference</span>
+        <code id="applicationReference"></code>
+      </div>
+      <p id="uploadSummary" class="muted"></p>
+      <div id="retryWrap" hidden>
+        <p class="message error" id="retryMessage"></p>
+        <button id="retryUploadsButton" class="button button-primary" type="button">Retry failed uploads</button>
+      </div>
+      <div class="form-actions success-actions">
+        <a class="button button-outline" href="../index.html">Go to student sign-in</a>
+        <button id="submitAnotherButton" class="button button-primary" type="button">Submit another application</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <span>Anlo Technical Institute</span>
+    <span>Admissions Office</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

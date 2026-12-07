@@ -40,6 +40,13 @@
       : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
+  function formatBytes(value) {
+    var bytes = Number(value);
+    if (!isFinite(bytes) || bytes <= 0) return '0 KB';
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
   function showToast(message) {
     var toast = $('toast');
     toast.textContent = message;
@@ -188,7 +195,7 @@
   async function loadApplications() {
     setMessage('dashboardMessage', 'Loading applications…', false);
     var result = await client.from('admission_applications')
-      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, status, admission_year, student_id, student_user_id, enrolled_at, submitted_at, decision_notes')
+      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, source, status, admission_year, student_id, student_user_id, enrolled_at, submitted_at, decision_notes')
       .order('submitted_at', { ascending: false })
       .limit(250);
     if (result.error) {
@@ -214,15 +221,28 @@
     var application = applications.find(function (item) { return item.id === id; });
     if (!application) return;
     activeApplication = application;
-    var result = await client.from('admission_status_events')
-      .select('previous_status, new_status, note, created_at')
-      .eq('application_id', id)
-      .order('created_at', { ascending: false });
-    if (result.error) {
-      console.error('Could not load application history', result.error);
+
+    var responses = await Promise.all([
+      client.from('admission_status_events')
+        .select('previous_status, new_status, note, created_at')
+        .eq('application_id', id)
+        .order('created_at', { ascending: false }),
+      client.from('admission_application_documents')
+        .select('id, original_filename, content_type, size_bytes, uploaded_at')
+        .eq('application_id', id)
+        .order('uploaded_at', { ascending: true })
+    ]);
+    var historyResult = responses[0];
+    var documentsResult = responses[1];
+    if (historyResult.error) {
+      console.error('Could not load application history', historyResult.error);
       showToast('Application history could not be loaded.');
       return;
     }
+    if (documentsResult.error) {
+      console.error('Could not load application documents', documentsResult.error);
+    }
+    var documents = documentsResult.error ? [] : (documentsResult.data || []);
     var results = application.academic_results && application.academic_results.notes
       ? application.academic_results.notes
       : JSON.stringify(application.academic_results || {});
@@ -242,6 +262,7 @@
         detailItem('Previous school', application.previous_school) +
         detailItem('Programme applied for', application.programme_choice) +
         detailItem('Academic results', results) +
+        detailItem('Application source', application.source === 'public' ? 'Online applicant' : 'Recorded by staff') +
         detailItem('Current status', application.status.replace('_', ' ')) +
         detailItem('Admission year', application.admission_year) +
         detailItem('Student ID', application.student_id) +
@@ -253,6 +274,19 @@
           '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once. The student can change it later.</p>' +
           '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +
+      '<h3>Supporting documents</h3>' +
+      '<div class="document-list">' +
+        (documents.length
+          ? documents.map(function (document) {
+            return '<div class="document-row">' +
+              '<div><strong>' + escapeHtml(document.original_filename) + '</strong>' +
+              '<small>' + escapeHtml(displayDate(document.uploaded_at)) + ' · ' +
+                escapeHtml(formatBytes(document.size_bytes)) + '</small></div>' +
+              '<button class="button button-outline" type="button" data-open-document="' +
+                escapeHtml(document.id) + '">Open</button></div>';
+          }).join('')
+          : '<p class="muted">No documents were uploaded with this application.</p>') +
+      '</div>' +
       '<label class="review-note">Decision / review note<textarea id="decisionNote" rows="3" maxlength="2000">' +
         escapeHtml(application.decision_notes || '') + '</textarea></label>' +
       '<div class="review-actions">' +
@@ -261,15 +295,34 @@
         statusButton(application, 'rejected', 'Reject') +
       '</div>' +
       '<h3>Decision history</h3>' +
-      '<div id="historyList">' + renderHistory(result.data || []) + '</div>';
+      '<div id="historyList">' + renderHistory(historyResult.data || []) + '</div>';
     $('applicationDialog').showModal();
     $('applicationDetails').querySelectorAll('[data-set-status]').forEach(function (button) {
       button.addEventListener('click', function () {
         updateStatus(button.getAttribute('data-set-status'));
       });
     });
+    $('applicationDetails').querySelectorAll('[data-open-document]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        openDocument(button.getAttribute('data-open-document'));
+      });
+    });
     var enrollButton = $('enrollStudentButton');
     if (enrollButton) enrollButton.addEventListener('click', enrollStudent);
+  }
+
+  async function openDocument(documentId) {
+    try {
+      var result = await invokeStaffAction('get_document_url', { document_id: documentId });
+      if (result && result.url) {
+        window.open(result.url, '_blank', 'noopener');
+      } else {
+        showToast('The document link could not be created.');
+      }
+    } catch (error) {
+      console.error('Could not open application document', error);
+      showToast(error.message || 'The document could not be opened.');
+    }
   }
 
   function statusButton(application, status, label) {
@@ -303,6 +356,14 @@
     });
     if (result.error) {
       var detail = result.data && result.data.error;
+      if (!detail && result.error.context && typeof result.error.context.json === 'function') {
+        try {
+          var errorBody = await result.error.context.json();
+          detail = errorBody && errorBody.error;
+        } catch (parseError) {
+          detail = '';
+        }
+      }
       throw new Error(detail || result.error.message || 'The admissions action failed.');
     }
     if (result.data && result.data.error) throw new Error(result.data.error);
