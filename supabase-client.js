@@ -28,6 +28,14 @@
     return String(studentId).trim().toLowerCase() + '@' + studentEmailDomain;
   }
 
+  function requiresTemporaryPasswordChange(user) {
+    return Boolean(
+      user &&
+      user.app_metadata &&
+      user.app_metadata.must_change_password === true
+    );
+  }
+
   async function loadStudentData(user) {
     var requests = await Promise.all([
       client.from('student_profiles').select('*').eq('user_id', user.id).single(),
@@ -255,6 +263,9 @@
       password: password
     });
     if (result.error) throw new Error('The Student ID or password is incorrect.');
+    if (requiresTemporaryPasswordChange(result.data.user)) {
+      return { requiresPasswordChange: true };
+    }
     try {
       return await loadStudentData(result.data.user);
     } catch (error) {
@@ -267,7 +278,34 @@
     if (!client) return null;
     var result = await client.auth.getSession();
     if (result.error) throw result.error;
-    return result.data.session ? loadStudentData(result.data.session.user) : null;
+    if (!result.data.session) return null;
+    if (requiresTemporaryPasswordChange(result.data.session.user)) {
+      return { requiresPasswordChange: true };
+    }
+    return loadStudentData(result.data.session.user);
+  }
+
+  async function changeTemporaryPassword(password) {
+    if (!client) throw new Error('The student portal backend has not been configured.');
+    if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
+      throw new Error('Choose a password with at least 12 characters.');
+    }
+    var sessionResult = await client.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    if (!sessionResult.data.session) {
+      throw new Error('Your temporary-password session has expired. Sign in again.');
+    }
+    var result = await client.functions.invoke('admissions-admin', {
+      body: { action: 'change_temporary_password', password: password }
+    });
+    if (result.error) {
+      var detail = result.data && result.data.error;
+      throw new Error(detail || result.error.message || 'The password could not be changed.');
+    }
+    if (!result.data || result.data.password_changed !== true) {
+      throw new Error('The password could not be changed. Please try again.');
+    }
+    await signOut();
   }
 
   async function signOut() {
@@ -319,6 +357,7 @@
   window.ATI_PORTAL_BACKEND = {
     isConfigured: function () { return Boolean(client); },
     signIn: signIn,
+    changeTemporaryPassword: changeTemporaryPassword,
     restoreSession: restoreSession,
     signOut: signOut,
     savePreferences: savePreferences,

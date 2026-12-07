@@ -40,7 +40,24 @@
     <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
     <div class="login-error" id="loginError"></div>
     <button class="btn-primary" id="loginBtn">Sign in</button>
-    <div class="login-hint">Sign in with your Student ID and school-issued password.</div>
+    <div class="login-hint" id="loginHint">Sign in with your Student ID and school-issued password.</div>
+  </div>
+</section>
+
+<section class="login-screen" id="passwordChangeScreen" style="display:none;">
+  <div class="login-card">
+    <img class="login-logo" src="ati-logo.jpeg" alt="Anlo Technical Institute logo">
+    <div class="login-brand">Set your password</div>
+    <div class="login-sub">First sign-in security step</div>
+    <p class="login-hint">Your temporary password must be replaced before you can enter the student portal. Choose a password with at least 12 characters.</p>
+    <form id="temporaryPasswordForm">
+      <label for="newStudentPassword">New password</label>
+      <input id="newStudentPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <label for="confirmStudentPassword">Confirm new password</label>
+      <input id="confirmStudentPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <div class="login-error" id="passwordChangeError" role="alert"></div>
+      <button class="btn-primary" id="changePasswordBtn" type="submit">Set password</button>
+    </form>
   </div>
 </section>
 

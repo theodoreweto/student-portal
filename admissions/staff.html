@@ -110,6 +110,16 @@
     <div id="applicationDetails"></div>
   </dialog>
 
+  <dialog id="enrollmentCredentialsDialog" class="application-dialog credentials-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
+    <div class="eyebrow">Enrollment complete</div>
+    <h2>Student login created</h2>
+    <p class="muted">Share these credentials privately. The temporary password is shown once, and the student must change it at first sign-in.</p>
+    <label>Student ID<input id="credentialStudentId" readonly></label>
+    <label>Temporary password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
+    <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy credentials</button>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

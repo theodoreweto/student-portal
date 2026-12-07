@@ -85,6 +85,40 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Your session is invalid or expired." }, 401, headers);
   }
 
+  let body: Record<string, unknown>;
+  try {
+    const parsedBody: unknown = await request.json();
+    if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+      return jsonResponse({ error: "Request body must be a JSON object." }, 400, headers);
+    }
+    body = parsedBody as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ error: "Request body must be valid JSON." }, 400, headers);
+  }
+
+  if (body.action === "change_temporary_password") {
+    const password = typeof body.password === "string" ? body.password : "";
+    if (password.length < 12 || password.length > 128) {
+      return jsonResponse({ error: "Choose a password with at least 12 characters." }, 400, headers);
+    }
+    if (userResult.user.app_metadata?.must_change_password !== true) {
+      return jsonResponse({ error: "This account does not require a temporary password change." }, 409, headers);
+    }
+
+    const { error } = await adminClient.auth.admin.updateUserById(userResult.user.id, {
+      password,
+      app_metadata: {
+        ...userResult.user.app_metadata,
+        must_change_password: false,
+      },
+    });
+    if (error) {
+      console.error("Could not change temporary student password", error.status);
+      return jsonResponse({ error: "The password could not be changed. Please try again." }, 500, headers);
+    }
+    return jsonResponse({ password_changed: true }, 200, headers);
+  }
+
   const { data: staff, error: staffError } = await adminClient
     .from("admissions_staff")
     .select("role, is_active")
@@ -96,17 +130,6 @@ Deno.serve(async (request: Request) => {
   }
   if (!staff || !staff.is_active) {
     return jsonResponse({ error: "This account is not authorized for admissions." }, 403, headers);
-  }
-
-  let body: Record<string, unknown>;
-  try {
-    const parsedBody: unknown = await request.json();
-    if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
-      return jsonResponse({ error: "Request body must be a JSON object." }, 400, headers);
-    }
-    body = parsedBody as Record<string, unknown>;
-  } catch {
-    return jsonResponse({ error: "Request body must be valid JSON." }, 400, headers);
   }
 
   if (body.action === "create_application") {
@@ -205,6 +228,105 @@ Deno.serve(async (request: Request) => {
       }, statusCode, headers);
     }
     return jsonResponse({ student_id: studentId }, 200, headers);
+  }
+
+  if (body.action === "enroll_student") {
+    const applicationId = typeof body.application_id === "string" ? body.application_id : "";
+    const admissionYear = Number(body.admission_year);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
+      return jsonResponse({ error: "A valid application ID is required." }, 400, headers);
+    }
+    if (!Number.isInteger(admissionYear) || admissionYear < 2000 || admissionYear > 9999) {
+      return jsonResponse({ error: "Enter a valid admission year." }, 400, headers);
+    }
+
+    const { data: application, error: applicationError } = await adminClient
+      .from("admission_applications")
+      .select("id, applicant_name, applicant_email, guardian_email, status, student_id, student_user_id")
+      .eq("id", applicationId)
+      .maybeSingle();
+    if (applicationError) {
+      console.error("Could not load application for enrollment", applicationError.code);
+      return jsonResponse({ error: "The application could not be loaded for enrollment." }, 500, headers);
+    }
+    if (!application) {
+      return jsonResponse({ error: "The application was not found." }, 404, headers);
+    }
+    if (application.status !== "accepted") {
+      return jsonResponse({ error: "Only accepted applications can be enrolled." }, 409, headers);
+    }
+    if (application.student_user_id) {
+      return jsonResponse({ error: "This application already has a student account." }, 409, headers);
+    }
+
+    const { data: studentId, error: allocationError } = await adminClient.rpc(
+      "allocate_student_id_for_application",
+      {
+        p_actor_user_id: userResult.user.id,
+        p_application_id: applicationId,
+        p_admission_year: admissionYear,
+      },
+    );
+    if (allocationError) {
+      console.error("Could not allocate Student ID for enrollment", allocationError.code);
+      const statusCode = allocationError.code === "P0002" ? 404 : allocationError.code === "22023" || allocationError.code === "22003" ? 409 : 500;
+      return jsonResponse({
+        error: statusCode === 404
+          ? "The application was not found."
+          : statusCode === 409
+          ? "A Student ID cannot be assigned for this application or year."
+          : "Student ID could not be assigned.",
+      }, statusCode, headers);
+    }
+
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
+    const temporaryPassword = btoa(String.fromCharCode(...passwordBytes))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/g, "");
+    const loginEmail = `${String(studentId).toLowerCase()}@students.anlo.invalid`;
+    const { data: createdUser, error: createUserError } = await adminClient.auth.admin.createUser({
+      email: loginEmail,
+      password: temporaryPassword,
+      email_confirm: true,
+      app_metadata: { must_change_password: true },
+      user_metadata: { full_name: application.applicant_name },
+    });
+    if (createUserError || !createdUser.user) {
+      console.error("Could not create the student Auth account", createUserError?.status);
+      return jsonResponse({
+        error: "Student ID was assigned, but the login could not be created. Contact the portal administrator before retrying.",
+      }, 500, headers);
+    }
+
+    const { data: enrolledApplication, error: enrollmentError } = await adminClient.rpc(
+      "complete_admission_enrollment",
+      {
+        p_actor_user_id: userResult.user.id,
+        p_application_id: applicationId,
+        p_student_user_id: createdUser.user.id,
+      },
+    );
+    if (enrollmentError) {
+      console.error("Could not complete student enrollment", enrollmentError.code);
+      const { error: deleteUserError } = await adminClient.auth.admin.deleteUser(createdUser.user.id);
+      if (deleteUserError) {
+        console.error("Could not clean up incomplete student Auth account", deleteUserError.status);
+      }
+      const statusCode = enrollmentError.code === "P0002" ? 404 : enrollmentError.code === "22023" || enrollmentError.code === "23505" ? 409 : 500;
+      return jsonResponse({
+        error: statusCode === 404
+          ? "The application was not found."
+          : statusCode === 409
+          ? "The application could not be enrolled in its current state."
+          : "Student enrollment failed. No login credentials were issued.",
+      }, statusCode, headers);
+    }
+    return jsonResponse({
+      student_id: studentId,
+      temporary_password: temporaryPassword,
+      application: enrolledApplication,
+    }, 201, headers);
   }
 
   if (body.action === "set_status") {

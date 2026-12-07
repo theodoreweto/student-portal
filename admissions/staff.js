@@ -188,7 +188,7 @@
   async function loadApplications() {
     setMessage('dashboardMessage', 'Loading applications…', false);
     var result = await client.from('admission_applications')
-      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, status, admission_year, student_id, submitted_at, decision_notes')
+      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, status, admission_year, student_id, student_user_id, enrolled_at, submitted_at, decision_notes')
       .order('submitted_at', { ascending: false })
       .limit(250);
     if (result.error) {
@@ -246,11 +246,12 @@
         detailItem('Admission year', application.admission_year) +
         detailItem('Student ID', application.student_id) +
       '</div>' +
-      (application.status === 'accepted' && !application.student_id
+      (application.status === 'accepted' && !application.student_user_id
         ? '<div class="id-assignment"><label for="admissionYear">Admission year</label>' +
-          '<input id="admissionYear" type="number" min="2000" max="9999" step="1" required>' +
-          '<p class="muted">The year entered here is used in the generated ATI-YYYY-NNNN Student ID.</p>' +
-          '<button id="assignStudentIdButton" class="button button-primary" type="button">Assign Student ID</button></div>'
+          '<input id="admissionYear" type="number" min="2000" max="9999" step="1" value="' +
+          escapeHtml(application.admission_year || '') + '" required>' +
+          '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows a temporary password once.</p>' +
+          '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +
       '<label class="review-note">Decision / review note<textarea id="decisionNote" rows="3" maxlength="2000">' +
         escapeHtml(application.decision_notes || '') + '</textarea></label>' +
@@ -267,8 +268,8 @@
         updateStatus(button.getAttribute('data-set-status'));
       });
     });
-    var assignButton = $('assignStudentIdButton');
-    if (assignButton) assignButton.addEventListener('click', assignStudentId);
+    var enrollButton = $('enrollStudentButton');
+    if (enrollButton) enrollButton.addEventListener('click', enrollStudent);
   }
 
   function statusButton(application, status, label) {
@@ -328,30 +329,43 @@
     }
   }
 
-  async function assignStudentId() {
+  async function enrollStudent() {
     if (!activeApplication) return;
     var yearInput = $('admissionYear');
     var admissionYear = Number(yearInput.value);
     if (!Number.isInteger(admissionYear) || admissionYear < 2000 || admissionYear > 9999) {
       yearInput.focus();
-      showToast('Enter the admission year to generate the Student ID.');
+      showToast('Enter the admission year to enroll the student.');
       return;
     }
-    var button = $('assignStudentIdButton');
+    var button = $('enrollStudentButton');
     button.disabled = true;
     try {
-      await invokeStaffAction('assign_student_id', {
+      var result = await invokeStaffAction('enroll_student', {
         application_id: activeApplication.id,
         admission_year: admissionYear
       });
-      var applicationId = activeApplication.id;
+      $('applicationDialog').close();
       await loadApplications();
-      showToast('Student ID assigned.');
-      await openApplication(applicationId);
+      $('credentialStudentId').value = result.student_id;
+      $('credentialTemporaryPassword').value = result.temporary_password;
+      $('enrollmentCredentialsDialog').showModal();
     } catch (error) {
-      console.error('Could not assign Student ID', error);
-      showToast(error.message || 'Student ID could not be assigned.');
+      console.error('Could not enroll student', error);
+      showToast(error.message || 'Student enrollment could not be completed.');
       button.disabled = false;
+    }
+  }
+
+  async function copyCredentials() {
+    var text = 'Student ID: ' + $('credentialStudentId').value +
+      '\nTemporary password: ' + $('credentialTemporaryPassword').value;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Credentials copied. Share them with the student privately.');
+    } catch (error) {
+      console.error('Could not copy student credentials', error);
+      showToast('Copy failed. Select and copy the credentials manually.');
     }
   }
 
@@ -396,6 +410,11 @@
     $('searchInput').addEventListener('input', renderApplications);
     $('statusFilter').addEventListener('change', renderApplications);
     $('refreshButton').addEventListener('click', loadApplications);
+    $('copyStudentCredentialsButton').addEventListener('click', copyCredentials);
+    $('enrollmentCredentialsDialog').addEventListener('close', function () {
+      $('credentialStudentId').value = '';
+      $('credentialTemporaryPassword').value = '';
+    });
     restoreSession();
   });
 })();

@@ -199,17 +199,22 @@ var data = clone(EMPTY_PORTAL_DATA);
         /* ============ AUTH ============ */
         async function attemptLogin() {
           var id = $('loginId').value.trim(), password = $('loginPassword').value,
-          err = $('loginError'), loginButton = $('loginBtn');
+          err = $('loginError'), loginButton = $('loginBtn'), loginHint = $('loginHint');
           if (!id || !password) { err.textContent = 'Enter your Student ID and password.'; return; }
           if (!backend || !backend.isConfigured()) {
             err.textContent = 'Secure sign-in is not configured yet. Contact the portal administrator.';
             return;
           }
           err.textContent = '';
+          loginHint.textContent = 'Sign in with your Student ID and school-issued password.';
           loginButton.disabled = true;
           try {
             data = await backend.signIn(id, password);
             $('loginPassword').value = '';
+            if (data.requiresPasswordChange) {
+              showPasswordChangeScreen();
+              return;
+            }
             enterApp();
             toast('Signed in as ' + (data.profile.name || 'Student'));
           } catch (error) {
@@ -219,6 +224,50 @@ var data = clone(EMPTY_PORTAL_DATA);
               : 'Sign-in could not be completed. Contact the school office if the problem continues.';
           } finally {
             loginButton.disabled = false;
+          }
+        }
+        function showPasswordChangeScreen() {
+          $('landingScreen').style.display = 'none';
+          $('loginScreen').style.display = 'none';
+          $('appShell').style.display = 'none';
+          $('passwordChangeScreen').style.display = 'flex';
+          $('passwordChangeError').textContent = '';
+          $('newStudentPassword').value = '';
+          $('confirmStudentPassword').value = '';
+          setTimeout(function () { $('newStudentPassword').focus(); }, 80);
+        }
+        async function changeTemporaryPassword(event) {
+          event.preventDefault();
+          var newPassword = $('newStudentPassword').value;
+          var confirmPassword = $('confirmStudentPassword').value;
+          var message = $('passwordChangeError');
+          var button = $('changePasswordBtn');
+          message.textContent = '';
+          if (newPassword.length < 12) {
+            message.textContent = 'Choose a password with at least 12 characters.';
+            $('newStudentPassword').focus();
+            return;
+          }
+          if (newPassword !== confirmPassword) {
+            message.textContent = 'The passwords do not match.';
+            $('confirmStudentPassword').focus();
+            return;
+          }
+          button.disabled = true;
+          try {
+            await backend.changeTemporaryPassword(newPassword);
+            $('passwordChangeScreen').style.display = 'none';
+            $('loginScreen').style.display = 'flex';
+            $('loginHint').textContent = 'Password changed. Sign in with your new password.';
+            $('loginError').textContent = '';
+            $('loginPassword').value = '';
+            $('loginPassword').focus();
+            $('temporaryPasswordForm').reset();
+          } catch (error) {
+            console.error('Could not change temporary student password', error);
+            message.textContent = error.message || 'The password could not be changed. Please try again.';
+          } finally {
+            button.disabled = false;
           }
         }
         function enterApp() {
@@ -1121,6 +1170,10 @@ function openAnnouncement(id) {
                                 /* ============ EVENT WIRING ============ */
                                 var loginBtn = $('loginBtn');
                                 if (loginBtn) loginBtn.addEventListener('click', attemptLogin);
+                                var temporaryPasswordForm = $('temporaryPasswordForm');
+                                if (temporaryPasswordForm) {
+                                  temporaryPasswordForm.addEventListener('submit', changeTemporaryPassword);
+                                }
                                 var lp = $('loginPassword');
                                 if (lp) lp.addEventListener('keydown', function (e) { if (e.key === 'Enter') attemptLogin(); });
                                 var lid = $('loginId');
@@ -1174,12 +1227,17 @@ function openAnnouncement(id) {
                                 async function restoreAuthentication() {
                                   $('landingScreen').style.display = 'flex';
                                   $('loginScreen').style.display = 'none';
+                                  $('passwordChangeScreen').style.display = 'none';
                                   $('appShell').style.display = 'none';
                                   applyTheme();
                                   if (!backend || !backend.isConfigured()) return;
                                   try {
                                     var restoredData = await backend.restoreSession();
                                     if (!restoredData) return;
+                                    if (restoredData.requiresPasswordChange) {
+                                      showPasswordChangeScreen();
+                                      return;
+                                    }
                                     var last = parseInt(localStorage.getItem('ati_last_active') || '0', 10);
                                     if (last && Date.now() - last > 5 * 60 * 1000) {
                                       await backend.signOut();
