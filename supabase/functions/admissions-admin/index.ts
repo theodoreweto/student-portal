@@ -57,6 +57,48 @@ function validOptionalEmail(value: unknown): boolean {
   return email === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    .test(value);
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function cleanFilename(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\\/]+/g, "_").replace(/[\u0000-\u001f]/g, "").trim()
+    .slice(0, 255);
+}
+
+const PUBLIC_ACTIONS = new Set([
+  "submit_public_application",
+  "prepare_public_document_upload",
+  "finalize_public_document",
+]);
+const DOCUMENT_BUCKET = "admission-documents";
+const DOCUMENT_TYPES = new Map([
+  ["application/pdf", "pdf"],
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+]);
+const MAX_DOCUMENT_BYTES = 10485760;
+const MAX_DOCUMENTS_PER_APPLICATION = 6;
+const UPLOAD_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
   const headers = responseHeaders(origin);
@@ -74,17 +116,6 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Admissions service is not configured." }, 503, headers);
   }
 
-  const authorization = request.headers.get("authorization") || "";
-  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!tokenMatch) {
-    return jsonResponse({ error: "Sign in with an admissions staff account." }, 401, headers);
-  }
-
-  const { data: userResult, error: userError } = await adminClient.auth.getUser(tokenMatch[1]);
-  if (userError || !userResult.user) {
-    return jsonResponse({ error: "Your session is invalid or expired." }, 401, headers);
-  }
-
   let body: Record<string, unknown>;
   try {
     const parsedBody: unknown = await request.json();
@@ -96,13 +127,248 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Request body must be valid JSON." }, 400, headers);
   }
 
-  if (body.action === "change_temporary_password") {
-    const password = typeof body.password === "string" ? body.password : "";
-    if (password.length < 12 || password.length > 128) {
-      return jsonResponse({ error: "Choose a password with at least 12 characters." }, 400, headers);
+  const action = typeof body.action === "string" ? body.action : "";
+
+  // Public intake actions are intentionally unauthenticated. They only expose
+  // validated inserts and short-lived, application-scoped upload URLs.
+  if (PUBLIC_ACTIONS.has(action)) {
+    if (action === "submit_public_application") {
+      const application = body.application;
+      if (!application || typeof application !== "object" || Array.isArray(application)) {
+        return jsonResponse({ error: "Application details are required." }, 400, headers);
+      }
+
+      const input = application as Record<string, unknown>;
+      // Honeypot: real applicants never see this field.
+      if (typeof input.website === "string" && input.website.trim()) {
+        return jsonResponse({ error: "The application could not be submitted." }, 400, headers);
+      }
+
+      const applicantName = optionalText(input.applicant_name, 200);
+      const programmeChoice = optionalText(input.programme_choice, 160);
+      const dateOfBirth = input.date_of_birth;
+      const applicantEmail = optionalText(input.applicant_email, 254);
+      const applicantPhone = optionalText(input.applicant_phone, 40);
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (!applicantName || applicantName.length < 2) {
+        return jsonResponse({ error: "Enter the applicant's full name." }, 400, headers);
+      }
+      if (!isValidDate(dateOfBirth) || dateOfBirth > today) {
+        return jsonResponse({ error: "Enter a valid date of birth." }, 400, headers);
+      }
+      if (!programmeChoice) {
+        return jsonResponse({ error: "Enter the programme applied for." }, 400, headers);
+      }
+      if (!applicantEmail && !applicantPhone) {
+        return jsonResponse({ error: "Provide an applicant email address or phone number." }, 400, headers);
+      }
+
+      const textLimits: Record<string, number> = {
+        gender: 80,
+        applicant_phone: 40,
+        applicant_email: 254,
+        home_address: 500,
+        guardian_name: 200,
+        guardian_phone: 40,
+        guardian_email: 254,
+        previous_school: 200,
+        academic_results: 5000,
+      };
+      if (Object.entries(textLimits).some(([field, maxLength]) =>
+        invalidTextField(input, field, maxLength)
+      )) {
+        return jsonResponse({ error: "One or more fields are too long or invalid." }, 400, headers);
+      }
+      if (!validOptionalEmail(input.applicant_email) || !validOptionalEmail(input.guardian_email)) {
+        return jsonResponse({ error: "Enter a valid applicant or guardian email address." }, 400, headers);
+      }
+
+      const resultsText = optionalText(input.academic_results, 5000);
+      const uploadToken = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await sha256Hex(uploadToken);
+      const tokenExpiresAt = new Date(Date.now() + UPLOAD_TOKEN_TTL_MS).toISOString();
+      const { data: applicationId, error } = await adminClient.rpc(
+        "create_public_admission_application",
+        {
+          p_applicant_name: applicantName,
+          p_date_of_birth: dateOfBirth,
+          p_gender: optionalText(input.gender, 80),
+          p_applicant_phone: applicantPhone,
+          p_applicant_email: applicantEmail,
+          p_home_address: optionalText(input.home_address, 500),
+          p_guardian_name: optionalText(input.guardian_name, 200),
+          p_guardian_phone: optionalText(input.guardian_phone, 40),
+          p_guardian_email: optionalText(input.guardian_email, 254),
+          p_previous_school: optionalText(input.previous_school, 200),
+          p_programme_choice: programmeChoice,
+          p_academic_results: resultsText ? { notes: resultsText } : {},
+          p_token_hash: tokenHash,
+          p_token_expires_at: tokenExpiresAt,
+        },
+      );
+      if (error) {
+        console.error("Could not create a public admissions application", error.code);
+        return jsonResponse({
+          error: "The application could not be submitted. Please try again.",
+        }, 500, headers);
+      }
+      return jsonResponse({
+        application_id: applicationId,
+        upload_token: uploadToken,
+        upload_expires_at: tokenExpiresAt,
+      }, 201, headers);
     }
-    if (userResult.user.app_metadata?.must_change_password !== true) {
-      return jsonResponse({ error: "This account does not require a temporary password change." }, 409, headers);
+
+    if (action === "prepare_public_document_upload") {
+      const uploadToken = typeof body.upload_token === "string" ? body.upload_token.trim() : "";
+      const safeFilename = cleanFilename(body.filename);
+      const contentType = typeof body.content_type === "string"
+        ? body.content_type.trim().toLowerCase()
+        : "";
+      const sizeBytes = Number(body.size_bytes);
+      const extension = DOCUMENT_TYPES.get(contentType);
+
+      if (uploadToken.length < 20 || !safeFilename) {
+        return jsonResponse({ error: "A document name and upload session are required." }, 400, headers);
+      }
+      if (!extension) {
+        return jsonResponse({ error: "Only PDF, JPEG and PNG documents can be uploaded." }, 400, headers);
+      }
+      if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_DOCUMENT_BYTES) {
+        return jsonResponse({ error: "Each document must be 10 MB or smaller." }, 400, headers);
+      }
+
+      const tokenHash = await sha256Hex(uploadToken);
+      const { data: tokenRow, error: tokenError } = await adminClient
+        .from("admission_public_upload_tokens")
+        .select("application_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      if (tokenError) {
+        console.error("Could not verify upload session", tokenError.code);
+        return jsonResponse({ error: "The upload session could not be verified." }, 503, headers);
+      }
+      if (!tokenRow || new Date(tokenRow.expires_at).getTime() < Date.now()) {
+        return jsonResponse({
+          error: "Your upload session has expired. Refresh the page and submit the application again.",
+        }, 403, headers);
+      }
+
+      const { count, error: countError } = await adminClient
+        .from("admission_application_documents")
+        .select("id", { count: "exact", head: true })
+        .eq("application_id", tokenRow.application_id);
+      if (countError) {
+        console.error("Could not count uploaded documents", countError.code);
+        return jsonResponse({ error: "The upload session could not be verified." }, 503, headers);
+      }
+      if ((count || 0) >= MAX_DOCUMENTS_PER_APPLICATION) {
+        return jsonResponse({ error: "You can upload up to 6 documents." }, 409, headers);
+      }
+
+      const objectPath = `${tokenRow.application_id}/${crypto.randomUUID()}.${extension}`;
+      const { data: signed, error: signedError } = await adminClient.storage
+        .from(DOCUMENT_BUCKET)
+        .createSignedUploadUrl(objectPath);
+      if (signedError || !signed) {
+        console.error("Could not create a document upload URL", signedError?.message);
+        return jsonResponse({ error: "The document upload could not be prepared." }, 503, headers);
+      }
+      return jsonResponse({
+        object_path: objectPath,
+        upload_token: signed.token,
+      }, 200, headers);
+    }
+
+    if (action === "finalize_public_document") {
+      const uploadToken = typeof body.upload_token === "string" ? body.upload_token.trim() : "";
+      const objectPath = typeof body.object_path === "string" ? body.object_path : "";
+      const safeFilename = cleanFilename(body.original_filename);
+      const contentType = typeof body.content_type === "string"
+        ? body.content_type.trim().toLowerCase()
+        : "";
+      if (uploadToken.length < 20 || !objectPath || !safeFilename || !DOCUMENT_TYPES.has(contentType)) {
+        return jsonResponse({ error: "Document details are incomplete." }, 400, headers);
+      }
+
+      const tokenHash = await sha256Hex(uploadToken);
+      const { data: tokenRow, error: tokenError } = await adminClient
+        .from("admission_public_upload_tokens")
+        .select("application_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      if (tokenError) {
+        console.error("Could not verify upload session", tokenError.code);
+        return jsonResponse({ error: "The upload session could not be verified." }, 503, headers);
+      }
+      if (!tokenRow || new Date(tokenRow.expires_at).getTime() < Date.now()) {
+        return jsonResponse({ error: "Your upload session has expired." }, 403, headers);
+      }
+
+      const segments = objectPath.split("/");
+      if (
+        segments.length !== 2 ||
+        segments[0] !== tokenRow.application_id ||
+        !/^[0-9a-f-]{36}\.(pdf|jpg|png)$/i.test(segments[1])
+      ) {
+        return jsonResponse({ error: "The document path is not valid." }, 400, headers);
+      }
+
+      const { data: objects, error: listError } = await adminClient.storage
+        .from(DOCUMENT_BUCKET)
+        .list(segments[0], { search: segments[1], limit: 20 });
+      if (listError) {
+        console.error("Could not verify uploaded document", listError.message);
+        return jsonResponse({ error: "The uploaded document could not be verified." }, 503, headers);
+      }
+      const stored = (objects || []).find((object) => object.name === segments[1]);
+      if (!stored) {
+        return jsonResponse({ error: "The uploaded document could not be found." }, 409, headers);
+      }
+      const storedSize = Number(stored.metadata?.size);
+      if (!Number.isFinite(storedSize) || storedSize < 1 || storedSize > MAX_DOCUMENT_BYTES) {
+        await adminClient.storage.from(DOCUMENT_BUCKET).remove([objectPath]);
+        return jsonResponse({ error: "The uploaded document is empty or too large." }, 400, headers);
+      }
+
+      const { data: documentRow, error: documentError } = await adminClient
+        .from("admission_application_documents")
+        .upsert({
+          application_id: tokenRow.application_id,
+          object_path: objectPath,
+          original_filename: safeFilename,
+          content_type: contentType,
+          size_bytes: Math.round(storedSize),
+        }, { onConflict: "object_path" })
+        .select("id")
+        .single();
+      if (documentError) {
+        console.error("Could not save document metadata", documentError.code);
+        return jsonResponse({ error: "The document could not be saved." }, 500, headers);
+      }
+      return jsonResponse({
+        document_id: documentRow.id,
+        object_path: objectPath,
+      }, 201, headers);
+    }
+  }
+
+  const authorization = request.headers.get("authorization") || "";
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!tokenMatch) {
+    return jsonResponse({ error: "Sign in with an admissions staff account." }, 401, headers);
+  }
+
+  const { data: userResult, error: userError } = await adminClient.auth.getUser(tokenMatch[1]);
+  if (userError || !userResult.user) {
+    return jsonResponse({ error: "Your session is invalid or expired." }, 401, headers);
+  }
+
+  if (action === "change_temporary_password" || action === "change_password") {
+    const password = typeof body.password === "string" ? body.password : "";
+    if (password.length < 8 || password.length > 128) {
+      return jsonResponse({ error: "Choose a password with at least 8 characters." }, 400, headers);
     }
 
     const { error } = await adminClient.auth.admin.updateUserById(userResult.user.id, {
@@ -113,7 +379,7 @@ Deno.serve(async (request: Request) => {
       },
     });
     if (error) {
-      console.error("Could not change temporary student password", error.status);
+      console.error("Could not change student password", error.status);
       return jsonResponse({ error: "The password could not be changed. Please try again." }, 500, headers);
     }
     return jsonResponse({ password_changed: true }, 200, headers);
@@ -289,7 +555,7 @@ Deno.serve(async (request: Request) => {
       email: loginEmail,
       password: temporaryPassword,
       email_confirm: true,
-      app_metadata: { must_change_password: true },
+      app_metadata: { must_change_password: false },
       user_metadata: { full_name: application.applicant_name },
     });
     if (createUserError || !createdUser.user) {
@@ -361,6 +627,38 @@ Deno.serve(async (request: Request) => {
       }, statusCode, headers);
     }
     return jsonResponse({ application: updatedApplication }, 200, headers);
+  }
+
+  if (body.action === "get_document_url") {
+    const documentId = typeof body.document_id === "string" ? body.document_id : "";
+    if (!isUuid(documentId)) {
+      return jsonResponse({ error: "A valid document ID is required." }, 400, headers);
+    }
+
+    const { data: document, error } = await adminClient
+      .from("admission_application_documents")
+      .select("object_path, original_filename")
+      .eq("id", documentId)
+      .maybeSingle();
+    if (error) {
+      console.error("Could not load document", error.code);
+      return jsonResponse({ error: "The document could not be loaded." }, 500, headers);
+    }
+    if (!document) {
+      return jsonResponse({ error: "The document was not found." }, 404, headers);
+    }
+
+    const { data: signed, error: signedError } = await adminClient.storage
+      .from(DOCUMENT_BUCKET)
+      .createSignedUrl(document.object_path, 300);
+    if (signedError || !signed) {
+      console.error("Could not create document download URL", signedError?.message);
+      return jsonResponse({ error: "The document link could not be created." }, 503, headers);
+    }
+    return jsonResponse({
+      url: signed.signedUrl,
+      filename: document.original_filename,
+    }, 200, headers);
   }
 
   return jsonResponse({ error: "Unsupported admissions action." }, 400, headers);

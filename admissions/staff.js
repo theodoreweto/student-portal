@@ -250,7 +250,7 @@
         ? '<div class="id-assignment"><label for="admissionYear">Admission year</label>' +
           '<input id="admissionYear" type="number" min="2000" max="9999" step="1" value="' +
           escapeHtml(application.admission_year || '') + '" required>' +
-          '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows a temporary password once.</p>' +
+          '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once. The student can change it later.</p>' +
           '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +
       '<label class="review-note">Decision / review note<textarea id="decisionNote" rows="3" maxlength="2000">' +

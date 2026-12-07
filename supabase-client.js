@@ -29,11 +29,7 @@
   }
 
   function requiresTemporaryPasswordChange(user) {
-    return Boolean(
-      user &&
-      user.app_metadata &&
-      user.app_metadata.must_change_password === true
-    );
+    return false;
   }
 
   async function loadStudentData(user) {
@@ -285,15 +281,15 @@
     return loadStudentData(result.data.session.user);
   }
 
-  async function changeTemporaryPassword(password) {
+  async function changePassword(password) {
     if (!client) throw new Error('The student portal backend has not been configured.');
-    if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
-      throw new Error('Choose a password with at least 12 characters.');
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      throw new Error('Choose a password with at least 8 characters.');
     }
     var sessionResult = await client.auth.getSession();
     if (sessionResult.error) throw sessionResult.error;
     if (!sessionResult.data.session) {
-      throw new Error('Your temporary-password session has expired. Sign in again.');
+      throw new Error('Your session has expired. Please sign in again.');
     }
     var result = await client.functions.invoke('admissions-admin', {
       body: { action: 'change_temporary_password', password: password }
@@ -305,7 +301,6 @@
     if (!result.data || result.data.password_changed !== true) {
       throw new Error('The password could not be changed. Please try again.');
     }
-    await signOut();
   }
 
   async function signOut() {
@@ -357,7 +352,8 @@
   window.ATI_PORTAL_BACKEND = {
     isConfigured: function () { return Boolean(client); },
     signIn: signIn,
-    changeTemporaryPassword: changeTemporaryPassword,
+    changePassword: changePassword,
+    changeTemporaryPassword: changePassword,
     restoreSession: restoreSession,
     signOut: signOut,
     savePreferences: savePreferences,

@@ -206,15 +206,11 @@ var data = clone(EMPTY_PORTAL_DATA);
             return;
           }
           err.textContent = '';
-          loginHint.textContent = 'Sign in with your Student ID and school-issued password.';
+          if (loginHint) loginHint.textContent = 'Sign in with your Student ID and password.';
           loginButton.disabled = true;
           try {
             data = await backend.signIn(id, password);
             $('loginPassword').value = '';
-            if (data.requiresPasswordChange) {
-              showPasswordChangeScreen();
-              return;
-            }
             enterApp();
             toast('Signed in as ' + (data.profile.name || 'Student'));
           } catch (error) {
@@ -224,50 +220,6 @@ var data = clone(EMPTY_PORTAL_DATA);
               : 'Sign-in could not be completed. Contact the school office if the problem continues.';
           } finally {
             loginButton.disabled = false;
-          }
-        }
-        function showPasswordChangeScreen() {
-          $('landingScreen').style.display = 'none';
-          $('loginScreen').style.display = 'none';
-          $('appShell').style.display = 'none';
-          $('passwordChangeScreen').style.display = 'flex';
-          $('passwordChangeError').textContent = '';
-          $('newStudentPassword').value = '';
-          $('confirmStudentPassword').value = '';
-          setTimeout(function () { $('newStudentPassword').focus(); }, 80);
-        }
-        async function changeTemporaryPassword(event) {
-          event.preventDefault();
-          var newPassword = $('newStudentPassword').value;
-          var confirmPassword = $('confirmStudentPassword').value;
-          var message = $('passwordChangeError');
-          var button = $('changePasswordBtn');
-          message.textContent = '';
-          if (newPassword.length < 12) {
-            message.textContent = 'Choose a password with at least 12 characters.';
-            $('newStudentPassword').focus();
-            return;
-          }
-          if (newPassword !== confirmPassword) {
-            message.textContent = 'The passwords do not match.';
-            $('confirmStudentPassword').focus();
-            return;
-          }
-          button.disabled = true;
-          try {
-            await backend.changeTemporaryPassword(newPassword);
-            $('passwordChangeScreen').style.display = 'none';
-            $('loginScreen').style.display = 'flex';
-            $('loginHint').textContent = 'Password changed. Sign in with your new password.';
-            $('loginError').textContent = '';
-            $('loginPassword').value = '';
-            $('loginPassword').focus();
-            $('temporaryPasswordForm').reset();
-          } catch (error) {
-            console.error('Could not change temporary student password', error);
-            message.textContent = error.message || 'The password could not be changed. Please try again.';
-          } finally {
-            button.disabled = false;
           }
         }
         function enterApp() {
@@ -429,7 +381,7 @@ var data = clone(EMPTY_PORTAL_DATA);
                   var firstName = p.name ? String(p.name).trim().split(' ')[0] : 'Student';
                   var term = data.term || {};
                   var house = p.house || '';
-                  var houseColor = HOUSE_COLOURS[house] || { name:'', value:'#64748b' };
+                  var houseColor = (typeof HOUSE_COLOURS !== 'undefined' && HOUSE_COLOURS[house]) ? HOUSE_COLOURS[house] : { name:'', value:'#64748b' };
                   var semesterWeek = term.week
                     ? 'Week ' + term.week + (term.totalWeeks ? ' of ' + term.totalWeeks : '')
                     : 'Semester week unavailable';
@@ -447,14 +399,16 @@ var data = clone(EMPTY_PORTAL_DATA);
                       '<div class="sd-card dh-profile-card">' +
                         '<div class="sd-head dh-profile-head">' +
                           '<div class="sd-identity">' +
-                            '<div class="sd-avatar-wrap">' + avatarHtml + '</div>' +
+                            '<div class="sd-avatar-wrap sd-avatar-clickable" id="sdAvatarEditTrigger" role="button" tabindex="0" title="Change profile photo">' +
+                              avatarHtml +
+                              '<span class="sd-avatar-edit-badge" aria-hidden="true" title="Edit profile photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>' +
+                            '</div>' +
                             '<div class="sd-identity-text">' +
                               '<p class="dh-eyebrow">Full name</p>' +
                               '<h2 class="sd-name">' + esc(p.name || 'Student') + '</h2>' +
-                              (house ? '<span class="house-badge" style="--house-color:' + houseColor.value + '"><span class="house-badge-dot" aria-hidden="true"></span>' + esc(house) + ' House · ' + esc(houseColor.name) + '</span>' : '') +
+                              (house ? '<span class="house-badge" style="--house-color:' + houseColor.value + '"><span class="house-badge-dot" aria-hidden="true"></span>' + esc(house) + ' House' + (houseColor.name ? ' · ' + esc(houseColor.name) : '') + '</span>' : '') +
                             '</div>' +
                           '</div>' +
-                          '<button type="button" class="btn-primary sd-edit-btn" id="dashEditProfileBtn">Edit profile details</button>' +
                         '</div>' +
                         '<section class="dh-category" aria-labelledby="academicDetailsTitle"><h3 class="dh-category-title" id="academicDetailsTitle">Academic information</h3>' +
                           '<div class="dh-detail-grid">' +
@@ -478,11 +432,20 @@ var data = clone(EMPTY_PORTAL_DATA);
                             '<div class="dh-detail"><span class="sd-label">Guardian phone number</span><span class="sd-value">' + esc(p.guardianPhone || '—') + '</span></div>' +
                           '</div>' +
                         '</section>' +
-                        '<p class="sd-footnote">You can update your phone numbers. Other student details are managed by the school.</p>' +
+                        '<div class="dh-edit-footer">' +
+                          '<p class="sd-footnote dh-footnote-inline">You can update your <strong>profile photo</strong> and <strong>phone numbers</strong>. Other details are managed by the school office.</p>' +
+                          '<button type="button" class="btn-primary sd-edit-btn" id="dashEditProfileBtn">Edit profile details</button>' +
+                        '</div>' +
                       '</div>' +
                     '</section>';
                   var editBtn = $('dashEditProfileBtn');
                   if (editBtn) editBtn.addEventListener('click', function(){ switchView('profile-edit'); });
+                  var avatarTrigger = $('sdAvatarEditTrigger');
+                  if (avatarTrigger) {
+                    var openEdit = function(){ switchView('profile-edit'); };
+                    avatarTrigger.addEventListener('click', openEdit);
+                    avatarTrigger.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openEdit(); } });
+                  }
 }
                     function renderTimetable() {
                     var el = $('view-timetable');
@@ -1170,10 +1133,7 @@ function openAnnouncement(id) {
                                 /* ============ EVENT WIRING ============ */
                                 var loginBtn = $('loginBtn');
                                 if (loginBtn) loginBtn.addEventListener('click', attemptLogin);
-                                var temporaryPasswordForm = $('temporaryPasswordForm');
-                                if (temporaryPasswordForm) {
-                                  temporaryPasswordForm.addEventListener('submit', changeTemporaryPassword);
-                                }
+
                                 var lp = $('loginPassword');
                                 if (lp) lp.addEventListener('keydown', function (e) { if (e.key === 'Enter') attemptLogin(); });
                                 var lid = $('loginId');
@@ -1227,17 +1187,14 @@ function openAnnouncement(id) {
                                 async function restoreAuthentication() {
                                   $('landingScreen').style.display = 'flex';
                                   $('loginScreen').style.display = 'none';
-                                  $('passwordChangeScreen').style.display = 'none';
+
                                   $('appShell').style.display = 'none';
                                   applyTheme();
                                   if (!backend || !backend.isConfigured()) return;
                                   try {
                                     var restoredData = await backend.restoreSession();
                                     if (!restoredData) return;
-                                    if (restoredData.requiresPasswordChange) {
-                                      showPasswordChangeScreen();
-                                      return;
-                                    }
+
                                     var last = parseInt(localStorage.getItem('ati_last_active') || '0', 10);
                                     if (last && Date.now() - last > 5 * 60 * 1000) {
                                       await backend.signOut();
