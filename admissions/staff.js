@@ -293,15 +293,18 @@
 
   async function deregisterStudent(userId, studentName) {
     if (!userId) return;
-    var confirmed = window.confirm('Are you sure you want to deregister ' + studentName + '? This will remove their login and all portal data (grades, timetable, fees, etc.). This cannot be undone.');
+    var confirmed = window.confirm(
+      'Remove student: ' + studentName + '?\n\n' +
+      'This will permanently remove their account and all their portal data (profile, grades, timetable, fees, assignments, etc.). They will no longer be able to sign in. This cannot be undone.'
+    );
     if (!confirmed) return;
     try {
       await invokeStaffAction('deregister_student', { user_id: userId });
-      showToast('Student deregistered.');
+      showToast('Student removed.');
       await loadStudents();
     } catch (error) {
       console.error('Could not deregister student', error);
-      showToast(error.message || 'Student could not be deregistered.');
+      showToast(error.message || 'Student could not be removed.');
     }
   }
 
@@ -523,12 +526,28 @@
     }
   }
 
-  function showApplicationForm(show) {
-    $('newApplicationPanel').hidden = !show;
-    if (show) $('applicationForm').querySelector('input').focus();
-    else {
-      $('applicationForm').reset();
-      setMessage('applicationError', '', false);
+  function setAdminView(viewId) {
+    var views = document.querySelectorAll('[data-admin-view]');
+    views.forEach(function (v) {
+      v.hidden = v.getAttribute('data-admin-view') !== viewId;
+    });
+    var links = document.querySelectorAll('[data-admin-nav]');
+    links.forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-admin-nav') === viewId);
+    });
+    var title = $('adminViewTitle');
+    var desc = $('adminViewDesc');
+    if (viewId === 'students') {
+      if (title) title.textContent = 'Students';
+      if (desc) desc.textContent = 'Manage enrolled student accounts. Use “Remove student” to deregister anyone who should no longer have portal access.';
+    } else if (viewId === 'applications') {
+      if (title) title.textContent = 'Applications';
+      if (desc) desc.textContent = 'Review submitted applications, update status, and enroll accepted applicants.';
+    } else if (viewId === 'new-application') {
+      if (title) title.textContent = 'New application';
+      if (desc) desc.textContent = 'Record an application received by admissions staff.';
+      var first = document.querySelector('#adminViewNewApplication input[name="applicant_name"]');
+      if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 50);
     }
   }
 
@@ -544,8 +563,8 @@
     try {
       await invokeStaffAction('create_application', { application: application });
       form.reset();
-      showApplicationForm(false);
       await loadApplications();
+      setAdminView('applications');
       showToast('Application recorded.');
     } catch (error) {
       console.error('Could not record admissions application', error);
@@ -558,23 +577,30 @@
   document.addEventListener('DOMContentLoaded', function () {
     $('loginForm').addEventListener('submit', signIn);
     $('logoutButton').addEventListener('click', signOut);
-    $('newApplicationButton').addEventListener('click', function () { showApplicationForm(true); });
-    $('cancelApplicationButton').addEventListener('click', function () { showApplicationForm(false); });
     $('applicationForm').addEventListener('submit', createApplication);
-    $('searchInput').addEventListener('input', renderApplications);
-    $('statusFilter').addEventListener('change', renderApplications);
-    $('refreshButton').addEventListener('click', loadApplications);
+    var searchInput = $('searchInput');
+    if (searchInput) searchInput.addEventListener('input', renderApplications);
+    var statusFilter = $('statusFilter');
+    if (statusFilter) statusFilter.addEventListener('change', renderApplications);
+    var refreshButton = $('refreshButton');
+    if (refreshButton) refreshButton.addEventListener('click', loadApplications);
     var studentSearchInput = $('studentSearchInput');
     if (studentSearchInput) studentSearchInput.addEventListener('input', renderStudents);
     var studentDepartmentSort = $('studentDepartmentSort');
     if (studentDepartmentSort) studentDepartmentSort.addEventListener('change', renderStudents);
     var refreshStudentsButton = $('refreshStudentsButton');
     if (refreshStudentsButton) refreshStudentsButton.addEventListener('click', loadStudents);
+    document.querySelectorAll('[data-admin-nav]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setAdminView(btn.getAttribute('data-admin-nav'));
+      });
+    });
     $('copyStudentCredentialsButton').addEventListener('click', copyCredentials);
     $('enrollmentCredentialsDialog').addEventListener('close', function () {
       $('credentialStudentId').value = '';
       $('credentialTemporaryPassword').value = '';
     });
+    setAdminView('students');
     restoreSession();
   });
 })();

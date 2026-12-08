@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612072130">
+  <link rel="stylesheet" href="staff.css?v=202612072330">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612072245" defer></script>
+  <script src="staff.js?v=202612072330" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -25,127 +25,172 @@
     </div>
   </header>
 
-  <main class="page">
-    <section id="loginPanel" class="login-panel">
-      <div class="eyebrow">Staff access</div>
-      <h1>Admissions dashboard</h1>
-      <p class="muted">Sign in with your authorized admissions staff account.</p>
-      <form id="loginForm">
-        <label for="staffEmail">Staff email</label>
-        <input id="staffEmail" type="email" autocomplete="username" required>
-        <label for="staffPassword">Password</label>
-        <input id="staffPassword" type="password" autocomplete="current-password" required>
-        <p id="loginError" class="message error" role="alert"></p>
-        <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
-      </form>
-      <p class="security-note">Access is limited to accounts authorized by the school.</p>
-    </section>
+  <section id="loginPanel" class="login-panel">
+    <div class="eyebrow">Staff access</div>
+    <h1>Admissions dashboard</h1>
+    <p class="muted">Sign in with your authorized admissions staff account.</p>
+    <form id="loginForm">
+      <label for="staffEmail">Staff email</label>
+      <input id="staffEmail" type="email" autocomplete="username" required>
+      <label for="staffPassword">Password</label>
+      <input id="staffPassword" type="password" autocomplete="current-password" required>
+      <p id="loginError" class="message error" role="alert"></p>
+      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+    </form>
+    <p class="security-note">Access is limited to accounts authorized by the school.</p>
+  </section>
 
-    <section id="dashboardPanel" hidden>
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">Admissions office</div>
-          <h1>Admissions &amp; students</h1>
-          <p class="muted">Review applications, manage enrollments, and maintain student records.</p>
-        </div>
-        <button id="newApplicationButton" class="button button-primary" type="button">Record application</button>
+  <div class="admin-layout" id="dashboardPanel" hidden>
+    <aside class="admin-sidebar" aria-label="Admin navigation">
+      <div class="sidebar-title">Admin portal</div>
+      <p class="sidebar-subtitle">Admissions &amp; records</p>
+      <nav class="sidebar-nav">
+        <button type="button" class="sidebar-link active" data-admin-nav="students">
+          <span class="sidebar-link-label">Students</span>
+          <span class="sidebar-link-hint">Directory &amp; removal</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="applications">
+          <span class="sidebar-link-label">Applications</span>
+          <span class="sidebar-link-hint">Review &amp; enrollment</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="new-application">
+          <span class="sidebar-link-label">New application</span>
+          <span class="sidebar-link-hint">Record manually</span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <p class="sidebar-foot-text">Signed-in staff actions are logged by the system.</p>
       </div>
-
-      <section class="card dashboard-section">
-        <div class="dashboard-section-head">
+    </aside>
+    <main class="admin-main">
+      <div class="admin-main-inner">
+        <div class="page-heading admin-page-heading">
           <div>
-            <p class="section-eyebrow">Enrolled students</p>
-            <h2 class="section-title">Student directory</h2>
-            <p class="muted section-desc">Manage enrolled accounts. Sort by department (programme) to find students quickly.</p>
+            <div class="eyebrow">Admissions office</div>
+            <h1 id="adminViewTitle">Students</h1>
+            <p class="muted" id="adminViewDesc">Manage enrolled student accounts. Use “Remove student” to deregister anyone who should no longer have portal access.</p>
           </div>
         </div>
-        <div class="toolbar students-toolbar">
-          <label class="search-field">Search students
-            <input id="studentSearchInput" type="search" placeholder="Name, student ID, or programme">
-          </label>
-          <label class="filter-field">Sort by department
-            <select id="studentDepartmentSort">
-              <option value="programme_asc">Programme A–Z</option>
-              <option value="programme_desc">Programme Z–A</option>
-              <option value="name_asc">Name A–Z</option>
-              <option value="name_desc">Name Z–A</option>
-              <option value="student_id_asc">Student ID (low–high)</option>
-              <option value="student_id_desc">Student ID (high–low)</option>
-            </select>
-          </label>
-          <button id="refreshStudentsButton" class="button button-outline" type="button">Refresh students</button>
-        </div>
-        <p id="studentsMessage" class="message" role="status"></p>
-        <div class="table-wrap students-table-wrap">
-          <table class="data-table students-table">
-            <thead>
-              <tr>
-                <th scope="col">Student</th>
-                <th scope="col">Student ID</th>
-                <th scope="col">Department / programme</th>
-                <th scope="col">Level / form</th>
-                <th scope="col">Contact</th>
-                <th scope="col" class="col-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="studentRows"></tbody>
-          </table>
-        </div>
-      </section>
 
-      <section id="newApplicationPanel" class="card application-form-card" hidden>
-        <div class="card-heading">
-          <div><h2>New application</h2><p class="muted">For applications received by admissions staff.</p></div>
-          <button id="cancelApplicationButton" class="button button-outline" type="button">Cancel</button>
-        </div>
-        <form id="applicationForm" class="form-grid">
-          <label>Applicant’s legal name<input name="applicant_name" maxlength="200" required></label>
-          <label>Date of birth<input name="date_of_birth" type="date" required></label>
-          <label>Gender<input name="gender" maxlength="80"></label>
-          <label>Applicant phone<input name="applicant_phone" type="tel" maxlength="40"></label>
-          <label>Applicant email<input name="applicant_email" type="email" maxlength="254"></label>
-          <label>Home town / address<input name="home_address" maxlength="500"></label>
-          <label>Parent / guardian name<input name="guardian_name" maxlength="200"></label>
-          <label>Guardian phone<input name="guardian_phone" type="tel" maxlength="40"></label>
-          <label>Guardian email<input name="guardian_email" type="email" maxlength="254"></label>
-          <label>Previous school<input name="previous_school" maxlength="200"></label>
-          <label>Programme applied for<input name="programme_choice" maxlength="160" required></label>
-          <label class="full-width">Previous academic results<textarea name="academic_results" rows="4" maxlength="5000"></textarea></label>
-          <p class="muted full-width">Document uploads will be added with the protected application intake workflow.</p>
-          <p id="applicationError" class="message error full-width" role="alert"></p>
-          <div class="form-actions full-width">
-            <button id="saveApplicationButton" class="button button-primary" type="submit">Save application</button>
-          </div>
-        </form>
-      </section>
+        <section class="admin-view" id="adminViewStudents" data-admin-view="students">
+          <section class="card dashboard-section">
+            <div class="dashboard-section-head">
+              <div>
+                <p class="section-eyebrow">Enrolled students</p>
+                <h2 class="section-title">Student directory</h2>
+                <p class="muted section-desc">Manage enrolled accounts. Sort by department (programme) to find students quickly. Removing a student deletes their login and all related portal data.</p>
+              </div>
+            </div>
+            <div class="toolbar students-toolbar">
+              <label class="search-field">Search students
+                <input id="studentSearchInput" type="search" placeholder="Name, student ID, or programme">
+              </label>
+              <label class="filter-field">Sort by department
+                <select id="studentDepartmentSort">
+                  <option value="programme_asc">Programme A–Z</option>
+                  <option value="programme_desc">Programme Z–A</option>
+                  <option value="name_asc">Name A–Z</option>
+                  <option value="name_desc">Name Z–A</option>
+                  <option value="student_id_asc">Student ID (low–high)</option>
+                  <option value="student_id_desc">Student ID (high–low)</option>
+                </select>
+              </label>
+              <button id="refreshStudentsButton" class="button button-outline" type="button">Refresh students</button>
+            </div>
+            <p id="studentsMessage" class="message" role="status"></p>
+            <div class="table-wrap students-table-wrap">
+              <table class="data-table students-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Student ID</th>
+                    <th scope="col">Department / programme</th>
+                    <th scope="col">Level / form</th>
+                    <th scope="col">Contact</th>
+                    <th scope="col" class="col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="studentRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
 
-      <section class="card">
-        <div class="toolbar">
-          <label class="search-field">Search applications
-            <input id="searchInput" type="search" placeholder="Name, programme, or application ID">
-          </label>
-          <label class="filter-field">Status
-            <select id="statusFilter">
-              <option value="all">All applications</option>
-              <option value="submitted">Submitted</option>
-              <option value="under_review">Under review</option>
-              <option value="accepted">Accepted</option>
-              <option value="rejected">Rejected</option>
-              <option value="enrolled">Enrolled</option>
-            </select>
-          </label>
-          <button id="refreshButton" class="button button-outline" type="button">Refresh</button>
-        </div>
-        <p id="dashboardMessage" class="message" role="status"></p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
-            <tbody id="applicationRows"></tbody>
-          </table>
-        </div>
-      </section>
-    </section>
-  </main>
+        <section class="admin-view" id="adminViewApplications" data-admin-view="applications" hidden>
+          <section class="card">
+            <div class="toolbar">
+              <label class="search-field">Search applications
+                <input id="searchInput" type="search" placeholder="Name, programme, or application ID">
+              </label>
+              <label class="filter-field">Status
+                <select id="statusFilter">
+                  <option value="all">All applications</option>
+                  <option value="submitted">Submitted</option>
+                  <option value="under_review">Under review</option>
+                  <option value="accepted">Accepted</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="enrolled">Enrolled</option>
+                </select>
+              </label>
+              <button id="refreshButton" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <p id="dashboardMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
+                <tbody id="applicationRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="admin-view" id="adminViewNewApplication" data-admin-view="new-application" hidden>
+          <section class="card application-form-card">
+            <div class="card-heading">
+              <div><h2>New application</h2><p class="muted">Record an application received by admissions staff.</p></div>
+            </div>
+            <form id="applicationForm" class="form-grid">
+              <label>Applicant’s legal name<input name="applicant_name" maxlength="200" required></label>
+              <label>Date of birth<input name="date_of_birth" type="date" required></label>
+              <label>Gender<input name="gender" maxlength="80"></label>
+              <label>Applicant phone<input name="applicant_phone" type="tel" maxlength="40"></label>
+              <label>Applicant email<input name="applicant_email" type="email" maxlength="254"></label>
+              <label>Home town / address<input name="home_address" maxlength="500"></label>
+              <label>Parent / guardian name<input name="guardian_name" maxlength="200"></label>
+              <label>Guardian phone<input name="guardian_phone" type="tel" maxlength="40"></label>
+              <label>Guardian email<input name="guardian_email" type="email" maxlength="254"></label>
+              <label>Previous school<input name="previous_school" maxlength="200"></label>
+              <label>Programme applied for<input name="programme_choice" maxlength="160" required></label>
+              <label class="full-width">Previous academic results<textarea name="academic_results" rows="4" maxlength="5000"></textarea></label>
+              <p class="muted full-width">Document uploads will be added with the protected application intake workflow.</p>
+              <p id="applicationError" class="message error full-width" role="alert"></p>
+              <div class="form-actions full-width">
+                <button id="saveApplicationButton" class="button button-primary" type="submit">Save application</button>
+              </div>
+            </form>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="applicationDialog" class="application-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
+    <div id="applicationDetails"></div>
+  </dialog>
+
+  <dialog id="enrollmentCredentialsDialog" class="application-dialog credentials-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
+    <div class="eyebrow">Enrollment complete</div>
+    <h2>Student login created</h2>
+    <p class="muted">Share these credentials privately. The password is shown once. The student can change it later from the portal if they want.</p>
+    <label>Student ID<input id="credentialStudentId" readonly></label>
+    <label>Temporary password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
+    <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy credentials</button>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
 
   <dialog id="applicationDialog" class="application-dialog">
     <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
