@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612072330">
+  <link rel="stylesheet" href="staff.css?v=202612080005">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612072330" defer></script>
+  <script src="staff.js?v=202612080005" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,13 +43,9 @@
   <div class="admin-layout" id="dashboardPanel" hidden>
     <aside class="admin-sidebar" aria-label="Admin navigation">
       <div class="sidebar-title">Admin portal</div>
-      <p class="sidebar-subtitle">Admissions &amp; records</p>
+      <p class="sidebar-subtitle">Admissions</p>
       <nav class="sidebar-nav">
-        <button type="button" class="sidebar-link active" data-admin-nav="students">
-          <span class="sidebar-link-label">Students</span>
-          <span class="sidebar-link-hint">Directory &amp; removal</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="applications">
+        <button type="button" class="sidebar-link active" data-admin-nav="applications">
           <span class="sidebar-link-label">Applications</span>
           <span class="sidebar-link-hint">Review &amp; enrollment</span>
         </button>
@@ -67,56 +63,12 @@
         <div class="page-heading admin-page-heading">
           <div>
             <div class="eyebrow">Admissions office</div>
-            <h1 id="adminViewTitle">Students</h1>
-            <p class="muted" id="adminViewDesc">Manage enrolled student accounts. Use “Remove student” to deregister anyone who should no longer have portal access.</p>
+            <h1 id="adminViewTitle">Applications</h1>
+            <p class="muted" id="adminViewDesc">Review submitted applications, update status, and enroll accepted applicants.</p>
           </div>
         </div>
 
-        <section class="admin-view" id="adminViewStudents" data-admin-view="students">
-          <section class="card dashboard-section">
-            <div class="dashboard-section-head">
-              <div>
-                <p class="section-eyebrow">Enrolled students</p>
-                <h2 class="section-title">Student directory</h2>
-                <p class="muted section-desc">Manage enrolled accounts. Sort by department (programme) to find students quickly. Removing a student deletes their login and all related portal data.</p>
-              </div>
-            </div>
-            <div class="toolbar students-toolbar">
-              <label class="search-field">Search students
-                <input id="studentSearchInput" type="search" placeholder="Name, student ID, or programme">
-              </label>
-              <label class="filter-field">Sort by department
-                <select id="studentDepartmentSort">
-                  <option value="programme_asc">Programme A–Z</option>
-                  <option value="programme_desc">Programme Z–A</option>
-                  <option value="name_asc">Name A–Z</option>
-                  <option value="name_desc">Name Z–A</option>
-                  <option value="student_id_asc">Student ID (low–high)</option>
-                  <option value="student_id_desc">Student ID (high–low)</option>
-                </select>
-              </label>
-              <button id="refreshStudentsButton" class="button button-outline" type="button">Refresh students</button>
-            </div>
-            <p id="studentsMessage" class="message" role="status"></p>
-            <div class="table-wrap students-table-wrap">
-              <table class="data-table students-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Student</th>
-                    <th scope="col">Student ID</th>
-                    <th scope="col">Department / programme</th>
-                    <th scope="col">Level / form</th>
-                    <th scope="col">Contact</th>
-                    <th scope="col" class="col-actions">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="studentRows"></tbody>
-              </table>
-            </div>
-          </section>
-        </section>
-
-        <section class="admin-view" id="adminViewApplications" data-admin-view="applications" hidden>
+        <section class="admin-view" id="adminViewApplications" data-admin-view="applications">
           <section class="card">
             <div class="toolbar">
               <label class="search-field">Search applications
@@ -173,24 +125,6 @@
       </div>
     </main>
   </div>
-
-  <dialog id="applicationDialog" class="application-dialog">
-    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
-    <div id="applicationDetails"></div>
-  </dialog>
-
-  <dialog id="enrollmentCredentialsDialog" class="application-dialog credentials-dialog">
-    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
-    <div class="eyebrow">Enrollment complete</div>
-    <h2>Student login created</h2>
-    <p class="muted">Share these credentials privately. The password is shown once. The student can change it later from the portal if they want.</p>
-    <label>Student ID<input id="credentialStudentId" readonly></label>
-    <label>Temporary password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
-    <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy credentials</button>
-  </dialog>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-</body>
 
   <dialog id="applicationDialog" class="application-dialog">
     <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>

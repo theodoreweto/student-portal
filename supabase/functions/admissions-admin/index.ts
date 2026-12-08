@@ -631,30 +631,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ application: updatedApplication }, 200, headers);
   }
 
-  if (body.action === "list_students") {
-    const { data, error } = await adminClient
-      .from("student_profiles")
-      .select("user_id, student_id, full_name, programme, current_level, form, student_phone, guardian_phone, admission_date, created_at")
-      .order("full_name", { ascending: true });
-    if (error) {
-      console.error("Could not load students", error.code);
-      return jsonResponse({ error: "Students could not be loaded." }, 500, headers);
-    }
-    return jsonResponse({ students: data || [] }, 200, headers);
-  }
 
-  if (body.action === "deregister_student") {
-    const userId = typeof body.user_id === "string" ? body.user_id.trim() : "";
-    if (!isUuid(userId)) {
-      return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
-    }
-    const { error } = await adminClient.auth.admin.deleteUser(userId);
-    if (error) {
-      console.error("Could not deregister student", error.status);
-      return jsonResponse({ error: "Student could not be deregistered. Please try again." }, 500, headers);
-    }
-    return jsonResponse({ deregistered: true }, 200, headers);
-  }
 
   if (body.action === "get_document_url") {
     const documentId = typeof body.document_id === "string" ? body.document_id : "";

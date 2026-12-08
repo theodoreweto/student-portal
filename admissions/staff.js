@@ -13,7 +13,6 @@
     })
     : null;
   var applications = [];
-  var students = [];
   var activeApplication = null;
   var toastTimer = null;
 
@@ -69,7 +68,6 @@
     $('staffIdentity').hidden = false;
     $('logoutButton').hidden = false;
     loadApplications();
-    loadStudents();
   }
 
   function showLogin() {
@@ -77,10 +75,6 @@
     $('dashboardPanel').hidden = true;
     $('staffIdentity').hidden = true;
     $('logoutButton').hidden = true;
-    students = [];
-    var sr = $('studentRows');
-    if (sr) sr.innerHTML = '';
-    setMessage('studentsMessage', '', false);
   }
 
   async function checkStaffAccess(user) {
@@ -218,95 +212,7 @@
     renderApplications();
   }
 
-  function filteredStudents() {
-    var query = ($('studentSearchInput') && $('studentSearchInput').value || '').trim().toLowerCase();
-    var sortMode = $('studentDepartmentSort') ? $('studentDepartmentSort').value : 'programme_asc';
-    var list = students.slice();
-    if (query) {
-      list = list.filter(function (s) {
-        return [s.full_name, s.student_id, s.programme, s.current_level, s.form].some(function (value) {
-          return String(value || '').toLowerCase().indexOf(query) !== -1;
-        });
-      });
-    }
-    list.sort(function (a, b) {
-      var pa = String(a.programme || '').toLowerCase();
-      var pb = String(b.programme || '').toLowerCase();
-      var na = String(a.full_name || '').toLowerCase();
-      var nb = String(b.full_name || '').toLowerCase();
-      var ia = String(a.student_id || '').toLowerCase();
-      var ib = String(b.student_id || '').toLowerCase();
-      if (sortMode === 'programme_desc') return pb.localeCompare(pa) || na.localeCompare(nb);
-      if (sortMode === 'name_asc') return na.localeCompare(nb) || pa.localeCompare(pb);
-      if (sortMode === 'name_desc') return nb.localeCompare(na) || pb.localeCompare(pa);
-      if (sortMode === 'student_id_asc') return ia.localeCompare(ib);
-      if (sortMode === 'student_id_desc') return ib.localeCompare(ia);
-      return pa.localeCompare(pb) || na.localeCompare(nb);
-    });
-    return list;
-  }
 
-  function renderStudents() {
-    var rows = $('studentRows');
-    if (!rows) return;
-    var filtered = filteredStudents();
-    if (!filtered.length) {
-      rows.innerHTML = '<tr><td colspan="6">No students match this view.</td></tr>';
-      return;
-    }
-    rows.innerHTML = filtered.map(function (s) {
-      var levelForm = [s.current_level, s.form].filter(Boolean).join(' · ') || '—';
-      var contact = [s.student_phone, s.guardian_phone].filter(Boolean).join('<br>') || '—';
-      var initials = String(s.full_name || 'ST').split(' ').map(function (p) { return p[0]; }).join('').slice(0, 2).toUpperCase() || 'ST';
-      return '<tr>' +
-        '<td><div class="student-cell"><span class="student-avatar" aria-hidden="true">' + escapeHtml(initials) + '</span><div class="student-cell-text"><strong class="student-name">' + escapeHtml(s.full_name || '—') + '</strong><span class="student-meta">Admitted ' + escapeHtml(displayDate(s.admission_date || s.created_at)) + '</span></div></div></td>' +
-        '<td><span class="student-id-chip">' + escapeHtml(s.student_id || '—') + '</span></td>' +
-        '<td><span class="dept-badge">' + escapeHtml(s.programme || 'Unassigned') + '</span></td>' +
-        '<td>' + escapeHtml(levelForm) + '</td>' +
-        '<td class="student-contact-cell">' + contact + '</td>' +
-        '<td class="col-actions"><button class="btn-danger" type="button" data-deregister-student="' + escapeHtml(s.user_id) + '" data-student-name="' + escapeHtml(s.full_name || s.student_id || 'this student') + '">Remove student</button></td>' +
-        '</tr>';
-    }).join('');
-    rows.querySelectorAll('[data-deregister-student]').forEach(function (button) {
-      button.addEventListener('click', function () {
-        deregisterStudent(button.getAttribute('data-deregister-student'), button.getAttribute('data-student-name') || 'this student');
-      });
-    });
-  }
-
-  async function loadStudents() {
-    setMessage('studentsMessage', 'Loading students…', false);
-    try {
-      var result = await invokeStaffAction('list_students', {});
-      students = (result && result.students) || [];
-      setMessage('studentsMessage', students.length
-        ? students.length + ' enrolled student' + (students.length === 1 ? '' : 's')
-        : 'No enrolled students yet.', false);
-      renderStudents();
-    } catch (error) {
-      console.error('Could not load students', error);
-      students = [];
-      setMessage('studentsMessage', error.message || 'Students could not be loaded.', true);
-      renderStudents();
-    }
-  }
-
-  async function deregisterStudent(userId, studentName) {
-    if (!userId) return;
-    var confirmed = window.confirm(
-      'Remove student: ' + studentName + '?\n\n' +
-      'This will permanently remove their account and all their portal data (profile, grades, timetable, fees, assignments, etc.). They will no longer be able to sign in. This cannot be undone.'
-    );
-    if (!confirmed) return;
-    try {
-      await invokeStaffAction('deregister_student', { user_id: userId });
-      showToast('Student removed.');
-      await loadStudents();
-    } catch (error) {
-      console.error('Could not deregister student', error);
-      showToast(error.message || 'Student could not be removed.');
-    }
-  }
 
   function detailItem(label, value) {
     return '<div class="detail-item"><small>' + escapeHtml(label) +
@@ -537,10 +443,7 @@
     });
     var title = $('adminViewTitle');
     var desc = $('adminViewDesc');
-    if (viewId === 'students') {
-      if (title) title.textContent = 'Students';
-      if (desc) desc.textContent = 'Manage enrolled student accounts. Use “Remove student” to deregister anyone who should no longer have portal access.';
-    } else if (viewId === 'applications') {
+    if (viewId === 'applications') {
       if (title) title.textContent = 'Applications';
       if (desc) desc.textContent = 'Review submitted applications, update status, and enroll accepted applicants.';
     } else if (viewId === 'new-application') {
@@ -577,30 +480,27 @@
   document.addEventListener('DOMContentLoaded', function () {
     $('loginForm').addEventListener('submit', signIn);
     $('logoutButton').addEventListener('click', signOut);
-    $('applicationForm').addEventListener('submit', createApplication);
+    var applicationForm = $('applicationForm');
+    if (applicationForm) applicationForm.addEventListener('submit', createApplication);
     var searchInput = $('searchInput');
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');
     if (statusFilter) statusFilter.addEventListener('change', renderApplications);
     var refreshButton = $('refreshButton');
     if (refreshButton) refreshButton.addEventListener('click', loadApplications);
-    var studentSearchInput = $('studentSearchInput');
-    if (studentSearchInput) studentSearchInput.addEventListener('input', renderStudents);
-    var studentDepartmentSort = $('studentDepartmentSort');
-    if (studentDepartmentSort) studentDepartmentSort.addEventListener('change', renderStudents);
-    var refreshStudentsButton = $('refreshStudentsButton');
-    if (refreshStudentsButton) refreshStudentsButton.addEventListener('click', loadStudents);
     document.querySelectorAll('[data-admin-nav]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         setAdminView(btn.getAttribute('data-admin-nav'));
       });
     });
-    $('copyStudentCredentialsButton').addEventListener('click', copyCredentials);
-    $('enrollmentCredentialsDialog').addEventListener('close', function () {
+    var copyBtn = $('copyStudentCredentialsButton');
+    if (copyBtn) copyBtn.addEventListener('click', copyCredentials);
+    var credDialog = $('enrollmentCredentialsDialog');
+    if (credDialog) credDialog.addEventListener('close', function () {
       $('credentialStudentId').value = '';
       $('credentialTemporaryPassword').value = '';
     });
-    setAdminView('students');
+    setAdminView('applications');
     restoreSession();
   });
 })();
