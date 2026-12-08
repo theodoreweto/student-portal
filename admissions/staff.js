@@ -276,8 +276,8 @@
           '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once. The student can change it later.</p>' +
           '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +
-      (application.student_user_id
-        ? '<div class="danger-zone"><h3 class="danger-zone-title">Remove enrolled student</h3><p class="muted">Permanently remove this student\'s portal account and related data. This cannot be undone.</p><button type="button" class="btn-danger" id="removeStudentFromAppBtn">Remove student</button></div>'
+      (application.student_user_id || application.status === 'enrolled'
+        ? '<div class="danger-zone"><h3 class="danger-zone-title">Remove enrolled student</h3><p class="muted">Permanently remove this student\'s portal account and related data. This cannot be undone.</p>' + (application.student_user_id ? '<button type="button" class="btn-danger" id="removeStudentFromAppBtn">Remove student</button>' : '<p class="muted" style="margin:0;color:#b91c1c;">No linked student account found for this record, so removal is not available here.</p>') + '</div>'
         : '') +
       '<h3>Supporting documents</h3>' +
       '<div class="document-list">' +
