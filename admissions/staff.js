@@ -317,7 +317,7 @@
     var removeStudentBtn = $('removeStudentFromAppBtn');
     if (removeStudentBtn) {
       removeStudentBtn.addEventListener('click', function () {
-        removeStudentFromApplication(application);
+        openRemoveStudentConfirm(application);
       });
     }
   }
@@ -429,25 +429,44 @@
     }
   }
 
-  async function removeStudentFromApplication(application) {
+  var pendingRemoveStudent = null;
+
+  function openRemoveStudentConfirm(application) {
     if (!application || !application.student_user_id) return;
-    var name = application.applicant_name || application.student_id || 'this student';
-    var confirmed = window.confirm(
-      'Remove student: ' + name + '?\n\n' +
-      'This permanently removes their portal account and all related data. They will not be able to sign in. This cannot be undone.'
-    );
-    if (!confirmed) return;
-    var btn = $('removeStudentFromAppBtn');
-    if (btn) btn.disabled = true;
+    pendingRemoveStudent = {
+      userId: application.student_user_id,
+      name: application.applicant_name || application.student_id || 'this student'
+    };
+    var textEl = $('confirmRemoveStudentText');
+    if (textEl) {
+      textEl.textContent = 'Remove ' + pendingRemoveStudent.name + '? This permanently removes their portal account and all related data. They will no longer be able to sign in. This cannot be undone.';
+    }
+    var dlg = $('confirmRemoveStudentDialog');
+    if (dlg) dlg.showModal();
+  }
+
+  function closeRemoveStudentConfirm() {
+    pendingRemoveStudent = null;
+    var dlg = $('confirmRemoveStudentDialog');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  async function confirmRemoveStudentAction() {
+    if (!pendingRemoveStudent) return;
+    var confirmBtn = $('confirmRemoveStudentBtn');
+    if (confirmBtn) confirmBtn.disabled = true;
     try {
-      await invokeStaffAction('remove_student', { user_id: application.student_user_id });
-      $('applicationDialog').close();
+      await invokeStaffAction('remove_student', { user_id: pendingRemoveStudent.userId });
+      closeRemoveStudentConfirm();
+      var appDialog = $('applicationDialog');
+      if (appDialog && appDialog.open) appDialog.close();
       await loadApplications();
       showToast('Student removed.');
     } catch (error) {
       console.error('Could not remove student', error);
       showToast(error.message || 'Student could not be removed.');
-      if (btn) btn.disabled = false;
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
     }
   }
 
@@ -531,6 +550,10 @@
       $('credentialStudentId').value = '';
       $('credentialTemporaryPassword').value = '';
     });
+    var cancelRemoveBtn = $('cancelRemoveStudentBtn');
+    if (cancelRemoveBtn) cancelRemoveBtn.addEventListener('click', closeRemoveStudentConfirm);
+    var confirmRemoveBtn = $('confirmRemoveStudentBtn');
+    if (confirmRemoveBtn) confirmRemoveBtn.addEventListener('click', confirmRemoveStudentAction);
     setAdminView('applications');
     restoreSession();
   });

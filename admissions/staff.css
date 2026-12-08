@@ -164,3 +164,11 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .danger-zone { margin: 18px 0; padding: 14px; border: 1px solid #fecaca; border-radius: 10px; background: #fffbfb; }
 .danger-zone-title { margin: 0 0 6px; color: #991b1b; font-size: 14px; }
 .danger-zone p { margin: 0 0 12px; }
+.confirm-dialog { width: min(480px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 16px; padding: 0; color: var(--text); }
+.confirm-dialog::backdrop { background: rgba(15, 27, 45, .52); }
+.confirm-dialog-body { padding: 24px 24px 22px; }
+.confirm-eyebrow { color: #b42318; margin-bottom: 8px; }
+.confirm-title { margin: 0 0 10px; color: var(--navy-dark); font-size: 22px; letter-spacing: -.02em; }
+.confirm-text { margin: 0 0 22px; line-height: 1.6; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.confirm-danger-btn { min-height: 40px; padding: 9px 16px; }
