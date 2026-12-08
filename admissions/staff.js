@@ -264,7 +264,7 @@
         '<td><span class="dept-badge">' + escapeHtml(s.programme || 'Unassigned') + '</span></td>' +
         '<td>' + escapeHtml(levelForm) + '</td>' +
         '<td class="student-contact-cell">' + contact + '</td>' +
-        '<td class="col-actions"><button class="btn-danger" type="button" data-deregister-student="' + escapeHtml(s.user_id) + '" data-student-name="' + escapeHtml(s.full_name || s.student_id || 'this student') + '">Deregister</button></td>' +
+        '<td class="col-actions"><button class="btn-danger" type="button" data-deregister-student="' + escapeHtml(s.user_id) + '" data-student-name="' + escapeHtml(s.full_name || s.student_id || 'this student') + '">Remove student</button></td>' +
         '</tr>';
     }).join('');
     rows.querySelectorAll('[data-deregister-student]').forEach(function (button) {
