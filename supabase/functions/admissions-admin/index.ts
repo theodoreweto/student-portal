@@ -633,6 +633,19 @@ Deno.serve(async (request: Request) => {
 
 
 
+  if (body.action === "remove_student") {
+    const userId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+    if (!isUuid(userId)) {
+      return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
+    }
+    const { error } = await adminClient.auth.admin.deleteUser(userId);
+    if (error) {
+      console.error("Could not remove student", error.status);
+      return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
+    }
+    return jsonResponse({ removed: true }, 200, headers);
+  }
+
   if (body.action === "get_document_url") {
     const documentId = typeof body.document_id === "string" ? body.document_id : "";
     if (!isUuid(documentId)) {

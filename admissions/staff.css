@@ -158,3 +158,9 @@ td:first-child { font-weight: 700; color: var(--navy); }
   .login-panel { padding: 25px 20px; }
   .card { padding: 16px; }
 }
+.btn-danger { padding: 7px 12px; border: 1px solid #fecaca; border-radius: 8px; background: #fff1f2; color: #b91c1c; font-size: 12px; font-weight: 700; }
+.btn-danger:hover { background: #ffe4e6; border-color: #fca5a5; }
+.btn-danger:disabled { opacity: .6; cursor: wait; }
+.danger-zone { margin: 18px 0; padding: 14px; border: 1px solid #fecaca; border-radius: 10px; background: #fffbfb; }
+.danger-zone-title { margin: 0 0 6px; color: #991b1b; font-size: 14px; }
+.danger-zone p { margin: 0 0 12px; }

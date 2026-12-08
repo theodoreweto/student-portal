@@ -276,6 +276,9 @@
           '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once. The student can change it later.</p>' +
           '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +
+      (application.student_user_id
+        ? '<div class="danger-zone"><h3 class="danger-zone-title">Remove enrolled student</h3><p class="muted">Permanently remove this student\'s portal account and related data. This cannot be undone.</p><button type="button" class="btn-danger" id="removeStudentFromAppBtn">Remove student</button></div>'
+        : '') +
       '<h3>Supporting documents</h3>' +
       '<div class="document-list">' +
         (documents.length
@@ -311,6 +314,12 @@
     });
     var enrollButton = $('enrollStudentButton');
     if (enrollButton) enrollButton.addEventListener('click', enrollStudent);
+    var removeStudentBtn = $('removeStudentFromAppBtn');
+    if (removeStudentBtn) {
+      removeStudentBtn.addEventListener('click', function () {
+        removeStudentFromApplication(application);
+      });
+    }
   }
 
   async function openDocument(documentId) {
@@ -417,6 +426,28 @@
       console.error('Could not enroll student', error);
       showToast(error.message || 'Student enrollment could not be completed.');
       button.disabled = false;
+    }
+  }
+
+  async function removeStudentFromApplication(application) {
+    if (!application || !application.student_user_id) return;
+    var name = application.applicant_name || application.student_id || 'this student';
+    var confirmed = window.confirm(
+      'Remove student: ' + name + '?\n\n' +
+      'This permanently removes their portal account and all related data. They will not be able to sign in. This cannot be undone.'
+    );
+    if (!confirmed) return;
+    var btn = $('removeStudentFromAppBtn');
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('remove_student', { user_id: application.student_user_id });
+      $('applicationDialog').close();
+      await loadApplications();
+      showToast('Student removed.');
+    } catch (error) {
+      console.error('Could not remove student', error);
+      showToast(error.message || 'Student could not be removed.');
+      if (btn) btn.disabled = false;
     }
   }
 
