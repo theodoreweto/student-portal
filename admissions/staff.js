@@ -67,6 +67,8 @@
     $('staffIdentity').textContent = staff.role === 'principal' ? 'Principal' : 'Admissions staff';
     $('staffIdentity').hidden = false;
     $('logoutButton').hidden = false;
+    var toggle = $('sidebarToggle');
+    if (toggle) toggle.hidden = false;
     loadApplications();
   }
 
@@ -75,6 +77,9 @@
     $('dashboardPanel').hidden = true;
     $('staffIdentity').hidden = true;
     $('logoutButton').hidden = true;
+    var toggle = $('sidebarToggle');
+    if (toggle) toggle.hidden = true;
+    closeMobileSidebar();
   }
 
   async function checkStaffAccess(user) {
@@ -467,6 +472,18 @@
     if (dlg && dlg.open) dlg.close();
   }
 
+  function openMobileSidebar() {
+    var sb = $('adminSidebar');
+    var bd = $('adminSidebarBackdrop');
+    if (sb) sb.classList.add('is-open');
+    if (bd) bd.hidden = false;
+  }
+  function closeMobileSidebar() {
+    var sb = $('adminSidebar');
+    var bd = $('adminSidebarBackdrop');
+    if (sb) sb.classList.remove('is-open');
+    if (bd) bd.hidden = true;
+  }
   var pendingDeleteApplication = null;
   function openDeleteApplicationConfirm(applicationId, applicantName) {
     pendingDeleteApplication = { applicationId: applicationId, applicantName: applicantName || '' };
@@ -501,6 +518,58 @@
       if (confirmBtn) confirmBtn.disabled = false;
     }
   }
+  async function loadDeletedStudents() {
+    var el = $('deletedStudentsMessage');
+    if (el) { el.textContent = 'Loading…'; el.classList.remove('error'); }
+    try {
+      var res = await invokeStaffAction('list_deleted_students', {});
+      var list = (res && res.students) ? res.students : [];
+      var tbody = $('deletedStudentsRows');
+      if (!tbody) return;
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">No deleted students.</td></tr>';
+        if (el) el.textContent = '';
+        return;
+      }
+      tbody.innerHTML = list.map(function (s) {
+        var name = escapeHtml(s.full_name || '');
+        var sid = escapeHtml(s.student_id || '');
+        var prog = escapeHtml([s.programme || '', s.current_level || '', s.form || ''].filter(Boolean).join(' · ')) || '—';
+        var delAt = s.deleted_at ? escapeHtml(new Date(s.deleted_at).toLocaleString()) : '—';
+        return '<tr>' +
+          '<td>' + name + '</td>' +
+          '<td>' + sid + '</td>' +
+          '<td>' + prog + '</td>' +
+          '<td>' + delAt + '</td>' +
+          '<td><button class="button button-outline" type="button" data-restore-student="' + escapeHtml(s.user_id) + '" data-restore-name="' + name + '">Restore</button></td>' +
+          '</tr>';
+      }).join('');
+      tbody.querySelectorAll('[data-restore-student]').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          var uid = btn.getAttribute('data-restore-student');
+          var nm = btn.getAttribute('data-restore-name') || 'this student';
+          if (!uid) return;
+          if (!window.confirm('Restore ' + nm + '? They will be able to sign in again with the same password.')) return;
+          btn.disabled = true;
+          try {
+            await invokeStaffAction('restore_student', { user_id: uid });
+            showToast('Student restored.');
+            await loadDeletedStudents();
+          } catch (err) {
+            console.error(err);
+            showToast(err.message || 'Could not restore student.');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+      if (el) el.textContent = '';
+    } catch (err) {
+      console.error(err);
+      if (el) { el.textContent = err.message || 'Could not load deleted students.'; el.classList.add('error'); }
+    }
+  }
+
   async function deleteApplicationFromList(applicationId, applicantName, triggerButton) {
     if (!applicationId) return;
     openDeleteApplicationConfirm(applicationId, applicantName);
@@ -555,12 +624,17 @@
     if (viewId === 'applications') {
       if (title) title.textContent = 'Applications';
       if (desc) desc.textContent = 'Review submitted applications, update status, and enroll accepted applicants.';
+    } else if (viewId === 'deleted-students') {
+      if (title) title.textContent = 'Deleted students';
+      if (desc) desc.textContent = 'Restore students who were removed from the portal (same password is kept).';
+      loadDeletedStudents();
     } else if (viewId === 'new-application') {
       if (title) title.textContent = 'New application';
       if (desc) desc.textContent = 'Record an application received by admissions staff.';
       var first = document.querySelector('#adminViewNewApplication input[name="applicant_name"]');
       if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 50);
     }
+    closeMobileSidebar();
   }
 
   async function createApplication(event) {
@@ -617,6 +691,15 @@
     if (cancelDeleteAppBtn) cancelDeleteAppBtn.addEventListener('click', closeDeleteApplicationConfirm);
     var confirmDeleteAppBtn = $('confirmDeleteApplicationBtn');
     if (confirmDeleteAppBtn) confirmDeleteAppBtn.addEventListener('click', confirmDeleteApplicationAction);
+    var sidebarToggle = $('sidebarToggle');
+    if (sidebarToggle) sidebarToggle.addEventListener('click', function () {
+      var sb = $('adminSidebar');
+      if (sb && sb.classList.contains('is-open')) closeMobileSidebar(); else openMobileSidebar();
+    });
+    var backdrop = $('adminSidebarBackdrop');
+    if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
+    var refreshDeletedBtn = $('refreshDeletedStudentsButton');
+    if (refreshDeletedBtn) refreshDeletedBtn.addEventListener('click', loadDeletedStudents);
     setAdminView('applications');
     restoreSession();
   });

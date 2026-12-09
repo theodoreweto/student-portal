@@ -52,7 +52,7 @@
     });
 
     var profile = requests[0].data;
-    if (!profile) throw new Error('No student profile is linked to this account.');
+    if (!profile) throw new Error('This account is not active or no student profile is linked. Contact the school.');
 
     var terms = requests[1].data || [];
     var grades = requests[2].data || [];

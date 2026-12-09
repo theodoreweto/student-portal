@@ -636,43 +636,69 @@ Deno.serve(async (request: Request) => {
     if (!isUuid(userId)) {
       return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
     }
-    const { data: linkedApplications, error: linkedAppsError } = await adminClient
-      .from("admission_applications")
-      .select("id")
-      .eq("student_user_id", userId);
-    if (linkedAppsError) {
-      console.error("Could not load linked admissions applications", linkedAppsError.code);
+    const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
+      ban_duration: "876000h",
+    });
+    if (banError) {
+      console.error("Could not disable student account", banError.status);
       return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
     }
-    for (const app of linkedApplications || []) {
-      const { data: docs } = await adminClient
-        .from("admission_application_documents")
-        .select("object_path")
-        .eq("application_id", app.id);
-      const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
-      if (paths.length > 0) {
-        const { error: removeStorageError } = await adminClient.storage
-          .from(DOCUMENT_BUCKET)
-          .remove(paths);
-        if (removeStorageError) {
-          console.error("Could not remove admission document files", removeStorageError.message);
-        }
-      }
-      const { error: deleteAppError } = await adminClient
-        .from("admission_applications")
-        .delete()
-        .eq("id", app.id);
-      if (deleteAppError) {
-        console.error("Could not delete linked admission application", deleteAppError.code);
-        return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
-      }
-    }
-    const { error } = await adminClient.auth.admin.deleteUser(userId);
-    if (error) {
-      console.error("Could not remove student", error.status);
+    const { error: profileError } = await adminClient
+      .from("student_profiles")
+      .update({
+        deleted_at: new Date().toISOString(),
+        deleted_by: userResult.user.id,
+      })
+      .eq("user_id", userId)
+      .is("deleted_at", null);
+    if (profileError) {
+      console.error("Could not mark student as removed", profileError.code);
       return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
     }
     return jsonResponse({ removed: true }, 200, headers);
+  }
+
+  if (body.action === "list_deleted_students") {
+    const { data, error } = await adminClient
+      .from("student_profiles")
+      .select("user_id, student_id, full_name, programme, current_level, form, deleted_at, deleted_by")
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(200);
+    if (error) {
+      console.error("Could not list deleted students", error.code);
+      return jsonResponse({ error: "Deleted students could not be loaded." }, 500, headers);
+    }
+    return jsonResponse({ students: data || [] }, 200, headers);
+  }
+
+  if (body.action === "restore_student") {
+    const userId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+    if (!isUuid(userId)) {
+      return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
+    }
+    const { error: unbanError } = await adminClient.auth.admin.updateUserById(userId, {
+      ban_duration: "none",
+    });
+    if (unbanError) {
+      console.error("Could not restore student account", unbanError.status);
+      return jsonResponse({ error: "Student could not be restored. Please try again." }, 500, headers);
+    }
+    const { data: restored, error: profileError } = await adminClient
+      .from("student_profiles")
+      .update({
+        deleted_at: null,
+        deleted_by: null,
+        deleted_reason: null,
+      })
+      .eq("user_id", userId)
+      .select("user_id, student_id, full_name")
+      .maybeSingle();
+    if (profileError || !restored) {
+      console.error("Could not restore student profile", profileError?.code);
+      return jsonResponse({ error: "Student could not be restored. Please try again." }, 500, headers);
+    }
+    return jsonResponse({ restored: true, student: restored }, 200, headers);
   }
 
   if (body.action === "delete_admission_record") {
@@ -723,40 +749,20 @@ Deno.serve(async (request: Request) => {
     }
     if (appRow.student_user_id && isUuid(appRow.student_user_id)) {
       const userId = appRow.student_user_id;
-      const { data: linkedApplications, error: linkedAppsError } = await adminClient
-        .from("admission_applications")
-        .select("id")
-        .eq("student_user_id", userId);
-      if (linkedAppsError) {
-        console.error("Could not load linked admissions applications", linkedAppsError.code);
-        return jsonResponse({ error: "Application could not be deleted. Please try again." }, 500, headers);
+      const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
+        ban_duration: "876000h",
+      });
+      if (banError) {
+        console.error("Could not disable student account", banError.status);
+        return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
       }
-      for (const app of linkedApplications || []) {
-        const { data: docs } = await adminClient
-          .from("admission_application_documents")
-          .select("object_path")
-          .eq("application_id", app.id);
-        const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
-        if (paths.length > 0) {
-          const { error: removeStorageError } = await adminClient.storage
-            .from(DOCUMENT_BUCKET)
-            .remove(paths);
-          if (removeStorageError) {
-            console.error("Could not remove admission document files", removeStorageError.message);
-          }
-        }
-        const { error: deleteAppError } = await adminClient
-          .from("admission_applications")
-          .delete()
-          .eq("id", app.id);
-        if (deleteAppError) {
-          console.error("Could not delete linked admission application", deleteAppError.code);
-          return jsonResponse({ error: "Application could not be deleted. Please try again." }, 500, headers);
-        }
-      }
-      const { error } = await adminClient.auth.admin.deleteUser(userId);
-      if (error) {
-        console.error("Could not remove student", error.status);
+      const { error: profileError } = await adminClient
+        .from("student_profiles")
+        .update({ deleted_at: new Date().toISOString(), deleted_by: userResult.user.id })
+        .eq("user_id", userId)
+        .is("deleted_at", null);
+      if (profileError) {
+        console.error("Could not mark student as removed", profileError.code);
         return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
       }
       return jsonResponse({ deleted: true }, 200, headers);

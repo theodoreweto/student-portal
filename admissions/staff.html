@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612090001">
+  <link rel="stylesheet" href="staff.css?v=202612090002">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612090001" defer></script>
+  <script src="staff.js?v=202612090002" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -21,6 +21,7 @@
     </div>
     <div class="topbar-actions">
       <span id="staffIdentity" class="staff-identity" hidden></span>
+      <button id="sidebarToggle" class="button button-outline sidebar-toggle-btn" type="button" aria-label="Open menu" hidden>☰</button>
       <button id="logoutButton" class="button button-outline" type="button" hidden>Sign out</button>
     </div>
   </header>
@@ -40,14 +41,19 @@
     <p class="security-note">Access is limited to accounts authorized by the school.</p>
   </section>
 
+  <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" hidden></div>
   <div class="admin-layout" id="dashboardPanel" hidden>
-    <aside class="admin-sidebar" aria-label="Admin navigation">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
       <div class="sidebar-title">Admin portal</div>
       <p class="sidebar-subtitle">Admissions</p>
       <nav class="sidebar-nav">
         <button type="button" class="sidebar-link active" data-admin-nav="applications">
           <span class="sidebar-link-label">Applications</span>
           <span class="sidebar-link-hint">Review &amp; enrollment</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="deleted-students">
+          <span class="sidebar-link-label">Deleted students</span>
+          <span class="sidebar-link-hint">Restore removed accounts</span>
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="new-application">
           <span class="sidebar-link-label">New application</span>
@@ -91,6 +97,22 @@
               <table>
                 <thead><tr><th>Applicant</th><th>Programme</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
                 <tbody id="applicationRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="admin-view" id="adminViewDeletedStudents" data-admin-view="deleted-students" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Deleted students</h2><p class="muted">Students removed from the portal. Restore to give them access again (same password remains).</p></div>
+              <button id="refreshDeletedStudentsButton" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <p id="deletedStudentsMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Student</th><th>Student ID</th><th>Programme / Level</th><th>Deleted</th><th></th></tr></thead>
+                <tbody id="deletedStudentsRows"></tbody>
               </table>
             </div>
           </section>
