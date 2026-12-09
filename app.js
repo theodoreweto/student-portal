@@ -6,10 +6,10 @@ document.addEventListener('DOMContentLoaded', function() {
 /* ============ STORAGE ============ */
 var backend = window.ATI_PORTAL_BACKEND;
 var HOUSE_COLOURS = {
-  Axorlu: { name:'Green', value:'#15803d' },
-  Gbordzo: { name:'Blue', value:'#2563eb' },
-  Wenya: { name:'Yellow', value:'#a16207' },
-  Tamaklo: { name:'Red', value:'#dc2626' }
+  Axorlu: { name: 'Green', value: '#15803d' },
+  Gbordzor: { name: 'Blue', value: '#2563eb' },
+  Wenya: { name: 'Yellow', value: '#a16207' },
+  Tamakloe: { name: 'Red', value: '#dc2626' }
 };
 function clone(value) {
   return JSON.parse(JSON.stringify(value));

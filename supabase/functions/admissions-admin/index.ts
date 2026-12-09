@@ -471,11 +471,16 @@ Deno.serve(async (request: Request) => {
     const programmeChoice = typeof body.programme_choice === "string" ? body.programme_choice.trim() : "";
     const applicantEmail = typeof body.applicant_email === "string" ? body.applicant_email.trim() : "";
     const applicantPhone = typeof body.applicant_phone === "string" ? body.applicant_phone.trim() : "";
+    const house = typeof body.house === "string" ? body.house.trim() : "";
+    const validHouses = ["Axorlu", "Gbordzor", "Wenya", "Tamakloe"];
     if (applicantName.length < 2) {
       return jsonResponse({ error: "Enter the student’s full name (at least 2 characters)." }, 400, headers);
     }
     if (!programmeChoice) {
       return jsonResponse({ error: "Enter the programme." }, 400, headers);
+    }
+    if (house && !validHouses.includes(house)) {
+      return jsonResponse({ error: "Select a valid house." }, 400, headers);
     }
     const admissionYear = new Date().getFullYear();
     const { data: inserted, error: insertError } = await adminClient
@@ -536,6 +541,7 @@ Deno.serve(async (request: Request) => {
       p_actor_user_id: userResult.user.id,
       p_application_id: applicationId,
       p_student_user_id: createdUser.user.id,
+      p_house: house || null,
     });
     if (enrollmentError) {
       console.error("Could not complete quick enrollment", enrollmentError.code);
@@ -585,6 +591,11 @@ Deno.serve(async (request: Request) => {
   if (body.action === "enroll_student") {
     const applicationId = typeof body.application_id === "string" ? body.application_id : "";
     const admissionYear = Number(body.admission_year);
+    const house = typeof body.house === "string" ? body.house.trim() : "";
+    const validHouses = ["Axorlu", "Gbordzor", "Wenya", "Tamakloe"];
+    if (house && !validHouses.includes(house)) {
+      return jsonResponse({ error: "Select a valid house (Axorlu, Gbordzor, Wenya, or Tamakloe)." }, 400, headers);
+    }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
       return jsonResponse({ error: "A valid application ID is required." }, 400, headers);
     }
@@ -655,6 +666,7 @@ Deno.serve(async (request: Request) => {
         p_actor_user_id: userResult.user.id,
         p_application_id: applicationId,
         p_student_user_id: createdUser.user.id,
+        p_house: house || null,
       },
     );
     if (enrollmentError) {
