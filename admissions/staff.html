@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612090004">
+  <link rel="stylesheet" href="staff.css?v=202612090005">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612090004" defer></script>
+  <script src="staff.js?v=202612090005" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -55,8 +55,8 @@
           <span class="sidebar-link-hint">Restore removed accounts</span>
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="new-application">
-          <span class="sidebar-link-label">Enroll student</span>
-          <span class="sidebar-link-hint">Quick enroll (fast)</span>
+          <span class="sidebar-link-label">New application</span>
+          <span class="sidebar-link-hint">Record details</span>
         </button>
       </nav>
       <div class="sidebar-foot">
@@ -146,24 +146,9 @@
         </section>
 
         <section class="admin-view" id="adminViewNewApplication" data-admin-view="new-application" hidden>
-          <section class="card" style="border-left:4px solid var(--navy);">
-            <div class="card-heading">
-              <div><h2>Quick enroll (fast)</h2><p class="muted">Create the student record and enroll immediately (auto year). Credentials shown once. Documents optional later.</p></div>
-            </div>
-            <form id="quickEnrollForm" class="form-grid">
-              <label>Full name<input name="quick_applicant_name" maxlength="200" required placeholder="Student full name"></label>
-              <label>Programme<input name="quick_programme_choice" maxlength="160" required placeholder="e.g. Electricals"></label>
-              <label>Phone number<input name="quick_applicant_phone" type="tel" maxlength="40" placeholder="Optional"></label>
-              <label>Email<input name="quick_applicant_email" type="email" maxlength="254" placeholder="Optional"></label>
-              <p id="quickEnrollError" class="message error full-width" role="alert"></p>
-              <div class="form-actions full-width">
-                <button id="quickEnrollButton" class="button button-primary" type="submit">Enroll student now</button>
-              </div>
-            </form>
-          </section>
           <section class="card application-form-card">
             <div class="card-heading">
-              <div><h2>Full application (optional details)</h2><p class="muted">Use only if you need to record extra details now. You can also enroll later from Applications.</p></div>
+              <div><h2>New application</h2><p class="muted">Record all required student/application details. You can enroll later from Applications after acceptance.</p></div>
             </div>
             <form id="applicationForm" class="form-grid">
               <label>Applicant’s legal name<input name="applicant_name" maxlength="200" required></label>

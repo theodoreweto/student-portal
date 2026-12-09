@@ -333,8 +333,10 @@
       (application.status === 'accepted' && !application.student_user_id
         ? '<div class="id-assignment"><label for="admissionYear">Admission year</label>' +
           '<input id="admissionYear" type="number" min="2000" max="9999" step="1" value="' +
-          escapeHtml(application.admission_year || '') + '" required>' +
-          '<p class="muted">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once. The student can change it later.</p>' +
+          escapeHtml(application.admission_year || new Date().getFullYear()) + '" required>' +
+          '<label for="enrollHouse" style="grid-column:1;">House (optional)</label>' +
+          '<select id="enrollHouse" style="grid-column:1;margin-top:6px;"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select>' +
+          '<p class="muted" style="grid-column:1/-1;">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once.</p>' +
           '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +
       (application.student_user_id || application.status === 'enrolled'
@@ -480,12 +482,15 @@
       showToast('Enter the admission year to enroll the student.');
       return;
     }
+    var houseSel = $('enrollHouse');
+    var houseVal = houseSel ? String(houseSel.value || '').trim() : '';
     var button = $('enrollStudentButton');
     button.disabled = true;
     try {
       var result = await invokeStaffAction('enroll_student', {
         application_id: activeApplication.id,
-        admission_year: admissionYear
+        admission_year: admissionYear,
+        house: houseVal || null
       });
       $('applicationDialog').close();
       await loadApplications();
@@ -729,15 +734,15 @@
     var desc = $('adminViewDesc');
     if (viewId === 'applications') {
       if (title) title.textContent = 'Applications';
-      if (desc) desc.textContent = 'Students already recorded. Review details and manage records.';
+      if (desc) desc.textContent = 'Review applications, update status, and enroll accepted applicants.';
     } else if (viewId === 'deleted-students') {
       if (title) title.textContent = 'Deleted students';
       if (desc) desc.textContent = 'Restore students who were removed from the portal (same password is kept).';
       loadDeletedStudents();
     } else if (viewId === 'new-application') {
-      if (title) title.textContent = 'Enroll student';
-      if (desc) desc.textContent = 'Quickly enroll students who are already admitted (minimal info, auto year, credentials shown once).';
-      var first = document.querySelector('#quickEnrollForm input[name="quick_applicant_name"]');
+      if (title) title.textContent = 'New application';
+      if (desc) desc.textContent = 'Record full application details. You can enroll from Applications after acceptance.';
+      var first = document.querySelector('#applicationForm input[name="applicant_name"]');
       if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 50);
     }
     closeMobileSidebar();
@@ -766,47 +771,13 @@
     }
   }
 
-  async function quickEnrollStudent(event) {
-    event.preventDefault();
-    var form = event.currentTarget;
-    var button = $('quickEnrollButton');
-    var name = (form.querySelector('[name="quick_applicant_name"]') || {}).value || '';
-    var prog = (form.querySelector('[name="quick_programme_choice"]') || {}).value || '';
-    var email = (form.querySelector('[name="quick_applicant_email"]') || {}).value || '';
-    var phone = (form.querySelector('[name="quick_applicant_phone"]') || {}).value || '';
-    button.disabled = true;
-    setMessage('quickEnrollError', '', false);
-    try {
-      var result = await invokeStaffAction('quick_enroll_student', {
-        applicant_name: String(name).trim(),
-        programme_choice: String(prog).trim(),
-        applicant_email: String(email).trim(),
-        applicant_phone: String(phone).trim()
-      });
-      form.reset();
-      await loadApplications();
-      if (result && result.student_id) {
-        $('credentialStudentId').value = result.student_id;
-        $('credentialTemporaryPassword').value = result.temporary_password || '';
-        $('enrollmentCredentialsDialog').showModal();
-      }
-      showToast('Student enrolled. Credentials shown once.');
-      setAdminView('applications');
-    } catch (error) {
-      console.error('Could not quick enroll student', error);
-      setMessage('quickEnrollError', error.message || 'Could not enroll student.', true);
-    } finally {
-      button.disabled = false;
-    }
-  }
+  // Quick enroll removed: use full application + enroll from Applications after acceptance.
 
   document.addEventListener('DOMContentLoaded', function () {
     $('loginForm').addEventListener('submit', signIn);
     $('logoutButton').addEventListener('click', signOut);
     var applicationForm = $('applicationForm');
     if (applicationForm) applicationForm.addEventListener('submit', createApplication);
-    var quickForm = $('quickEnrollForm');
-    if (quickForm) quickForm.addEventListener('submit', quickEnrollStudent);
     var searchInput = $('searchInput');
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');
