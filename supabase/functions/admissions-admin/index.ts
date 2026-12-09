@@ -822,6 +822,19 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ removed: true }, 200, headers);
   }
 
+  if (body.action === "get_student_profile") {
+    const uid = typeof body.user_id === "string" ? body.user_id.trim() : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid)) {
+      return jsonResponse({ error: "A valid user ID is required." }, 400, headers);
+    }
+    const { data, error } = await adminClient.from("student_profiles").select("*").eq("user_id", uid).maybeSingle();
+    if (error) {
+      console.error("Could not load student profile", error.code);
+      return jsonResponse({ error: "Student profile could not be loaded." }, 500, headers);
+    }
+    return jsonResponse({ profile: data }, 200, headers);
+  }
+
   if (body.action === "list_deleted_students") {
     const { data, error } = await adminClient
       .from("student_profiles")

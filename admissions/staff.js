@@ -405,9 +405,8 @@
   async function viewStudentProfile(app) {
     if (!app || !app.student_user_id) return;
     try {
-      var res = await client.from('student_profiles').select('*').eq('user_id', app.student_user_id).maybeSingle();
-      if (res.error) throw res.error;
-      var sp = res.data;
+      var res = await invokeStaffAction('get_student_profile', { user_id: app.student_user_id });
+      var sp = res && res.profile;
       if (!sp) { showToast('Student profile not found.'); return; }
       var avatarHtml = sp.avatar_url
         ? '<img src="' + escapeHtml(sp.avatar_url) + '" alt="Profile photo" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid #e5e7eb;">'
