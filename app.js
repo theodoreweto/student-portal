@@ -774,10 +774,16 @@ function renderProfileEdit() {
   var el = $('view-profile-edit');
   if (!el) return;
   var p = data.profile || {};
+  var avatarSrc = p.avatar ? esc(p.avatar) : '';
   el.innerHTML =
-    '<div class="page-head"><h1>Edit contact details</h1><p>Update the phone numbers associated with your account.</p></div>' +
+    '<div class="page-head"><h1>Edit profile</h1><p>Update your photo and phone numbers.</p></div>' +
     '<div class="card profile-edit-card">' +
       '<div class="profile-edit-fields">' +
+        '<div class="pm-field"><label class="pm-label">Profile photo</label>' +
+          '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">' +
+            (p.avatar ? '<img id="profileEditAvatarPreview" src="' + avatarSrc + '" alt="Profile photo" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--line);">' : '<div id="profileEditAvatarPreview" style="width:80px;height:80px;border-radius:50%;background:#eef0f6;display:flex;align-items:center;justify-content:center;font-weight:700;color:#5b4e9c;font-size:24px;">' + esc(p.initials || 'S') + '</div>') +
+            '<div><input id="profileEditAvatarInput" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:240px;"><p class="muted" style="font-size:12px;margin-top:4px;">JPG, PNG, or WebP, max 2 MB.</p></div>' +
+          '</div></div>' +
         '<div class="pm-field"><label class="pm-label" for="profileEditStudentPhone">Student phone number</label>' +
           '<input class="pm-input" id="profileEditStudentPhone" type="tel" value="' + esc(p.studentPhone || p.phone || '') + '" placeholder="e.g. +233 24 000 0000"></div>' +
         '<div class="pm-field"><label class="pm-label" for="profileEditGuardianPhone">Guardian phone number</label>' +
@@ -796,8 +802,21 @@ function renderProfileEdit() {
   if (saveBtn) saveBtn.addEventListener('click', async function() {
     var studentPhone = $('profileEditStudentPhone').value.trim();
     var guardianPhone = $('profileEditGuardianPhone').value.trim();
+    var fileInput = $('profileEditAvatarInput');
+    var file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
     saveBtn.disabled = true;
     try {
+      if (file) {
+        if (backend && backend.uploadAvatar) {
+          var up = await backend.uploadAvatar(file);
+          if (up && up.publicUrl) {
+            await backend.updateAvatarUrl(up.publicUrl);
+            data.profile.avatar = up.publicUrl;
+          }
+        } else {
+          toast('Avatar upload is not available.');
+        }
+      }
       await backend.updateContactDetails({
         studentPhone: studentPhone,
         guardianPhone: guardianPhone
@@ -806,11 +825,11 @@ function renderProfileEdit() {
       data.profile.phone = studentPhone;
       data.profile.guardianPhone = guardianPhone;
       renderDashboard();
-      toast('Contact details updated');
+      toast('Profile updated');
       goBack();
     } catch (error) {
-      console.error('Could not update contact details', error);
-      toast('Contact details could not be saved. Check your connection and try again.');
+      console.error('Could not update profile', error);
+      toast(error.message || 'Profile could not be saved. Check your connection and try again.');
     } finally {
       saveBtn.disabled = false;
     }

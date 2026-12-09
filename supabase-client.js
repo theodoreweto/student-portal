@@ -329,10 +329,42 @@
     if (sessionResult.error) throw sessionResult.error;
     var user = sessionResult.data.session && sessionResult.data.session.user;
     if (!user) throw new Error('Your session has expired. Please sign in again.');
-    var result = await client.from('student_profiles').update({
+    var payload = {
       student_phone: profile.studentPhone,
       guardian_phone: profile.guardianPhone
-    }).eq('user_id', user.id);
+    };
+    if (Object.prototype.hasOwnProperty.call(profile, 'avatarUrl')) payload.avatar_url = profile.avatarUrl;
+    var result = await client.from('student_profiles').update(payload).eq('user_id', user.id);
+    if (result.error) throw result.error;
+  }
+
+  async function uploadAvatar(file) {
+    if (!client) throw new Error('The student portal backend has not been configured.');
+    var sessionResult = await client.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    var user = sessionResult.data.session && sessionResult.data.session.user;
+    if (!user) throw new Error('Your session has expired. Please sign in again.');
+    if (!file || !file.type || !/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      throw new Error('Choose a JPG, PNG, or WebP image.');
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      throw new Error('Image must be 2 MB or smaller.');
+    }
+    var ext = file.type === 'image/png' ? 'png' : (file.type === 'image/webp' ? 'webp' : 'jpg');
+    var path = user.id + '/' + Date.now() + '.' + ext;
+    var up = await client.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
+    if (up.error) throw up.error;
+    var pub = client.storage.from('avatars').getPublicUrl(path);
+    return { path: path, publicUrl: pub.data.publicUrl };
+  }
+
+  async function updateAvatarUrl(avatarUrl) {
+    if (!client) throw new Error('The student portal backend has not been configured.');
+    var sessionResult = await client.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    var user = sessionResult.data.session && sessionResult.data.session.user;
+    if (!user) throw new Error('Your session has expired. Please sign in again.');
+    var result = await client.from('student_profiles').update({ avatar_url: avatarUrl }).eq('user_id', user.id);
     if (result.error) throw result.error;
   }
 
@@ -358,6 +390,8 @@
     signOut: signOut,
     savePreferences: savePreferences,
     updateContactDetails: updateContactDetails,
+    uploadAvatar: uploadAvatar,
+    updateAvatarUrl: updateAvatarUrl,
     markAnnouncementsRead: markAnnouncementsRead
   };
 })(window);
