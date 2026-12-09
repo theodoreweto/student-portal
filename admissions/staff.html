@@ -187,6 +187,18 @@
     </div>
   </dialog>
 
+  <dialog id="confirmPermanentDeleteStudentDialog" class="application-dialog confirm-dialog">
+    <div class="confirm-dialog-body">
+      <div class="eyebrow confirm-eyebrow">Confirm permanent deletion</div>
+      <h2 class="confirm-title">Permanently delete this student?</h2>
+      <p class="muted confirm-text" id="confirmPermanentDeleteStudentText">This removes their account, portal data, and linked admission records/files. This cannot be undone.</p>
+      <div class="confirm-actions">
+        <button type="button" class="button button-outline" id="cancelPermanentDeleteStudentBtn">Cancel</button>
+        <button type="button" class="btn-danger confirm-danger-btn" id="confirmPermanentDeleteStudentBtn">Delete permanently</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

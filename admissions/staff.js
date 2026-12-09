@@ -518,6 +518,39 @@
       if (confirmBtn) confirmBtn.disabled = false;
     }
   }
+
+  var pendingPermanentDeleteStudent = null;
+  function openPermanentDeleteStudentConfirm(userId, name) {
+    pendingPermanentDeleteStudent = { userId: userId, name: name || '' };
+    var textEl = $('confirmPermanentDeleteStudentText');
+    if (textEl) {
+      textEl.textContent = 'Permanently delete ' + (name || 'this student') + '? This removes their account, portal data, and linked admission records/files. This cannot be undone.';
+    }
+    var dialog = $('confirmPermanentDeleteStudentDialog');
+    if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+    else if (dialog) dialog.setAttribute('open', '');
+  }
+  function closePermanentDeleteStudentConfirm() {
+    pendingPermanentDeleteStudent = null;
+    var dialog = $('confirmPermanentDeleteStudentDialog');
+    if (dialog) dialog.close();
+  }
+  async function confirmPermanentDeleteStudentAction() {
+    if (!pendingPermanentDeleteStudent) return;
+    var confirmBtn = $('confirmPermanentDeleteStudentBtn');
+    if (confirmBtn) confirmBtn.disabled = true;
+    try {
+      await invokeStaffAction('permanently_delete_student', { user_id: pendingPermanentDeleteStudent.userId });
+      closePermanentDeleteStudentConfirm();
+      showToast('Student permanently deleted.');
+      await loadDeletedStudents();
+    } catch (error) {
+      console.error('Could not permanently delete student', error);
+      showToast(error.message || 'Could not permanently delete student.');
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
+    }
+  }
   async function loadDeletedStudents() {
     var el = $('deletedStudentsMessage');
     if (el) { el.textContent = 'Loading…'; el.classList.remove('error'); }
@@ -567,22 +600,11 @@
         });
       });
       tbody.querySelectorAll('[data-permanent-delete-student]').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
+        btn.addEventListener('click', function () {
           var uid = btn.getAttribute('data-permanent-delete-student');
           var nm = btn.getAttribute('data-perm-name') || 'this student';
           if (!uid) return;
-          if (!window.confirm('Permanently delete ' + nm + '? This removes their account, portal data, and linked admission records/files. This cannot be undone.')) return;
-          btn.disabled = true;
-          try {
-            await invokeStaffAction('permanently_delete_student', { user_id: uid });
-            showToast('Student permanently deleted.');
-            await loadDeletedStudents();
-          } catch (err) {
-            console.error(err);
-            showToast(err.message || 'Could not permanently delete student.');
-          } finally {
-            btn.disabled = false;
-          }
+          openPermanentDeleteStudentConfirm(uid, nm);
         });
       });
       if (el) el.textContent = '';
@@ -713,6 +735,10 @@
     if (cancelDeleteAppBtn) cancelDeleteAppBtn.addEventListener('click', closeDeleteApplicationConfirm);
     var confirmDeleteAppBtn = $('confirmDeleteApplicationBtn');
     if (confirmDeleteAppBtn) confirmDeleteAppBtn.addEventListener('click', confirmDeleteApplicationAction);
+    var cancelPermDelBtn = $('cancelPermanentDeleteStudentBtn');
+    if (cancelPermDelBtn) cancelPermDelBtn.addEventListener('click', closePermanentDeleteStudentConfirm);
+    var confirmPermDelBtn = $('confirmPermanentDeleteStudentBtn');
+    if (confirmPermDelBtn) confirmPermDelBtn.addEventListener('click', confirmPermanentDeleteStudentAction);
     var sidebarToggle = $('sidebarToggle');
     if (sidebarToggle) sidebarToggle.addEventListener('click', function () {
       var sb = $('adminSidebar');
