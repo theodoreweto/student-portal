@@ -547,11 +547,9 @@ Deno.serve(async (request: Request) => {
       }, statusCode, headers);
     }
 
-    const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
-    const temporaryPassword = btoa(String.fromCharCode(...passwordBytes))
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/g, "");
+    const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(10));
+    const temporaryPassword = Array.from(passwordBytes, (b) => passwordAlphabet[b % passwordAlphabet.length]).join("");
     const loginEmail = `${String(studentId).toLowerCase()}@students.anlo.invalid`;
     const { data: createdUser, error: createUserError } = await adminClient.auth.admin.createUser({
       email: loginEmail,

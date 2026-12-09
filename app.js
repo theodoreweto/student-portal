@@ -1048,6 +1048,15 @@ function openAnnouncement(id) {
                                   toggleRow('Assignments', 'Due soon and overdue items'
                                   , 'assignments' , s.notifications.assignments)
                                   + '</div>'
+                                  + '<div class="card"><div class="card-head"><h3>Change password</h3></div>'
+                                  + '<p class="note" style="margin-bottom:12px;">Choose a new password (at least 8 characters). You can use this to replace your temporary password.</p>'
+                                  + '<div style="display:grid;gap:10px;max-width:320px;">'
+                                  + '<label style="font-size:12px;font-weight:600;color:var(--text-muted);">New password<input type="password" id="setNewPassword" autocomplete="new-password" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);"></label>'
+                                  + '<label style="font-size:12px;font-weight:600;color:var(--text-muted);">Confirm new password<input type="password" id="setConfirmPassword" autocomplete="new-password" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);"></label>'
+                                  + '<div><button type="button" class="btn-ghost" id="changePasswordBtn">Update password</button></div>'
+                                  + '<div id="changePasswordMsg" class="note" style="min-height:1.2em;"></div>'
+                                  + '</div>'
+                                  + '</div>'
                                   + '<div class="card"><div class="card-head"><h3>Account</h3></div>'
                                   + '<p class="note">Student records are managed by authorized school staff.</p>'
                                   + '<button id="settingsLogout" class="btn-ghost">Log out</button></div>'
@@ -1060,6 +1069,28 @@ function openAnnouncement(id) {
                                   }); });
                                   var dt = $('darkToggle');
                                   if (dt) dt.addEventListener('change', function(e){ data.settings.theme = e.target.checked ? 'dark' : 'light'; save(); applyTheme(); });
+                                  var cpBtn = $('changePasswordBtn');
+                                  if (cpBtn) cpBtn.addEventListener('click', async function(){
+                                    var np = $('setNewPassword'), cp = $('setConfirmPassword'), msg = $('changePasswordMsg');
+                                    if (msg) msg.textContent = '';
+                                    var pw = np ? np.value : '';
+                                    var pw2 = cp ? cp.value : '';
+                                    if (!pw || pw.length < 8) { if (msg) { msg.textContent = 'Password must be at least 8 characters.'; msg.style.color = 'var(--red)'; } return; }
+                                    if (pw !== pw2) { if (msg) { msg.textContent = 'Passwords do not match.'; msg.style.color = 'var(--red)'; } return; }
+                                    cpBtn.disabled = true;
+                                    if (msg) { msg.textContent = 'Updating…'; msg.style.color = 'var(--text-muted)'; }
+                                    try {
+                                      if (backend && backend.changePassword) await backend.changePassword(pw);
+                                      else throw new Error('Password change is not available.');
+                                      if (np) np.value = ''; if (cp) cp.value = '';
+                                      if (msg) { msg.textContent = 'Password updated successfully.'; msg.style.color = 'var(--green)'; }
+                                    } catch (err) {
+                                      console.error(err);
+                                      if (msg) { msg.textContent = (err && err.message) ? err.message : 'Could not update password.'; msg.style.color = 'var(--red)'; }
+                                    } finally {
+                                      cpBtn.disabled = false;
+                                    }
+                                  });
                                   $('settingsLogout').addEventListener('click',
                                   doLogout); }
                                   /*============ROUTER============*/ var
