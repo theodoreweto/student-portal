@@ -466,6 +466,90 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ application_id: applicationId }, 201, headers);
   }
 
+  if (body.action === "quick_enroll_student") {
+    const applicantName = typeof body.applicant_name === "string" ? body.applicant_name.trim() : "";
+    const programmeChoice = typeof body.programme_choice === "string" ? body.programme_choice.trim() : "";
+    const applicantEmail = typeof body.applicant_email === "string" ? body.applicant_email.trim() : "";
+    const applicantPhone = typeof body.applicant_phone === "string" ? body.applicant_phone.trim() : "";
+    if (applicantName.length < 2) {
+      return jsonResponse({ error: "Enter the student’s full name (at least 2 characters)." }, 400, headers);
+    }
+    if (!programmeChoice) {
+      return jsonResponse({ error: "Enter the programme." }, 400, headers);
+    }
+    const admissionYear = new Date().getFullYear();
+    const { data: inserted, error: insertError } = await adminClient
+      .from("admission_applications")
+      .insert({
+        applicant_name: applicantName,
+        date_of_birth: "2000-01-01",
+        gender: null,
+        applicant_phone: applicantPhone || null,
+        applicant_email: applicantEmail || null,
+        home_address: null,
+        guardian_name: null,
+        guardian_phone: null,
+        guardian_email: null,
+        previous_school: null,
+        programme_choice: programmeChoice,
+        academic_results: { notes: "Quick enroll" },
+        source: "staff",
+        status: "accepted",
+        admission_year: admissionYear,
+        created_by: userResult.user.id,
+        reviewed_by: userResult.user.id,
+      })
+      .select("id")
+      .single();
+    if (insertError || !inserted) {
+      console.error("Could not create quick enrollment record", insertError?.code);
+      return jsonResponse({ error: "The student record could not be created." }, 500, headers);
+    }
+    const applicationId = inserted.id;
+    const { data: studentId, error: allocationError } = await adminClient.rpc("allocate_student_id_for_application", {
+      p_actor_user_id: userResult.user.id,
+      p_application_id: applicationId,
+      p_admission_year: admissionYear,
+    });
+    if (allocationError) {
+      console.error("Could not allocate Student ID for quick enrollment", allocationError.code);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student ID could not be assigned. Please try again." }, 500, headers);
+    }
+    const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(10));
+    const temporaryPassword = Array.from(passwordBytes, (b) => passwordAlphabet[b % passwordAlphabet.length]).join("");
+    const loginEmail = `${String(studentId).toLowerCase()}@students.anlo.invalid`;
+    const { data: createdUser, error: createUserError } = await adminClient.auth.admin.createUser({
+      email: loginEmail,
+      password: temporaryPassword,
+      email_confirm: true,
+      app_metadata: { must_change_password: false },
+      user_metadata: { full_name: applicantName },
+    });
+    if (createUserError || !createdUser.user) {
+      console.error("Could not create the student Auth account (quick)", createUserError?.status);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Login could not be created. No record was kept." }, 500, headers);
+    }
+    const { data: enrolledApplication, error: enrollmentError } = await adminClient.rpc("complete_admission_enrollment", {
+      p_actor_user_id: userResult.user.id,
+      p_application_id: applicationId,
+      p_student_user_id: createdUser.user.id,
+    });
+    if (enrollmentError) {
+      console.error("Could not complete quick enrollment", enrollmentError.code);
+      await adminClient.auth.admin.deleteUser(createdUser.user.id);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Enrollment failed. No account was created." }, 500, headers);
+    }
+    return jsonResponse({
+      student_id: studentId,
+      temporary_password: temporaryPassword,
+      application: enrolledApplication,
+    }, 201, headers);
+  }
+
   if (body.action === "assign_student_id") {
     const applicationId = typeof body.application_id === "string" ? body.application_id : "";
     const admissionYear = Number(body.admission_year);

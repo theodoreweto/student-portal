@@ -718,15 +718,15 @@
     var desc = $('adminViewDesc');
     if (viewId === 'applications') {
       if (title) title.textContent = 'Applications';
-      if (desc) desc.textContent = 'Review submitted applications, update status, and enroll accepted applicants.';
+      if (desc) desc.textContent = 'Students already recorded. Review details and manage records.';
     } else if (viewId === 'deleted-students') {
       if (title) title.textContent = 'Deleted students';
       if (desc) desc.textContent = 'Restore students who were removed from the portal (same password is kept).';
       loadDeletedStudents();
     } else if (viewId === 'new-application') {
-      if (title) title.textContent = 'New application';
-      if (desc) desc.textContent = 'Record an application received by admissions staff.';
-      var first = document.querySelector('#adminViewNewApplication input[name="applicant_name"]');
+      if (title) title.textContent = 'Enroll student';
+      if (desc) desc.textContent = 'Quickly enroll students who are already admitted (minimal info, auto year, credentials shown once).';
+      var first = document.querySelector('#quickEnrollForm input[name="quick_applicant_name"]');
       if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 50);
     }
     closeMobileSidebar();
@@ -755,11 +755,47 @@
     }
   }
 
+  async function quickEnrollStudent(event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var button = $('quickEnrollButton');
+    var name = (form.querySelector('[name="quick_applicant_name"]') || {}).value || '';
+    var prog = (form.querySelector('[name="quick_programme_choice"]') || {}).value || '';
+    var email = (form.querySelector('[name="quick_applicant_email"]') || {}).value || '';
+    var phone = (form.querySelector('[name="quick_applicant_phone"]') || {}).value || '';
+    button.disabled = true;
+    setMessage('quickEnrollError', '', false);
+    try {
+      var result = await invokeStaffAction('quick_enroll_student', {
+        applicant_name: String(name).trim(),
+        programme_choice: String(prog).trim(),
+        applicant_email: String(email).trim(),
+        applicant_phone: String(phone).trim()
+      });
+      form.reset();
+      await loadApplications();
+      if (result && result.student_id) {
+        $('credentialStudentId').value = result.student_id;
+        $('credentialTemporaryPassword').value = result.temporary_password || '';
+        $('enrollmentCredentialsDialog').showModal();
+      }
+      showToast('Student enrolled. Credentials shown once.');
+      setAdminView('applications');
+    } catch (error) {
+      console.error('Could not quick enroll student', error);
+      setMessage('quickEnrollError', error.message || 'Could not enroll student.', true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     $('loginForm').addEventListener('submit', signIn);
     $('logoutButton').addEventListener('click', signOut);
     var applicationForm = $('applicationForm');
     if (applicationForm) applicationForm.addEventListener('submit', createApplication);
+    var quickForm = $('quickEnrollForm');
+    if (quickForm) quickForm.addEventListener('submit', quickEnrollStudent);
     var searchInput = $('searchInput');
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');
