@@ -156,11 +156,39 @@
     applications = [];
   }
 
+  function updateApplicationsOverview(list) {
+    var src = Array.isArray(list) ? list : applications;
+    var counts = { total: src.length, submitted: 0, under_review: 0, accepted: 0, rejected: 0, enrolled: 0 };
+    src.forEach(function (a) {
+      if (counts[a.status] !== undefined) counts[a.status] += 1;
+    });
+    if ($('ovTotal')) $('ovTotal').textContent = String(counts.total);
+    if ($('ovSubmitted')) $('ovSubmitted').textContent = String(counts.submitted);
+    if ($('ovUnderReview')) $('ovUnderReview').textContent = String(counts.under_review);
+    if ($('ovAccepted')) $('ovAccepted').textContent = String(counts.accepted);
+    if ($('ovEnrolled')) $('ovEnrolled').textContent = String(counts.enrolled);
+    if ($('ovRejected')) $('ovRejected').textContent = String(counts.rejected);
+  }
+  function populateProgrammeFilter() {
+    var sel = $('programmeFilter');
+    if (!sel) return;
+    var current = sel.value || 'all';
+    var seen = {};
+    var opts = ['<option value="all">All programmes</option>'];
+    applications.forEach(function (a) {
+      var p = String(a.programme_choice || '').trim();
+      if (p && !seen[p]) { seen[p] = true; opts.push('<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>'); }
+    });
+    sel.innerHTML = opts.join('');
+    sel.value = seen[current] || current === 'all' ? current : 'all';
+  }
   function filteredApplications() {
-    var query = $('searchInput').value.trim().toLowerCase();
-    var status = $('statusFilter').value;
+    var query = ($('searchInput').value || '').trim().toLowerCase();
+    var status = $('statusFilter').value || 'all';
+    var programme = $('programmeFilter') ? $('programmeFilter').value : 'all';
     return applications.filter(function (application) {
       var statusMatches = status === 'all' || application.status === status;
+      var progMatches = programme === 'all' || String(application.programme_choice || '').trim() === programme;
       var queryMatches = !query || [
         application.applicant_name,
         application.programme_choice,
@@ -168,7 +196,7 @@
       ].some(function (value) {
         return String(value || '').toLowerCase().indexOf(query) !== -1;
       });
-      return statusMatches && queryMatches;
+      return statusMatches && progMatches && queryMatches;
     });
   }
 
@@ -176,16 +204,19 @@
     var rows = $('applicationRows');
     var filtered = filteredApplications();
     if (!filtered.length) {
-      rows.innerHTML = '<tr><td colspan="6">No applications match this view.</td></tr>';
+      rows.innerHTML = '<tr><td colspan="5">No applications match this view. <button type="button" class="button button-outline" id="clearFiltersInlineBtn" style="margin-left:8px;">Clear filters</button></td></tr>';
+      var clr = $('clearFiltersInlineBtn');
+      if (clr) clr.addEventListener('click', clearApplicationFilters);
+      updateApplicationsOverview(applications);
       return;
     }
     rows.innerHTML = filtered.map(function (application) {
       return '<tr>' +
-        '<td>' + escapeHtml(application.applicant_name) + '</td>' +
-        '<td>' + escapeHtml(application.programme_choice) + '</td>' +
+        '<td title="' + escapeHtml(application.applicant_name || '') + '">' + escapeHtml(application.applicant_name) + '</td>' +
+        '<td title="' + escapeHtml(application.programme_choice || '') + '">' + escapeHtml(application.programme_choice) + '</td>' +
         '<td>' + escapeHtml(displayDate(application.submitted_at)) + '</td>' +
         '<td><span class="status status-' + escapeHtml(application.status) + '">' +
-          escapeHtml(application.status.replace('_', ' ')) + '</span></td>' +
+          escapeHtml((application.status || '').replace('_', ' ')) + '</span></td>' +
         '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
           '<button class="row-action" type="button" data-open-application="' + escapeHtml(application.id) + '">Review</button>' +
           '<button class="btn-danger" type="button" data-delete-application="' + escapeHtml(application.id) + '" data-app-name="' + escapeHtml(application.applicant_name || '') + '">Delete</button>' +
@@ -202,6 +233,13 @@
         deleteApplicationFromList(button.getAttribute('data-delete-application'), button.getAttribute('data-app-name') || 'this application', button);
       });
     });
+    updateApplicationsOverview(applications);
+  }
+  function clearApplicationFilters() {
+    var si = $('searchInput'); if (si) si.value = '';
+    var sf = $('statusFilter'); if (sf) sf.value = 'all';
+    var pf = $('programmeFilter'); if (pf) pf.value = 'all';
+    renderApplications();
   }
 
   async function loadApplications() {
@@ -551,65 +589,78 @@
       if (confirmBtn) confirmBtn.disabled = false;
     }
   }
+  var _deletedStudentsCache = [];
+  function renderDeletedStudentsList() {
+    var tbody = $('deletedStudentsRows');
+    var countEl = $('deletedStudentsCount');
+    if (!tbody) return;
+    var q = ($('deletedStudentsSearch') && $('deletedStudentsSearch').value ? $('deletedStudentsSearch').value : '').trim().toLowerCase();
+    var list = _deletedStudentsCache.filter(function (s) {
+      if (!q) return true;
+      var hay = String(s.full_name || '') + ' ' + String(s.student_id || '');
+      return hay.toLowerCase().indexOf(q) !== -1;
+    });
+    if (countEl) countEl.textContent = list.length + ' of ' + _deletedStudentsCache.length + ' shown';
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="muted">' + (_deletedStudentsCache.length ? 'No matches for your search.' : 'No deleted students.') + '</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(function (s) {
+      var name = escapeHtml(s.full_name || '');
+      var sid = escapeHtml(s.student_id || '');
+      var prog = escapeHtml([s.programme || '', s.current_level || '', s.form || ''].filter(Boolean).join(' · ')) || '—';
+      var delAt = s.deleted_at ? escapeHtml(new Date(s.deleted_at).toLocaleString()) : '—';
+      return '<tr>' +
+        '<td title="' + name + '">' + name + '</td>' +
+        '<td>' + sid + '</td>' +
+        '<td>' + prog + '</td>' +
+        '<td>' + delAt + '</td>' +
+        '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        '<button class="button button-outline" type="button" data-restore-student="' + escapeHtml(s.user_id) + '" data-restore-name="' + name + '">Restore</button>' +
+        '<button class="btn-danger" type="button" data-permanent-delete-student="' + escapeHtml(s.user_id) + '" data-perm-name="' + name + '">Delete permanently</button>' +
+        '</div></td>' +
+        '</tr>';
+    }).join('');
+    tbody.querySelectorAll('[data-restore-student]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var uid = btn.getAttribute('data-restore-student');
+        var nm = btn.getAttribute('data-restore-name') || 'this student';
+        if (!uid) return;
+        if (!window.confirm('Restore ' + nm + '? They will be able to sign in again with the same password.')) return;
+        btn.disabled = true;
+        try {
+          await invokeStaffAction('restore_student', { user_id: uid });
+          showToast('Student restored.');
+          await loadDeletedStudents();
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || 'Could not restore student.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+    tbody.querySelectorAll('[data-permanent-delete-student]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = btn.getAttribute('data-permanent-delete-student');
+        var nm = btn.getAttribute('data-perm-name') || 'this student';
+        if (!uid) return;
+        openPermanentDeleteStudentConfirm(uid, nm);
+      });
+    });
+  }
   async function loadDeletedStudents() {
     var el = $('deletedStudentsMessage');
     if (el) { el.textContent = 'Loading…'; el.classList.remove('error'); }
     try {
       var res = await invokeStaffAction('list_deleted_students', {});
-      var list = (res && res.students) ? res.students : [];
-      var tbody = $('deletedStudentsRows');
-      if (!tbody) return;
-      if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="muted">No deleted students.</td></tr>';
-        if (el) el.textContent = '';
-        return;
-      }
-      tbody.innerHTML = list.map(function (s) {
-        var name = escapeHtml(s.full_name || '');
-        var sid = escapeHtml(s.student_id || '');
-        var prog = escapeHtml([s.programme || '', s.current_level || '', s.form || ''].filter(Boolean).join(' · ')) || '—';
-        var delAt = s.deleted_at ? escapeHtml(new Date(s.deleted_at).toLocaleString()) : '—';
-        return '<tr>' +
-          '<td>' + name + '</td>' +
-          '<td>' + sid + '</td>' +
-          '<td>' + prog + '</td>' +
-          '<td>' + delAt + '</td>' +
-          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-          '<button class="button button-outline" type="button" data-restore-student="' + escapeHtml(s.user_id) + '" data-restore-name="' + name + '">Restore</button>' +
-          '<button class="btn-danger" type="button" data-permanent-delete-student="' + escapeHtml(s.user_id) + '" data-perm-name="' + name + '">Delete permanently</button>' +
-          '</div></td>' +
-          '</tr>';
-      }).join('');
-      tbody.querySelectorAll('[data-restore-student]').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
-          var uid = btn.getAttribute('data-restore-student');
-          var nm = btn.getAttribute('data-restore-name') || 'this student';
-          if (!uid) return;
-          if (!window.confirm('Restore ' + nm + '? They will be able to sign in again with the same password.')) return;
-          btn.disabled = true;
-          try {
-            await invokeStaffAction('restore_student', { user_id: uid });
-            showToast('Student restored.');
-            await loadDeletedStudents();
-          } catch (err) {
-            console.error(err);
-            showToast(err.message || 'Could not restore student.');
-          } finally {
-            btn.disabled = false;
-          }
-        });
-      });
-      tbody.querySelectorAll('[data-permanent-delete-student]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var uid = btn.getAttribute('data-permanent-delete-student');
-          var nm = btn.getAttribute('data-perm-name') || 'this student';
-          if (!uid) return;
-          openPermanentDeleteStudentConfirm(uid, nm);
-        });
-      });
-      if (el) el.textContent = '';
+      _deletedStudentsCache = (res && res.students) ? res.students : [];
+      renderDeletedStudentsList();
+      if (el) el.textContent = _deletedStudentsCache.length ? '' : '';
     } catch (err) {
       console.error(err);
+      _deletedStudentsCache = [];
+      renderDeletedStudentsList();
       if (el) { el.textContent = err.message || 'Could not load deleted students.'; el.classList.add('error'); }
     }
   }
@@ -713,8 +764,15 @@
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');
     if (statusFilter) statusFilter.addEventListener('change', renderApplications);
+    var programmeFilter = $('programmeFilter');
+    if (programmeFilter) programmeFilter.addEventListener('change', renderApplications);
+    var clearBtn = $('clearFiltersButton');
+    if (clearBtn) clearBtn.addEventListener('click', clearApplicationFilters);
     var refreshButton = $('refreshButton');
-    if (refreshButton) refreshButton.addEventListener('click', loadApplications);
+    if (refreshButton) refreshButton.addEventListener('click', function () {
+      refreshButton.disabled = true;
+      loadApplications().finally(function () { refreshButton.disabled = false; });
+    });
     document.querySelectorAll('[data-admin-nav]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         setAdminView(btn.getAttribute('data-admin-nav'));
@@ -747,7 +805,12 @@
     var backdrop = $('adminSidebarBackdrop');
     if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
     var refreshDeletedBtn = $('refreshDeletedStudentsButton');
-    if (refreshDeletedBtn) refreshDeletedBtn.addEventListener('click', loadDeletedStudents);
+    if (refreshDeletedBtn) refreshDeletedBtn.addEventListener('click', function () {
+      refreshDeletedBtn.disabled = true;
+      loadDeletedStudents().finally(function () { refreshDeletedBtn.disabled = false; });
+    });
+    var delSearch = $('deletedStudentsSearch');
+    if (delSearch) delSearch.addEventListener('input', renderDeletedStudentsList);
     setAdminView('applications');
     restoreSession();
   });

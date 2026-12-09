@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612090002">
+  <link rel="stylesheet" href="staff.css?v=202612090003">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612090002" defer></script>
+  <script src="staff.js?v=202612090003" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -75,8 +75,19 @@
         </div>
 
         <section class="admin-view" id="adminViewApplications" data-admin-view="applications">
+          <section class="card" aria-labelledby="appsOverviewTitle">
+            <h2 id="appsOverviewTitle" class="sr-only">Applications overview</h2>
+            <div class="overview-grid" id="appsOverviewGrid">
+              <div class="overview-stat"><span class="overview-num" id="ovTotal">0</span><span class="overview-label">Total</span></div>
+              <div class="overview-stat"><span class="overview-num" id="ovSubmitted">0</span><span class="overview-label">Submitted</span></div>
+              <div class="overview-stat"><span class="overview-num" id="ovUnderReview">0</span><span class="overview-label">Under review</span></div>
+              <div class="overview-stat"><span class="overview-num" id="ovAccepted">0</span><span class="overview-label">Accepted</span></div>
+              <div class="overview-stat"><span class="overview-num" id="ovEnrolled">0</span><span class="overview-label">Enrolled</span></div>
+              <div class="overview-stat overview-stat-warn"><span class="overview-num" id="ovRejected">0</span><span class="overview-label">Rejected</span></div>
+            </div>
+          </section>
           <section class="card">
-            <div class="toolbar">
+            <div class="toolbar toolbar-extended">
               <label class="search-field">Search applications
                 <input id="searchInput" type="search" placeholder="Name, programme, or application ID">
               </label>
@@ -90,8 +101,17 @@
                   <option value="enrolled">Enrolled</option>
                 </select>
               </label>
-              <button id="refreshButton" class="button button-outline" type="button">Refresh</button>
+              <label class="filter-field">Programme
+                <select id="programmeFilter">
+                  <option value="all">All programmes</option>
+                </select>
+              </label>
+              <div class="toolbar-actions">
+                <button id="clearFiltersButton" class="button button-outline" type="button">Clear filters</button>
+                <button id="refreshButton" class="button button-outline" type="button">Refresh</button>
+              </div>
             </div>
+            <p class="muted toolbar-hint">Tip: use Search + filters, then open <strong>Review</strong> for details. Destructive actions always ask for confirmation.</p>
             <p id="dashboardMessage" class="message" role="status"></p>
             <div class="table-wrap">
               <table>
@@ -105,8 +125,14 @@
         <section class="admin-view" id="adminViewDeletedStudents" data-admin-view="deleted-students" hidden>
           <section class="card">
             <div class="card-heading">
-              <div><h2>Deleted students</h2><p class="muted">Students removed from the portal. Restore to give them access again (same password remains).</p></div>
+              <div><h2>Deleted students</h2><p class="muted">Students removed from the portal (soft-deleted). Restore gives access again with the <strong>same password</strong> they had before. Permanently deleting removes their account, portal data, and linked admission records/files.</p></div>
               <button id="refreshDeletedStudentsButton" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <div class="toolbar toolbar-deleted">
+              <label class="search-field">Search deleted students
+                <input id="deletedStudentsSearch" type="search" placeholder="Name or student ID">
+              </label>
+              <span class="muted" id="deletedStudentsCount" aria-live="polite"></span>
             </div>
             <p id="deletedStudentsMessage" class="message" role="status"></p>
             <div class="table-wrap">
