@@ -638,6 +638,37 @@ Deno.serve(async (request: Request) => {
     if (!isUuid(userId)) {
       return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
     }
+    const { data: linkedApplications, error: linkedAppsError } = await adminClient
+      .from("admission_applications")
+      .select("id")
+      .eq("student_user_id", userId);
+    if (linkedAppsError) {
+      console.error("Could not load linked admissions applications", linkedAppsError.code);
+      return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
+    }
+    for (const app of linkedApplications || []) {
+      const { data: docs } = await adminClient
+        .from("admission_application_documents")
+        .select("object_path")
+        .eq("application_id", app.id);
+      const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
+      if (paths.length > 0) {
+        const { error: removeStorageError } = await adminClient.storage
+          .from(DOCUMENT_BUCKET)
+          .remove(paths);
+        if (removeStorageError) {
+          console.error("Could not remove admission document files", removeStorageError.message);
+        }
+      }
+      const { error: deleteAppError } = await adminClient
+        .from("admission_applications")
+        .delete()
+        .eq("id", app.id);
+      if (deleteAppError) {
+        console.error("Could not delete linked admission application", deleteAppError.code);
+        return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
+      }
+    }
     const { error } = await adminClient.auth.admin.deleteUser(userId);
     if (error) {
       console.error("Could not remove student", error.status);
