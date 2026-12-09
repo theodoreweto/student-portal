@@ -541,7 +541,10 @@
           '<td>' + sid + '</td>' +
           '<td>' + prog + '</td>' +
           '<td>' + delAt + '</td>' +
-          '<td><button class="button button-outline" type="button" data-restore-student="' + escapeHtml(s.user_id) + '" data-restore-name="' + name + '">Restore</button></td>' +
+          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button class="button button-outline" type="button" data-restore-student="' + escapeHtml(s.user_id) + '" data-restore-name="' + name + '">Restore</button>' +
+          '<button class="btn-danger" type="button" data-permanent-delete-student="' + escapeHtml(s.user_id) + '" data-perm-name="' + name + '">Delete permanently</button>' +
+          '</div></td>' +
           '</tr>';
       }).join('');
       tbody.querySelectorAll('[data-restore-student]').forEach(function (btn) {
@@ -558,6 +561,25 @@
           } catch (err) {
             console.error(err);
             showToast(err.message || 'Could not restore student.');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+      tbody.querySelectorAll('[data-permanent-delete-student]').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          var uid = btn.getAttribute('data-permanent-delete-student');
+          var nm = btn.getAttribute('data-perm-name') || 'this student';
+          if (!uid) return;
+          if (!window.confirm('Permanently delete ' + nm + '? This removes their account, portal data, and linked admission records/files. This cannot be undone.')) return;
+          btn.disabled = true;
+          try {
+            await invokeStaffAction('permanently_delete_student', { user_id: uid });
+            showToast('Student permanently deleted.');
+            await loadDeletedStudents();
+          } catch (err) {
+            console.error(err);
+            showToast(err.message || 'Could not permanently delete student.');
           } finally {
             btn.disabled = false;
           }

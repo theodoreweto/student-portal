@@ -701,6 +701,62 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ restored: true, student: restored }, 200, headers);
   }
 
+  if (body.action === "permanently_delete_student") {
+    const userId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+    if (!isUuid(userId)) {
+      return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
+    }
+    const { data: prof, error: profErr } = await adminClient
+      .from("student_profiles")
+      .select("user_id, deleted_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (profErr) {
+      console.error("Could not load student profile", profErr.code);
+      return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+    }
+    if (!prof || !prof.deleted_at) {
+      return jsonResponse({ error: "Only deleted students can be permanently removed from here." }, 400, headers);
+    }
+    const { data: linkedApplications, error: linkedAppsError } = await adminClient
+      .from("admission_applications")
+      .select("id")
+      .eq("student_user_id", userId);
+    if (linkedAppsError) {
+      console.error("Could not load linked admissions applications", linkedAppsError.code);
+      return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+    }
+    for (const app of linkedApplications || []) {
+      const { data: docs } = await adminClient
+        .from("admission_application_documents")
+        .select("object_path")
+        .eq("application_id", app.id);
+      const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
+      if (paths.length > 0) {
+        const { error: removeStorageError } = await adminClient.storage
+          .from(DOCUMENT_BUCKET)
+          .remove(paths);
+        if (removeStorageError) {
+          console.error("Could not remove admission document files", removeStorageError.message);
+        }
+      }
+      const { error: deleteAppError } = await adminClient
+        .from("admission_applications")
+        .delete()
+        .eq("id", app.id);
+      if (deleteAppError) {
+        console.error("Could not delete linked admission application", deleteAppError.code);
+        return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+      }
+    }
+    const { error } = await adminClient.auth.admin.deleteUser(userId);
+    if (error) {
+      console.error("Could not permanently delete student", error.status);
+      return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+    }
+    return jsonResponse({ deleted: true }, 200, headers);
+  }
+
   if (body.action === "delete_admission_record") {
     const applicationId = typeof body.application_id === "string" ? body.application_id.trim() : "";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
