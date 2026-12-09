@@ -22,7 +22,6 @@
     <div class="topbar-actions">
       <span id="staffIdentity" class="staff-identity" hidden></span>
       <button id="sidebarToggle" class="button button-outline sidebar-toggle-btn" type="button" aria-label="Open menu" hidden>☰</button>
-      <button id="logoutButton" class="button button-outline" type="button" hidden>Sign out</button>
     </div>
   </header>
 
@@ -61,7 +60,9 @@
         </button>
       </nav>
       <div class="sidebar-foot">
-        <p class="sidebar-foot-text">Signed-in staff actions are logged by the system.</p>
+        <p class="sidebar-foot-text" id="sidebarStaffEmail" style="margin-bottom:10px;"></p>
+        <button id="logoutButton" class="button button-outline" type="button" style="width:100%;" hidden>Sign out</button>
+        <p class="sidebar-foot-text" style="margin-top:10px;">Signed-in staff actions are logged by the system.</p>
       </div>
     </aside>
     <main class="admin-main">

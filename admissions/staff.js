@@ -66,7 +66,15 @@
     $('dashboardPanel').hidden = false;
     $('staffIdentity').textContent = staff.role === 'principal' ? 'Principal' : 'Admissions staff';
     $('staffIdentity').hidden = false;
-    $('logoutButton').hidden = false;
+    var lo = $('logoutButton');
+    if (lo) lo.hidden = false;
+    var se = $('sidebarStaffEmail');
+    if (se && client && client.auth && client.auth.getSession) {
+      client.auth.getSession().then(function (r) {
+        if (r && r.data && r.data.session && r.data.session.user) se.textContent = r.data.session.user.email || '';
+        else se.textContent = '';
+      }).catch(function () { se.textContent = ''; });
+    }
     var toggle = $('sidebarToggle');
     if (toggle) toggle.hidden = false;
     loadApplications();
@@ -76,7 +84,10 @@
     $('loginPanel').hidden = false;
     $('dashboardPanel').hidden = true;
     $('staffIdentity').hidden = true;
-    $('logoutButton').hidden = true;
+    var lo = $('logoutButton');
+    if (lo) lo.hidden = true;
+    var se = $('sidebarStaffEmail');
+    if (se) se.textContent = '';
     var toggle = $('sidebarToggle');
     if (toggle) toggle.hidden = true;
     closeMobileSidebar();
