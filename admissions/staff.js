@@ -171,7 +171,7 @@
     var rows = $('applicationRows');
     var filtered = filteredApplications();
     if (!filtered.length) {
-      rows.innerHTML = '<tr><td colspan="5">No applications match this view.</td></tr>';
+      rows.innerHTML = '<tr><td colspan="6">No applications match this view.</td></tr>';
       return;
     }
     rows.innerHTML = filtered.map(function (application) {
@@ -181,13 +181,20 @@
         '<td>' + escapeHtml(displayDate(application.submitted_at)) + '</td>' +
         '<td><span class="status status-' + escapeHtml(application.status) + '">' +
           escapeHtml(application.status.replace('_', ' ')) + '</span></td>' +
-        '<td><button class="row-action" type="button" data-open-application="' +
-          escapeHtml(application.id) + '">Review</button></td>' +
+        '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button class="row-action" type="button" data-open-application="' + escapeHtml(application.id) + '">Review</button>' +
+          '<button class="btn-danger" type="button" data-delete-application="' + escapeHtml(application.id) + '" data-app-name="' + escapeHtml(application.applicant_name || '') + '">Delete</button>' +
+        '</div></td>' +
         '</tr>';
     }).join('');
     rows.querySelectorAll('[data-open-application]').forEach(function (button) {
       button.addEventListener('click', function () {
         openApplication(button.getAttribute('data-open-application'));
+      });
+    });
+    rows.querySelectorAll('[data-delete-application]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        deleteApplicationFromList(button.getAttribute('data-delete-application'), button.getAttribute('data-app-name') || 'this application', button);
       });
     });
   }
@@ -460,6 +467,44 @@
     if (dlg && dlg.open) dlg.close();
   }
 
+  var pendingDeleteApplication = null;
+  function openDeleteApplicationConfirm(applicationId, applicantName) {
+    pendingDeleteApplication = { applicationId: applicationId, applicantName: applicantName || '' };
+    var textEl = $('confirmDeleteApplicationText');
+    if (textEl) {
+      textEl.textContent = 'Permanently delete the application for "' + (applicantName || 'this applicant') + '" and all related records (including linked student account and portal data if present). This cannot be undone.';
+    }
+    var dialog = $('confirmDeleteApplicationDialog');
+    if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+    else if (dialog) dialog.setAttribute('open', '');
+  }
+  function closeDeleteApplicationConfirm() {
+    pendingDeleteApplication = null;
+    var dialog = $('confirmDeleteApplicationDialog');
+    if (dialog) dialog.close();
+  }
+  async function confirmDeleteApplicationAction() {
+    if (!pendingDeleteApplication) return;
+    var confirmBtn = $('confirmDeleteApplicationBtn');
+    if (confirmBtn) confirmBtn.disabled = true;
+    try {
+      await invokeStaffAction('delete_application_admin', { application_id: pendingDeleteApplication.applicationId });
+      closeDeleteApplicationConfirm();
+      var appDialog = $('applicationDialog');
+      if (appDialog && appDialog.open) appDialog.close();
+      await loadApplications();
+      showToast('Application deleted.');
+    } catch (error) {
+      console.error('Could not delete application', error);
+      showToast(error.message || 'Application could not be deleted.');
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
+    }
+  }
+  async function deleteApplicationFromList(applicationId, applicantName, triggerButton) {
+    if (!applicationId) return;
+    openDeleteApplicationConfirm(applicationId, applicantName);
+  }
   async function confirmRemoveStudentAction() {
     if (!pendingRemoveStudent) return;
     var confirmBtn = $('confirmRemoveStudentBtn');
@@ -582,6 +627,10 @@
     if (cancelRemoveBtn) cancelRemoveBtn.addEventListener('click', closeRemoveStudentConfirm);
     var confirmRemoveBtn = $('confirmRemoveStudentBtn');
     if (confirmRemoveBtn) confirmRemoveBtn.addEventListener('click', confirmRemoveStudentAction);
+    var cancelDeleteAppBtn = $('cancelDeleteApplicationBtn');
+    if (cancelDeleteAppBtn) cancelDeleteAppBtn.addEventListener('click', closeDeleteApplicationConfirm);
+    var confirmDeleteAppBtn = $('confirmDeleteApplicationBtn');
+    if (confirmDeleteAppBtn) confirmDeleteAppBtn.addEventListener('click', confirmDeleteApplicationAction);
     setAdminView('applications');
     restoreSession();
   });

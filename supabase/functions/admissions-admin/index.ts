@@ -706,6 +706,88 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ deleted: true }, 200, headers);
   }
 
+  if (body.action === "delete_application_admin") {
+    const applicationId = typeof body.application_id === "string" ? body.application_id.trim() : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
+      return jsonResponse({ error: "A valid application ID is required." }, 400, headers);
+    }
+    const { data: appRow, error: appRowError } = await adminClient
+      .from("admission_applications")
+      .select("id, student_user_id")
+      .eq("id", applicationId)
+      .maybeSingle();
+    if (appRowError) {
+      console.error("Could not load application", appRowError.code);
+      return jsonResponse({ error: "Application could not be deleted. Please try again." }, 500, headers);
+    }
+    if (!appRow) {
+      return jsonResponse({ error: "Application not found." }, 404, headers);
+    }
+    if (appRow.student_user_id && isUuid(appRow.student_user_id)) {
+      const userId = appRow.student_user_id;
+      const { data: linkedApplications, error: linkedAppsError } = await adminClient
+        .from("admission_applications")
+        .select("id")
+        .eq("student_user_id", userId);
+      if (linkedAppsError) {
+        console.error("Could not load linked admissions applications", linkedAppsError.code);
+        return jsonResponse({ error: "Application could not be deleted. Please try again." }, 500, headers);
+      }
+      for (const app of linkedApplications || []) {
+        const { data: docs } = await adminClient
+          .from("admission_application_documents")
+          .select("object_path")
+          .eq("application_id", app.id);
+        const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
+        if (paths.length > 0) {
+          const { error: removeStorageError } = await adminClient.storage
+            .from(DOCUMENT_BUCKET)
+            .remove(paths);
+          if (removeStorageError) {
+            console.error("Could not remove admission document files", removeStorageError.message);
+          }
+        }
+        const { error: deleteAppError } = await adminClient
+          .from("admission_applications")
+          .delete()
+          .eq("id", app.id);
+        if (deleteAppError) {
+          console.error("Could not delete linked admission application", deleteAppError.code);
+          return jsonResponse({ error: "Application could not be deleted. Please try again." }, 500, headers);
+        }
+      }
+      const { error } = await adminClient.auth.admin.deleteUser(userId);
+      if (error) {
+        console.error("Could not remove student", error.status);
+        return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
+      }
+      return jsonResponse({ deleted: true }, 200, headers);
+    }
+    // No linked student: delete just this application and its files
+    const { data: docs } = await adminClient
+      .from("admission_application_documents")
+      .select("object_path")
+      .eq("application_id", applicationId);
+    const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
+    if (paths.length > 0) {
+      const { error: removeStorageError } = await adminClient.storage
+        .from(DOCUMENT_BUCKET)
+        .remove(paths);
+      if (removeStorageError) {
+        console.error("Could not remove admission document files", removeStorageError.message);
+      }
+    }
+    const { error: deleteAppError } = await adminClient
+      .from("admission_applications")
+      .delete()
+      .eq("id", applicationId);
+    if (deleteAppError) {
+      console.error("Could not delete admission application", deleteAppError.code);
+      return jsonResponse({ error: "Application could not be deleted. Please try again." }, 500, headers);
+    }
+    return jsonResponse({ deleted: true }, 200, headers);
+  }
+
   if (body.action === "get_document_url") {
     const documentId = typeof body.document_id === "string" ? body.document_id : "";
     if (!isUuid(documentId)) {

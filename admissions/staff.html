@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612080215">
+  <link rel="stylesheet" href="staff.css?v=202612090001">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612080215" defer></script>
+  <script src="staff.js?v=202612090001" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -149,6 +149,18 @@
       <div class="confirm-actions">
         <button type="button" class="button button-outline" id="cancelRemoveStudentBtn">Cancel</button>
         <button type="button" class="btn-danger confirm-danger-btn" id="confirmRemoveStudentBtn">Remove student</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDeleteApplicationDialog" class="application-dialog confirm-dialog">
+    <div class="confirm-dialog-body">
+      <div class="eyebrow confirm-eyebrow">Confirm deletion</div>
+      <h2 class="confirm-title">Delete this application?</h2>
+      <p class="muted confirm-text" id="confirmDeleteApplicationText">This will permanently delete this application and all related records (including linked student account and portal data if present). This cannot be undone.</p>
+      <div class="confirm-actions">
+        <button type="button" class="button button-outline" id="cancelDeleteApplicationBtn">Cancel</button>
+        <button type="button" class="btn-danger confirm-danger-btn" id="confirmDeleteApplicationBtn">Delete</button>
       </div>
     </div>
   </dialog>
