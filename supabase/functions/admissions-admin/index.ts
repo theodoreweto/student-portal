@@ -677,6 +677,35 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ removed: true }, 200, headers);
   }
 
+  if (body.action === "delete_admission_record") {
+    const applicationId = typeof body.application_id === "string" ? body.application_id.trim() : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
+      return jsonResponse({ error: "A valid application ID is required." }, 400, headers);
+    }
+    const { data: docs } = await adminClient
+      .from("admission_application_documents")
+      .select("object_path")
+      .eq("application_id", applicationId);
+    const paths = (docs || []).map((d: { object_path: string }) => d.object_path).filter(Boolean);
+    if (paths.length > 0) {
+      const { error: removeStorageError } = await adminClient.storage
+        .from(DOCUMENT_BUCKET)
+        .remove(paths);
+      if (removeStorageError) {
+        console.error("Could not remove admission document files", removeStorageError.message);
+      }
+    }
+    const { error: deleteAppError } = await adminClient
+      .from("admission_applications")
+      .delete()
+      .eq("id", applicationId);
+    if (deleteAppError) {
+      console.error("Could not delete admission application", deleteAppError.code);
+      return jsonResponse({ error: "Application record could not be deleted. Please try again." }, 500, headers);
+    }
+    return jsonResponse({ deleted: true }, 200, headers);
+  }
+
   if (body.action === "get_document_url") {
     const documentId = typeof body.document_id === "string" ? body.document_id : "";
     if (!isUuid(documentId)) {

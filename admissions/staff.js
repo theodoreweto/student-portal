@@ -279,6 +279,9 @@
       (application.student_user_id || application.status === 'enrolled'
         ? '<div class="danger-zone"><h3 class="danger-zone-title">Remove enrolled student</h3><p class="muted">Permanently remove this student\'s portal account and related data. This cannot be undone.</p>' + (application.student_user_id ? '<button type="button" class="btn-danger" id="removeStudentFromAppBtn">Remove student</button>' : '<p class="muted" style="margin:0;color:#b91c1c;">No linked student account found for this record, so removal is not available here.</p>') + '</div>'
         : '') +
+      (!application.student_user_id && application.status !== 'submitted'
+        ? '<div class="danger-zone"><h3 class="danger-zone-title">Delete admission record</h3><p class="muted">Permanently delete this admission application and its uploaded documents/history from records. Use this to clean up leftover records after a student was removed.</p><button type="button" class="btn-danger" id="deleteAdmissionRecordBtn">Delete admission record</button></div>'
+        : '') +
       '<h3>Supporting documents</h3>' +
       '<div class="document-list">' +
         (documents.length
@@ -318,6 +321,12 @@
     if (removeStudentBtn) {
       removeStudentBtn.addEventListener('click', function () {
         openRemoveStudentConfirm(application);
+      });
+    }
+    var deleteRecordBtn = $('deleteAdmissionRecordBtn');
+    if (deleteRecordBtn) {
+      deleteRecordBtn.addEventListener('click', function () {
+        deleteAdmissionRecord(application);
       });
     }
   }
@@ -467,6 +476,25 @@
       showToast(error.message || 'Student could not be removed.');
     } finally {
       if (confirmBtn) confirmBtn.disabled = false;
+    }
+  }
+
+  async function deleteAdmissionRecord(application) {
+    if (!application || !application.id) return;
+    var name = application.applicant_name || 'this application';
+    if (!window.confirm('Permanently delete the admission record for ' + name + '? This removes the application, its documents, and history. This cannot be undone.')) return;
+    var btn = $('deleteAdmissionRecordBtn');
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('delete_admission_record', { application_id: application.id });
+      var appDialog = $('applicationDialog');
+      if (appDialog && appDialog.open) appDialog.close();
+      await loadApplications();
+      showToast('Admission record deleted.');
+    } catch (error) {
+      console.error('Could not delete admission record', error);
+      showToast(error.message || 'Admission record could not be deleted.');
+      if (btn) btn.disabled = false;
     }
   }
 
