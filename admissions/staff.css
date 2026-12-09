@@ -209,3 +209,10 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .confirm-text { margin: 0 0 22px; line-height: 1.6; }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .confirm-danger-btn { min-height: 40px; padding: 9px 16px; }
+
+/* Modal (for edit/profile views) */
+.modal-root { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; padding: 20px; z-index: 1000; }
+.modal-root.show { display: flex; }
+.modal { background: #fff; border-radius: 12px; padding: 24px; max-width: 900px; width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; position: relative; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.modal-close { background: none; border: 1px solid #ddd; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
