@@ -309,10 +309,12 @@
     var results = application.academic_results && application.academic_results.notes
       ? application.academic_results.notes
       : JSON.stringify(application.academic_results || {});
+    var canEdit = application.status === 'submitted' || application.status === 'under_review' || application.status === 'enrolled';
     $('applicationDetails').innerHTML =
       '<div class="eyebrow">Application review</div>' +
       '<h2>' + escapeHtml(application.applicant_name) + '</h2>' +
       '<p class="muted">Reference: ' + escapeHtml(application.id) + '</p>' +
+      (canEdit ? '<button type="button" class="button button-outline" id="editApplicationDetailsBtn" style="margin-bottom:12px;">Edit details</button>' : '') +
       '<div class="detail-grid">' +
         detailItem('Date of birth', displayDate(application.date_of_birth)) +
         detailItem('Gender', application.gender) +
@@ -381,6 +383,8 @@
     });
     var enrollButton = $('enrollStudentButton');
     if (enrollButton) enrollButton.addEventListener('click', enrollStudent);
+    var editBtn = $('editApplicationDetailsBtn');
+    if (editBtn) editBtn.addEventListener('click', function () { openEditApplicationForm(application); });
     var removeStudentBtn = $('removeStudentFromAppBtn');
     if (removeStudentBtn) {
       removeStudentBtn.addEventListener('click', function () {
@@ -554,6 +558,69 @@
     pendingDeleteApplication = null;
     var dialog = $('confirmDeleteApplicationDialog');
     if (dialog) dialog.close();
+  }
+
+  function openEditApplicationForm(app) {
+    if (!app) return;
+    var html =
+      '<div class="modal-head"><div><div class="eyebrow">Edit details</div><h2>Edit application</h2><p class="muted">Changes are saved to the record (and synced to student portal if enrolled).</p></div><button class="modal-close" type="button" aria-label="Close">Close</button></div>' +
+      '<form id="editAppForm" class="form-grid" style="margin-top:12px;">' +
+      '<label>Applicant’s legal name<input name="applicant_name" maxlength="200" required value="' + escapeHtml(app.applicant_name || '') + '"></label>' +
+      '<label>Date of birth<input name="date_of_birth" type="date" required value="' + escapeHtml(app.date_of_birth || '') + '"></label>' +
+      '<label>Gender<input name="gender" maxlength="80" value="' + escapeHtml(app.gender || '') + '"></label>' +
+      '<label>Applicant phone<input name="applicant_phone" type="tel" maxlength="40" value="' + escapeHtml(app.applicant_phone || '') + '"></label>' +
+      '<label>Applicant email<input name="applicant_email" type="email" maxlength="254" value="' + escapeHtml(app.applicant_email || '') + '"></label>' +
+      '<label>Home town / address<input name="home_address" maxlength="500" value="' + escapeHtml(app.home_address || '') + '"></label>' +
+      '<label>Parent / guardian name<input name="guardian_name" maxlength="200" value="' + escapeHtml(app.guardian_name || '') + '"></label>' +
+      '<label>Guardian phone<input name="guardian_phone" type="tel" maxlength="40" value="' + escapeHtml(app.guardian_phone || '') + '"></label>' +
+      '<label>Guardian email<input name="guardian_email" type="email" maxlength="254" value="' + escapeHtml(app.guardian_email || '') + '"></label>' +
+      '<label>Previous school<input name="previous_school" maxlength="200" value="' + escapeHtml(app.previous_school || '') + '"></label>' +
+      '<label>Programme applied for<input name="programme_choice" maxlength="160" required value="' + escapeHtml(app.programme_choice || '') + '"></label>' +
+      '<label>House<select name="house"><option value="">No house assigned</option><option value="Axorlu"' + (app.house === 'Axorlu' ? ' selected' : '') + '>Axorlu (Green)</option><option value="Gbordzor"' + (app.house === 'Gbordzor' ? ' selected' : '') + '>Gbordzor (Blue)</option><option value="Wenya"' + (app.house === 'Wenya' ? ' selected' : '') + '>Wenya (Yellow)</option><option value="Tamakloe"' + (app.house === 'Tamakloe' ? ' selected' : '') + '>Tamakloe (Red)</option></select></label>' +
+      '<label>Admission year<input name="admission_year" type="number" min="2000" max="9999" step="1" value="' + escapeHtml(app.admission_year || '') + '" placeholder="Optional"></label>' +
+      '<label class="full-width">Previous academic results<textarea name="academic_results_notes" rows="4" maxlength="5000">' + escapeHtml((app.academic_results && app.academic_results.notes) || (typeof app.academic_results === 'string' ? app.academic_results : '')) + '</textarea></label>' +
+      '<p id="editAppError" class="message error full-width" role="alert"></p>' +
+      '<div class="form-actions full-width"><button type="submit" class="button button-primary" id="saveEditAppBtn">Save changes</button></div>' +
+      '</form>';
+    openModal(html);
+    var form = document.getElementById('editAppForm');
+    if (!form) return;
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var btn = document.getElementById('saveEditAppBtn');
+      if (btn) btn.disabled = true;
+      setMessage('editAppError', '', false);
+      var fd = new FormData(form);
+      var payload = {
+        application_id: app.id,
+        applicant_name: String(fd.get('applicant_name') || '').trim(),
+        date_of_birth: String(fd.get('date_of_birth') || '').trim(),
+        gender: String(fd.get('gender') || '').trim(),
+        applicant_phone: String(fd.get('applicant_phone') || '').trim(),
+        applicant_email: String(fd.get('applicant_email') || '').trim(),
+        home_address: String(fd.get('home_address') || '').trim(),
+        guardian_name: String(fd.get('guardian_name') || '').trim(),
+        guardian_phone: String(fd.get('guardian_phone') || '').trim(),
+        guardian_email: String(fd.get('guardian_email') || '').trim(),
+        previous_school: String(fd.get('previous_school') || '').trim(),
+        programme_choice: String(fd.get('programme_choice') || '').trim(),
+        house: String(fd.get('house') || '').trim(),
+        admission_year: String(fd.get('admission_year') || '').trim(),
+        academic_results_notes: String(fd.get('academic_results_notes') || '').trim()
+      };
+      try {
+        await invokeStaffAction('admin_update_application', payload);
+        closeModal();
+        await loadApplications();
+        await openApplication(app.id);
+        showToast('Application updated.');
+      } catch (err) {
+        console.error(err);
+        setMessage('editAppError', err.message || 'Could not save changes.', true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
   }
   async function confirmDeleteApplicationAction() {
     if (!pendingDeleteApplication) return;

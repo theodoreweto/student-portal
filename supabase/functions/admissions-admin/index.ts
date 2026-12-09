@@ -400,6 +400,65 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "This account is not authorized for admissions." }, 403, headers);
   }
 
+  if (body.action === "admin_update_application") {
+    const applicationId = typeof body.application_id === "string" ? body.application_id : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
+      return jsonResponse({ error: "A valid application ID is required." }, 400, headers);
+    }
+    const applicantName = typeof body.applicant_name === "string" ? body.applicant_name.trim() : "";
+    const programmeChoice = typeof body.programme_choice === "string" ? body.programme_choice.trim() : "";
+    const dob = typeof body.date_of_birth === "string" ? body.date_of_birth : "";
+    if (applicantName.length < 2) return jsonResponse({ error: "Enter the applicant's name." }, 400, headers);
+    if (!isValidDate(dob) || dob > new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "Enter a valid date of birth." }, 400, headers);
+    if (!programmeChoice) return jsonResponse({ error: "Enter the programme applied for." }, 400, headers);
+    const houseIn = typeof body.house === "string" ? body.house.trim() : "";
+    const validHouses = ["Axorlu", "Gbordzor", "Wenya", "Tamakloe"];
+    if (houseIn && !validHouses.includes(houseIn)) return jsonResponse({ error: "Select a valid house." }, 400, headers);
+    const gender = typeof body.gender === "string" ? body.gender.trim().slice(0, 80) : "";
+    const applicantPhone = typeof body.applicant_phone === "string" ? body.applicant_phone.trim().slice(0, 40) : "";
+    const applicantEmail = typeof body.applicant_email === "string" ? body.applicant_email.trim().slice(0, 254) : "";
+    const homeAddress = typeof body.home_address === "string" ? body.home_address.trim().slice(0, 500) : "";
+    const guardianName = typeof body.guardian_name === "string" ? body.guardian_name.trim().slice(0, 200) : "";
+    const guardianPhone = typeof body.guardian_phone === "string" ? body.guardian_phone.trim().slice(0, 40) : "";
+    const guardianEmail = typeof body.guardian_email === "string" ? body.guardian_email.trim().slice(0, 254) : "";
+    const previousSchool = typeof body.previous_school === "string" ? body.previous_school.trim().slice(0, 200) : "";
+    const academicResultsNotes = typeof body.academic_results_notes === "string" ? body.academic_results_notes.trim().slice(0, 5000) : "";
+    const admissionYearRaw = body.admission_year;
+    let admissionYearNum: number | null = null;
+    if (admissionYearRaw !== undefined && admissionYearRaw !== null && admissionYearRaw !== "") {
+      const n = Number(admissionYearRaw);
+      if (!Number.isInteger(n) || n < 2000 || n > 9999) return jsonResponse({ error: "Enter a valid admission year." }, 400, headers);
+      admissionYearNum = n;
+    }
+    if (applicantEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(applicantEmail)) return jsonResponse({ error: "Enter a valid applicant email address." }, 400, headers);
+    if (guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) return jsonResponse({ error: "Enter a valid guardian email address." }, 400, headers);
+
+    const { data: updated, error } = await adminClient.rpc("admin_update_admission_application", {
+      p_actor_user_id: userResult.user.id,
+      p_application_id: applicationId,
+      p_applicant_name: applicantName,
+      p_date_of_birth: dob,
+      p_gender: gender || null,
+      p_applicant_phone: applicantPhone || null,
+      p_applicant_email: applicantEmail || null,
+      p_home_address: homeAddress || null,
+      p_guardian_name: guardianName || null,
+      p_guardian_phone: guardianPhone || null,
+      p_guardian_email: guardianEmail || null,
+      p_previous_school: previousSchool || null,
+      p_programme_choice: programmeChoice,
+      p_academic_results: academicResultsNotes ? { notes: academicResultsNotes } : {},
+      p_house: houseIn || null,
+      p_admission_year: admissionYearNum,
+    });
+    if (error) {
+      console.error("Could not update application", error.code, error.message);
+      const msg = error && error.message ? error.message : "The application could not be updated.";
+      return jsonResponse({ error: msg }, 400, headers);
+    }
+    return jsonResponse({ application: updated }, 200, headers);
+  }
+
   if (body.action === "create_application") {
     const application = body.application;
     if (!application || typeof application !== "object" || Array.isArray(application)) {
