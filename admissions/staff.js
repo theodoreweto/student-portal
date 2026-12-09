@@ -315,6 +315,7 @@
       '<h2>' + escapeHtml(application.applicant_name) + '</h2>' +
       '<p class="muted">Reference: ' + escapeHtml(application.id) + '</p>' +
       (canEdit ? '<button type="button" class="button button-outline" id="editApplicationDetailsBtn" style="margin-bottom:12px;">Edit details</button>' : '') +
+      (application.student_user_id ? '<button type="button" class="button button-outline" id="viewStudentProfileBtn" style="margin-bottom:12px;margin-left:8px;">View student profile</button>' : '') +
       '<div class="detail-grid">' +
         detailItem('Date of birth', displayDate(application.date_of_birth)) +
         detailItem('Gender', application.gender) +
@@ -385,6 +386,8 @@
     if (enrollButton) enrollButton.addEventListener('click', enrollStudent);
     var editBtn = $('editApplicationDetailsBtn');
     if (editBtn) editBtn.addEventListener('click', function () { openEditApplicationForm(application); });
+    var viewProfileBtn = $('viewStudentProfileBtn');
+    if (viewProfileBtn) viewProfileBtn.addEventListener('click', function () { viewStudentProfile(application); });
     var removeStudentBtn = $('removeStudentFromAppBtn');
     if (removeStudentBtn) {
       removeStudentBtn.addEventListener('click', function () {
@@ -396,6 +399,43 @@
       deleteRecordBtn.addEventListener('click', function () {
         deleteAdmissionRecord(application);
       });
+    }
+  }
+
+  async function viewStudentProfile(app) {
+    if (!app || !app.student_user_id) return;
+    try {
+      var res = await client.from('student_profiles').select('*').eq('user_id', app.student_user_id).maybeSingle();
+      if (res.error) throw res.error;
+      var sp = res.data;
+      if (!sp) { showToast('Student profile not found.'); return; }
+      var avatarHtml = sp.avatar_url
+        ? '<img src="' + escapeHtml(sp.avatar_url) + '" alt="Profile photo" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid #e5e7eb;">'
+        : '<div style="width:96px;height:96px;border-radius:50%;background:#eef0f6;display:flex;align-items:center;justify-content:center;font-weight:700;color:#5b4e9c;font-size:28px;">' + escapeHtml((sp.initials || (sp.full_name || 'S').charAt(0)).toUpperCase()) + '</div>';
+      var html = '<div class="modal-head"><div><div class="eyebrow">Student profile</div><h2>' + escapeHtml(sp.full_name || 'Student') + '</h2><p class="muted">' + escapeHtml(sp.student_id || '') + '</p></div><button class="modal-close" type="button" aria-label="Close">Close</button></div>' +
+        '<div style="margin-top:12px;">' +
+        '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">' + avatarHtml + '<div><p class="muted" style="margin:0;">Photo from student portal (if set)</p></div></div>' +
+        '<div class="detail-grid">' +
+          detailItem('Full name', sp.full_name) +
+          detailItem('Student ID', sp.student_id) +
+          detailItem('Programme', sp.programme) +
+          detailItem('Level', sp.current_level) +
+          detailItem('Form', sp.form) +
+          detailItem('House', sp.house || 'Not assigned') +
+          detailItem('Gender', sp.gender) +
+          detailItem('Date of birth', displayDate(sp.date_of_birth)) +
+          detailItem('Home town / address', sp.hometown) +
+          detailItem('Student phone', sp.student_phone) +
+          detailItem('Guardian name', sp.guardian_name) +
+          detailItem('Guardian phone', sp.guardian_phone) +
+          detailItem('Contact email', sp.contact_email) +
+          detailItem('Admission date', displayDate(sp.admission_date)) +
+        '</div>' +
+        '</div>';
+      openModal(html);
+    } catch (e) {
+      console.error(e);
+      showToast(e.message || 'Could not load student profile.');
     }
   }
 
