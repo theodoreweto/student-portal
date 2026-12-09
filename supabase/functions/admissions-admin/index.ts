@@ -418,6 +418,11 @@ Deno.serve(async (request: Request) => {
     if (!programmeChoice) {
       return jsonResponse({ error: "Enter the programme applied for." }, 400, headers);
     }
+    const houseIn = optionalText(input.house, 20);
+    const validHouses = ["Axorlu", "Gbordzor", "Wenya", "Tamakloe"];
+    if (houseIn && !validHouses.includes(houseIn)) {
+      return jsonResponse({ error: "Select a valid house." }, 400, headers);
+    }
 
     const textLimits: Record<string, number> = {
       applicant_name: 200,
@@ -457,6 +462,7 @@ Deno.serve(async (request: Request) => {
         p_previous_school: optionalText(input.previous_school, 200),
         p_programme_choice: programmeChoice,
         p_academic_results: resultsText ? { notes: resultsText } : {},
+        p_house: houseIn || null,
       },
     );
     if (error) {
@@ -591,10 +597,13 @@ Deno.serve(async (request: Request) => {
   if (body.action === "enroll_student") {
     const applicationId = typeof body.application_id === "string" ? body.application_id : "";
     const admissionYear = Number(body.admission_year);
-    const house = typeof body.house === "string" ? body.house.trim() : "";
+    let house = typeof body.house === "string" ? body.house.trim() : "";
     const validHouses = ["Axorlu", "Gbordzor", "Wenya", "Tamakloe"];
     if (house && !validHouses.includes(house)) {
       return jsonResponse({ error: "Select a valid house (Axorlu, Gbordzor, Wenya, or Tamakloe)." }, 400, headers);
+    }
+    if (!house && application && (application as any).house) {
+      house = String((application as any).house);
     }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
       return jsonResponse({ error: "A valid application ID is required." }, 400, headers);
@@ -605,7 +614,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: application, error: applicationError } = await adminClient
       .from("admission_applications")
-      .select("id, applicant_name, applicant_email, guardian_email, status, student_id, student_user_id")
+      .select("id, applicant_name, applicant_email, guardian_email, status, student_id, student_user_id, house")
       .eq("id", applicationId)
       .maybeSingle();
     if (applicationError) {

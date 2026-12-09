@@ -256,7 +256,7 @@
   async function loadApplications() {
     setMessage('dashboardMessage', 'Loading applications…', false);
     var result = await client.from('admission_applications')
-      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, source, status, admission_year, student_id, student_user_id, enrolled_at, submitted_at, decision_notes')
+      .select('id, applicant_name, date_of_birth, gender, applicant_phone, applicant_email, home_address, guardian_name, guardian_phone, guardian_email, previous_school, programme_choice, academic_results, source, status, admission_year, student_id, student_user_id, enrolled_at, submitted_at, decision_notes, house')
       .order('submitted_at', { ascending: false })
       .limit(250);
     if (result.error) {
@@ -323,6 +323,7 @@
         detailItem('Guardian phone', application.guardian_phone) +
         detailItem('Guardian email', application.guardian_email) +
         detailItem('Previous school', application.previous_school) +
+        detailItem('House', application.house || 'Not assigned') +
         detailItem('Programme applied for', application.programme_choice) +
         detailItem('Academic results', results) +
         detailItem('Application source', application.source === 'public' ? 'Online applicant' : 'Recorded by staff') +
@@ -335,7 +336,7 @@
           '<input id="admissionYear" type="number" min="2000" max="9999" step="1" value="' +
           escapeHtml(application.admission_year || new Date().getFullYear()) + '" required>' +
           '<label for="enrollHouse" style="grid-column:1;">House (optional)</label>' +
-          '<select id="enrollHouse" style="grid-column:1;margin-top:6px;"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select>' +
+          '<select id="enrollHouse" style="grid-column:1;margin-top:6px;"><option value="">No house assigned</option><option value="Axorlu"' + (application.house === 'Axorlu' ? ' selected' : '') + '>Axorlu (Green)</option><option value="Gbordzor"' + (application.house === 'Gbordzor' ? ' selected' : '') + '>Gbordzor (Blue)</option><option value="Wenya"' + (application.house === 'Wenya' ? ' selected' : '') + '>Wenya (Yellow)</option><option value="Tamakloe"' + (application.house === 'Tamakloe' ? ' selected' : '') + '>Tamakloe (Red)</option></select>' +
           '<p class="muted" style="grid-column:1/-1;">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once.</p>' +
           '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
         : '') +

@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612090005">
+  <link rel="stylesheet" href="staff.css?v=202612090006">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612090005" defer></script>
+  <script src="staff.js?v=202612090006" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -151,6 +151,7 @@
               <div><h2>New application</h2><p class="muted">Record all required student/application details. You can enroll later from Applications after acceptance.</p></div>
             </div>
             <form id="applicationForm" class="form-grid">
+              <label>House<select name="house"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select></label>
               <label>Applicant’s legal name<input name="applicant_name" maxlength="200" required></label>
               <label>Date of birth<input name="date_of_birth" type="date" required></label>
               <label>Gender<input name="gender" maxlength="80"></label>
