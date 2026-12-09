@@ -526,21 +526,7 @@
 
   async function deleteAdmissionRecord(application) {
     if (!application || !application.id) return;
-    var name = application.applicant_name || 'this application';
-    if (!window.confirm('Permanently delete the admission record for ' + name + '? This removes the application, its documents, and history. This cannot be undone.')) return;
-    var btn = $('deleteAdmissionRecordBtn');
-    if (btn) btn.disabled = true;
-    try {
-      await invokeStaffAction('delete_admission_record', { application_id: application.id });
-      var appDialog = $('applicationDialog');
-      if (appDialog && appDialog.open) appDialog.close();
-      await loadApplications();
-      showToast('Admission record deleted.');
-    } catch (error) {
-      console.error('Could not delete admission record', error);
-      showToast(error.message || 'Admission record could not be deleted.');
-      if (btn) btn.disabled = false;
-    }
+    openDeleteApplicationConfirm(application.id, application.applicant_name || 'this application');
   }
 
   async function copyCredentials() {
