@@ -38,7 +38,10 @@
     <label for="loginId">Student ID</label>
     <input id="loginId" autocomplete="username" autocapitalize="characters" spellcheck="false">
     <label for="loginPassword">Password</label>
-    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
+    <div class="password-wrap">
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
+      <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
+    </div>
     <div class="login-error" id="loginError"></div>
     <button class="btn-primary" id="loginBtn">Sign in</button>
     <div class="login-hint" id="loginHint">Sign in with your Student ID and password.</div>

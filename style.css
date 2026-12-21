@@ -93,6 +93,13 @@ label{display:block;font-size:11px;font-weight:700;letter-spacing:0.07em;text-tr
 .login-card input{width:100%;padding:14px 15px;border:1.5px solid
 #e1e6ec;border-radius:12px;font-size:16px;font-family:inherit;background:#f8fafc;color:#1c2b3a;outline:none}
 .login-card input:focus{border-color:var(--navy);background:#fff}
+
+.password-wrap{position:relative;display:block}
+.password-wrap input{padding-right:76px;margin-bottom:16px}
+.password-toggle{position:absolute;right:10px;top:calc(50% - 8px);transform:translateY(-50%);border:1px solid var(--line);background:#fff;color:var(--navy);font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;line-height:1}
+.password-toggle:hover{background:#f5f7fb}
+.password-toggle:focus-visible{outline:2px solid rgba(43,108,176,.3);outline-offset:1px}
+
 .login-card
 input#loginPassword{letter-spacing:normal;text-align:left;font-weight:400}
 .login-hint{font-size:11.5px;color:#5f7183;text-align:center;margin-top:14px;padding:8px;background:#eef3f9;border-radius:8px}

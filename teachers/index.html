@@ -33,7 +33,10 @@
       <label for="teacherEmail">Email</label>
       <input id="teacherEmail" type="email" autocomplete="username" required>
       <label for="teacherPassword">Password</label>
-      <input id="teacherPassword" type="password" autocomplete="current-password" required>
+      <div class="password-wrap">
+        <input id="teacherPassword" type="password" autocomplete="current-password" required>
+        <button type="button" class="password-toggle" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
       <p id="loginError" class="message error" role="alert"></p>
       <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
     </form>
@@ -139,13 +142,15 @@
             <p id="scoresMessage" class="message" role="status"></p>
             <div class="table-wrap" style="margin-top:14px;">
               <table>
-                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Total</th></tr></thead>
-                <tbody id="scoresRows"><tr><td colspan="5" class="muted">Select a class and subject to load students.</td></tr></tbody>
+                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Total</th><th>Status</th><th>Profile</th></tr></thead>
+                <tbody id="scoresRows"><tr><td colspan="7" class="muted">Select a class and subject to load students.</td></tr></tbody>
               </table>
             </div>
-            <div class="form-actions" style="margin-top:14px;">
-              <button id="saveScoresBtn" class="button button-primary" type="button" disabled>Save scores</button>
+            <div class="form-actions" style="margin-top:14px; gap:10px; display:flex; flex-wrap:wrap;">
+              <button id="saveScoresBtn" class="button button-outline" type="button" disabled>Save draft</button>
+              <button id="submitScoresBtn" class="button button-primary" type="button" disabled>Submit for HOD review</button>
             </div>
+            <p class="muted" style="margin-top:8px;font-size:12px;">Draft saves your work. Submit sends the result for HOD review. Published results are locked.</p>
           </section>
         </section>
 
@@ -165,8 +170,8 @@
             <p id="studentsMessage" class="message" role="status"></p>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Name</th><th>Student ID</th><th>Class</th><th>Programme</th></tr></thead>
-                <tbody id="studentsRows"><tr><td colspan="4" class="muted">No students to show yet.</td></tr></tbody>
+                <thead><tr><th>Name</th><th>Student ID</th><th>Class</th><th>Programme</th><th>Action</th></tr></thead>
+                <tbody id="studentsRows"><tr><td colspan="5" class="muted">No students to show yet.</td></tr></tbody>
               </table>
             </div>
           </section>
@@ -185,6 +190,16 @@
         </section>
       </section>
     </main>
+  </div>
+
+  <div id="profileModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;max-width:720px;width:100%;border-radius:14px;padding:20px;max-height:90vh;overflow:auto;">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:20px;">Student profile (read-only)</h2>
+        <button id="closeProfileModal" class="button button-outline" type="button">Close</button>
+      </div>
+      <div id="profileModalBody" class="muted">Loading…</div>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

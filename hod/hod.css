@@ -221,3 +221,11 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .simple-list { margin:10px 0 0 18px; color:var(--muted); }
 .simple-list li { margin:6px 0; }
 .score-in { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:13px; }
+
+
+/* Password visibility toggle */
+.password-wrap{position:relative;display:block}
+.password-wrap input{padding-right:74px !important}
+.password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;line-height:1}
+.password-toggle:hover{background:#f7f9fc}
+.password-toggle:focus-visible{outline:2px solid rgba(43,108,176,.3);outline-offset:1px}

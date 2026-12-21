@@ -33,7 +33,10 @@
       <label for="staffEmail">Staff email</label>
       <input id="staffEmail" type="email" autocomplete="username" required>
       <label for="staffPassword">Password</label>
-      <input id="staffPassword" type="password" autocomplete="current-password" required>
+      <div class="password-wrap">
+        <input id="staffPassword" type="password" autocomplete="current-password" required>
+        <button type="button" class="password-toggle" data-toggle-password="staffPassword" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
       <p id="loginError" class="message error" role="alert"></p>
       <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
     </form>
@@ -57,6 +60,10 @@
         <button type="button" class="sidebar-link" data-admin-nav="new-application">
           <span class="sidebar-link-label">New application</span>
           <span class="sidebar-link-hint">Record details</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="staff">
+          <span class="sidebar-link-label">Staff management</span>
+          <span class="sidebar-link-hint">Create HODs & teachers</span>
         </button>
       </nav>
       <div class="sidebar-foot">

@@ -8,6 +8,22 @@
 
   function $(id) { return document.getElementById(id); }
   function setMsg(id, text, isError) { var el = $(id); if (!el) return; el.textContent = text || ''; el.classList.toggle('error', !!isError); }
+
+  function initPasswordToggles(root) {
+    (root || document).querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+      if (btn._pwBound) return; btn._pwBound = true;
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-toggle-password');
+        var input = id ? document.getElementById(id) : btn.parentElement && btn.parentElement.querySelector('input');
+        if (!input) return;
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+    });
+  }
   function toast(msg) { var el = $('toast'); if (!el) return; el.textContent = msg; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(function(){ el.classList.remove('show'); }, 2800); }
   function esc(v) { return String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
@@ -47,7 +63,10 @@
       $('ovTeachers').textContent = String(d.teachers_count || 0);
       $('ovClasses').textContent = String(d.assignments_count || 0);
       $('ovStudents').textContent = String(d.students_count || 0);
-      $('ovPending').textContent = String(d.unpublished_count || 0);
+      var counts = d.counts || {};
+      var pending = (counts.submitted || 0) + (counts.under_review || 0) + (counts.approved || 0);
+      $('ovPending').textContent = String(pending);
+      // show breakdown in results message area when on overview
       teachers = d.teachers || [];
       students = d.students || [];
       classes = d.classes || [];
@@ -61,10 +80,20 @@
       $('profileDept').textContent = h.department || '—';
       $('sidebarUserEmail').textContent = h.email || '';
       $('sidebarDept').textContent = h.department ? (h.department + ' department') : 'Department workspace';
+      if (d.warning) setMsg('teachersMessage', d.warning, true);
+      // store counts for overview
+      window.__hodCounts = counts;
+      renderCounts();
     } catch (e) {
       console.error(e);
       setMsg('teachersMessage', e.message || 'Could not load HOD data.', true);
     }
+  }
+
+  function renderCounts() {
+    var c = window.__hodCounts || {};
+    var el = $('resultsCounts');
+    if (el) el.innerHTML = '<span class="muted">Draft: '+(c.draft||0)+'</span> · <span>Submitted: '+(c.submitted||0)+'</span> · <span>Under review: '+(c.under_review||0)+'</span> · <span>Rejected: '+(c.rejected||0)+'</span> · <span>Approved: '+(c.approved||0)+'</span> · <span>Published: '+(c.published||0)+'</span>';
   }
 
   function renderTeachers() {
@@ -84,11 +113,32 @@
       var qm = !q || (String(s.full_name||'') + ' ' + String(s.student_id||'')).toLowerCase().indexOf(q) !== -1;
       return cm && qm;
     });
-    if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" class="muted">No students to show.</td></tr>'; return; }
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No students to show.</td></tr>'; return; }
     tbody.innerHTML = list.map(function (s) {
-      return '<tr><td>' + esc(s.full_name) + '</td><td>' + esc(s.student_id) + '</td><td>' + esc(s.class_name || '') + '</td><td>' + esc(s.programme || '') + '</td><td>' + esc(s.house || '') + '</td></tr>';
+      return '<tr><td>' + esc(s.full_name) + '</td><td>' + esc(s.student_id) + '</td><td>' + esc(s.class_name || s.form || '') + '</td><td>' + esc(s.programme || '') + '</td><td>' + esc(s.house || '') + '</td><td><button class="button button-outline btn-sm" data-view-student="' + esc(s.user_id) + '">View profile</button></td></tr>';
     }).join('');
   }
+
+  async function viewStudentProfile(userId) {
+    if (!userId) return;
+    setMsg('resultsMessage','Loading student profile…', false);
+    try {
+      var res = await invoke('get_student_profile', { user_id: userId });
+      var p = res.profile || {};
+      var box = $('studentProfileBody');
+      if (box) {
+        var img = p.avatar_url ? '<img src="'+esc(p.avatar_url)+'" alt="Photo" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid #d1d5db;">' : '<div class="muted">No photo</div>';
+        box.innerHTML = '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">'+img+'<div style="display:grid;grid-template-columns:160px 1fr;gap:6px 12px;min-width:260px;">'
+          + row('Full name', p.full_name) + row('Student ID', p.student_id) + row('Class', p.form || p.class_name) + row('Programme', p.programme)
+          + row('Department', p.department) + row('House', p.house) + row('Gender', p.gender) + row('Admission date', p.admission_date)
+          + row('Year of completion', p.year_of_completion) + row('Level', p.current_level) + row('Guardian email', p.guardian_email) + row('Guardian phone', p.guardian_phone)
+          + '</div></div><p class="muted" style="margin-top:10px;">Read-only view. Profile changes are managed by admissions/admin.</p>';
+      }
+      openStudentModal();
+      setMsg('resultsMessage','', false);
+    } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Could not load student profile.', true); }
+  }
+  function row(label, value){ return '<div class="muted">'+esc(label)+'</div><div>'+esc(value == null || value === '' ? '—' : String(value))+'</div>'; }
 
   function fillFilters() {
     var cls = $('resClass'); var cf = $('studentClassFilter');
@@ -118,39 +168,65 @@
     });
   }
 
+  var currentResultRows = [];
+  function statusBadge(status, isPublished) {
+    var s = status || (isPublished ? 'published' : 'draft');
+    var map = { draft:['#6b7280','Draft'], submitted:['#1d4ed8','Submitted'], under_review:['#7c3aed','Under review'], rejected:['#b91c1c','Rejected'], approved:['#047857','Approved'], published:['#137333','Published'] };
+    var m = map[s] || ['#6b7280', s];
+    return '<span style="color:'+m[0]+';font-weight:700;">'+m[1]+'</span>';
+  }
+
   async function loadResults() {
     var cls=$('resClass').value, sub=$('resSubject').value, term=$('resTerm').value;
     if (!cls||!sub||!term) { setMsg('resultsMessage','Select class, subject, and term.', true); return; }
     setMsg('resultsMessage','Loading results…', false);
-    $('publishResultsBtn').disabled = true;
+    ['publishResultsBtn','approveResultsBtn','rejectResultsBtn','reviewResultsBtn'].forEach(function(id){ var b=$(id); if(b) b.disabled=true; });
     try {
       var res = await invoke('list_results', { class_name: cls, subject: sub, term_name: term });
       var rows = res.rows || [];
-      if (!rows.length) { $('resultsRows').innerHTML = '<tr><td colspan="6" class="muted">No students/results found for this selection.</td></tr>'; setMsg('resultsMessage','No rows found.', false); return; }
+      currentResultRows = rows;
+      if (!rows.length) { $('resultsRows').innerHTML = '<tr><td colspan="7" class="muted">No students/results found for this selection.</td></tr>'; setMsg('resultsMessage','No rows found.', false); return; }
       $('resultsRows').innerHTML = rows.map(function(r){
-        var status = r.is_published ? '<span style="color:#137333;font-weight:700;">Published</span>' : '<span style="color:#b45309;font-weight:700;">Unpublished</span>';
         var total = (r.score == null ? '—' : esc(String(r.score)));
-        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.student_id)+'</td><td>'+esc(r.assessment_score==null?'':String(r.assessment_score))+'</td><td>'+esc(r.examination_score==null?'':String(r.examination_score))+'</td><td>'+total+'</td><td>'+status+'</td></tr>';
+        var comment = r.review_comment ? '<div class="muted" style="font-size:12px;white-space:normal;max-width:220px;">'+esc(r.review_comment)+'</div>' : '';
+        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.student_id)+'</td><td>'+esc(r.assessment_score==null?'':String(r.assessment_score))+'</td><td>'+esc(r.examination_score==null?'':String(r.examination_score))+'</td><td>'+total+'</td><td>'+statusBadge(r.status, r.is_published)+comment+'</td><td><button class="button button-outline btn-sm" data-view-student="'+esc(r.user_id)+'">View profile</button></td></tr>';
       }).join('');
-      var unpublished = rows.filter(function(r){ return r.grade_id && !r.is_published; }).length;
-      $('publishResultsBtn').disabled = unpublished === 0;
-      setMsg('resultsMessage', rows.length + ' row(s) loaded. ' + unpublished + ' unpublished score row(s).', false);
-      $('publishResultsBtn').dataset.cls = cls; $('publishResultsBtn').dataset.sub = sub; $('publishResultsBtn').dataset.term = term;
+      var by = {}; rows.forEach(function(r){ var s=r.status || (r.is_published?'published':'draft'); by[s]=(by[s]||0)+1; });
+      var hasSubmitted = (by.submitted||0) > 0;
+      var hasReviewable = (by.submitted||0) + (by.under_review||0) > 0;
+      var hasApproved = (by.approved||0) > 0;
+      var hasRejectable = (by.submitted||0) + (by.under_review||0) + (by.approved||0) > 0;
+      if ($('reviewResultsBtn')) $('reviewResultsBtn').disabled = !hasSubmitted;
+      if ($('approveResultsBtn')) $('approveResultsBtn').disabled = !hasReviewable;
+      if ($('rejectResultsBtn')) $('rejectResultsBtn').disabled = !hasRejectable;
+      if ($('publishResultsBtn')) $('publishResultsBtn').disabled = !hasApproved;
+      ['publishResultsBtn','approveResultsBtn','rejectResultsBtn','reviewResultsBtn'].forEach(function(id){ var b=$(id); if(b){ b.dataset.cls=cls; b.dataset.sub=sub; b.dataset.term=term; } });
+      setMsg('resultsMessage', rows.length + ' row(s). Draft '+(by.draft||0)+', Submitted '+(by.submitted||0)+', Under review '+(by.under_review||0)+', Rejected '+(by.rejected||0)+', Approved '+(by.approved||0)+', Published '+(by.published||0)+'.', false);
     } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Could not load results.', true); }
   }
 
-  async function publishResults() {
-    var btn = $('publishResultsBtn');
-    var cls = btn.dataset.cls, sub = btn.dataset.sub, term = btn.dataset.term;
+  async function doResultAction(action, opts) {
+    opts = opts || {};
+    var btn = $(opts.btnId || 'publishResultsBtn');
+    var cls = btn && btn.dataset.cls, sub = btn && btn.dataset.sub, term = btn && btn.dataset.term;
     if (!cls||!sub||!term) return;
-    btn.disabled = true; setMsg('resultsMessage','Publishing…', false);
+    var comment = ($('reviewComment') && $('reviewComment').value || '').trim();
+    if (opts.requireComment && !comment) { setMsg('resultsMessage','A reason/comment is required when rejecting results.', true); return; }
+    if (opts.confirm && !window.confirm(opts.confirm)) return;
+    if (btn) btn.disabled = true;
+    setMsg('resultsMessage', opts.pending || 'Working…', false);
     try {
-      var res = await invoke('publish_results', { class_name: cls, subject: sub, term_name: term });
-      toast('Results published (' + (res.published || 0) + ').');
-      setMsg('resultsMessage', 'Published ' + (res.published || 0) + ' score row(s).', false);
+      var res = await invoke(action, { class_name: cls, subject: sub, term_name: term, comment: comment || undefined });
+      toast((opts.success || 'Done') + ' (' + (res.updated || 0) + ').');
+      setMsg('resultsMessage', (opts.success || 'Done') + ' for ' + (res.updated || 0) + ' row(s).', false);
+      if ($('reviewComment')) $('reviewComment').value = '';
       await loadResults();
       loadDashboard();
-    } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Could not publish results.', true); btn.disabled = false; }
+    } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Action failed.', true); if (btn) btn.disabled = false; }
+  }
+
+  async function publishResults() {
+    return doResultAction('publish_results', { btnId:'publishResultsBtn', pending:'Publishing approved results…', success:'Published', confirm:'Publish approved results for this class/subject/term? Only approved results will be published and become visible to students.' });
   }
 
   function showDashboard(hod) {
@@ -193,7 +269,11 @@
 
   async function logout() { try { await client.auth.signOut(); } catch(e){} showLogin(); }
 
+  function openStudentModal() { var m=$('studentProfileModal'); if(!m) return; m.hidden=false; m.style.display='flex'; }
+  function closeStudentModal() { var m=$('studentProfileModal'); if(!m) return; m.hidden=true; m.style.display='none'; }
+
   document.addEventListener('DOMContentLoaded', function () {
+    initPasswordToggles(document);
     $('loginForm').addEventListener('submit', login);
     $('logoutButton').addEventListener('click', logout);
     $('sidebarToggle').addEventListener('click', function(){ $('sidebar').classList.contains('is-open') ? closeSidebar() : openSidebar(); });
@@ -207,6 +287,18 @@
     $('resSubject').addEventListener('change', fillResultTerms);
     $('loadResultsBtn').addEventListener('click', loadResults);
     $('publishResultsBtn').addEventListener('click', publishResults);
+    var reviewBtn = $('reviewResultsBtn');
+    if (reviewBtn) reviewBtn.addEventListener('click', function(){ doResultAction('set_under_review', { btnId:'reviewResultsBtn', pending:'Marking under review…', success:'Marked under review' }); });
+    var approveBtn = $('approveResultsBtn');
+    if (approveBtn) approveBtn.addEventListener('click', function(){ doResultAction('approve_results', { btnId:'approveResultsBtn', pending:'Approving results…', success:'Approved', confirm:'Approve submitted/under-review results for this class/subject/term?' }); });
+    var rejectBtn = $('rejectResultsBtn');
+    if (rejectBtn) rejectBtn.addEventListener('click', function(){ doResultAction('reject_results', { btnId:'rejectResultsBtn', pending:'Rejecting results…', success:'Rejected', requireComment:true, confirm:'Reject these results and send them back to the teacher? A reason is required.' }); });
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-view-student]');
+      if (btn) { e.preventDefault(); openStudentModal(); viewStudentProfile(btn.getAttribute('data-view-student')); }
+      if (e.target && e.target.id === 'closeStudentProfileBtn') closeStudentModal();
+      if (e.target && e.target.id === 'studentProfileModal') closeStudentModal();
+    });
     restoreSession();
   });
 })();

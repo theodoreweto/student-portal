@@ -45,9 +45,9 @@ Deno.serve(async (request: Request) => {
   const user = userData.user;
 
   const { data: teacher, error: tErr } = await adminClient
-    .from("teachers").select("user_id, full_name, email, phone, is_active").eq("user_id", user.id).maybeSingle();
+    .from("teachers").select("user_id, full_name, email, phone, is_active, status, department").eq("user_id", user.id).maybeSingle();
   if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not verify teacher account." }, 500, headers); }
-  if (!teacher || !teacher.is_active) return jsonResponse({ error: "This account is not an active teacher account." }, 403, headers);
+  if (!teacher || !teacher.is_active || teacher.status === "inactive") return jsonResponse({ error: "This account is not an active teacher account." }, 403, headers);
 
   let body: Record<string, unknown>;
   try {
@@ -73,7 +73,7 @@ Deno.serve(async (request: Request) => {
     let students: any[] = [];
     if (classNames.length) {
       const { data: profs, error: pErr } = await adminClient
-        .from("student_profiles").select("user_id, full_name, student_id, form, programme, current_level, house")
+        .from("student_profiles").select("user_id, full_name, student_id, form, programme, current_level, house, gender, department, avatar_url")
         .in("form", classNames).is("deleted_at", null).order("full_name", { ascending: true });
       if (pErr) { console.error(pErr.message); return jsonResponse({ error: "Could not load students." }, 500, headers); }
       students = (profs || []).map((p: any) => ({ ...p, class_name: p.form }));
@@ -94,51 +94,143 @@ Deno.serve(async (request: Request) => {
     }, 200, headers);
   }
 
+  async function assertAssignment(className: string, subject: string, termName: string) {
+    const { data: assign } = await adminClient.from("teacher_class_assignments").select("id")
+      .eq("teacher_user_id", user.id).eq("class_name", className).eq("subject", subject).eq("term_name", termName).maybeSingle();
+    return !!assign;
+  }
+
   if (action === "list_scores") {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
     const termName = String(body.term_name || "").trim();
     if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
+    if (!(await assertAssignment(className, subject, termName))) return jsonResponse({ error: "You are not assigned to this class/subject/term." }, 403, headers);
 
-    const { data: assign } = await adminClient.from("teacher_class_assignments").select("id")
-      .eq("teacher_user_id", user.id).eq("class_name", className).eq("subject", subject).eq("term_name", termName).maybeSingle();
-    if (!assign) return jsonResponse({ error: "You are not assigned to this class/subject/term." }, 403, headers);
+    const { data: profs, error: pErr } = await adminClient.from("student_profiles")
+      .select("user_id, full_name, student_id").eq("form", className).is("deleted_at", null).order("full_name", { ascending: true });
+    if (pErr) return jsonResponse({ error: "Could not load students." }, 500, headers);
+    const students = profs || [];
+    const userIds = students.map((s: any) => s.user_id);
 
+    let terms: any[] = [];
+    if (userIds.length) {
+      const { data: tRows, error: termErr } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", userIds).eq("name", termName);
+      if (termErr) return jsonResponse({ error: "Could not load terms." }, 500, headers);
+      terms = tRows || [];
+    }
+    const termByUser: Record<string, string> = {};
+    for (const t of terms) termByUser[t.user_id] = t.id;
+    const termIds = terms.map((t: any) => t.id);
+
+    let grades: any[] = [];
+    if (termIds.length) {
+      const { data: gRows, error: gErr } = await adminClient.from("student_grades")
+        .select("id, user_id, term_id, subject, assessment_score, examination_score, score, status, is_published, review_comment")
+        .in("term_id", termIds).eq("subject", subject);
+      if (gErr) return jsonResponse({ error: "Could not load grades." }, 500, headers);
+      grades = gRows || [];
+    }
+    const gradeByUser: Record<string, any> = {};
+    for (const g of grades) gradeByUser[g.user_id] = g;
+
+    const rows = students.map((s: any) => {
+      const g = gradeByUser[s.user_id] || {};
+      const status = g.status || (g.is_published ? "published" : "draft");
+      return {
+        user_id: s.user_id, full_name: s.full_name, student_id: s.student_id,
+        term_id: termByUser[s.user_id] || null,
+        assessment_score: g.assessment_score ?? null, examination_score: g.examination_score ?? null,
+        score: g.score ?? null, status, review_comment: g.review_comment || null,
+      };
+    });
+    return jsonResponse({ rows }, 200, headers);
+  }
+
+
+  async function upsertScores(rows: any[], className: string, subject: string, termName: string, mode: "draft" | "submit") {
+    if (!(await assertAssignment(className, subject, termName))) return { error: "You are not assigned to this class/subject/term.", status: 403 };
+    if (!Array.isArray(rows) || !rows.length) return { error: "No score rows provided.", status: 400 };
     const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", className).is("deleted_at", null);
     const allowed = new Set((profs || []).map((p: any) => p.user_id));
+    const userIds = rows.map((r: any) => String(r.user_id || "")).filter(Boolean);
+    if (!userIds.length) return { error: "No valid rows.", status: 400 };
+    for (const uid of userIds) if (!allowed.has(uid)) return { error: "One or more students are outside your assigned class.", status: 403 };
 
-    let saved = 0;
-    for (const r of rows as any[]) {
-      const uid = String(r.user_id || "");
-      if (!isUuid(uid) || !allowed.has(uid)) continue;
-      let termId = String(r.term_id || "");
-      // Auto-create the term record for this student if missing (terms are per-student in this schema)
-      if (!isUuid(termId)) {
-        const { data: existingTerm } = await adminClient.from("academic_terms").select("id").eq("user_id", uid).eq("name", termName).maybeSingle();
-        if (existingTerm?.id) {
-          termId = existingTerm.id;
-        } else {
-          const { data: createdTerm, error: ctErr } = await adminClient.from("academic_terms").insert({ user_id: uid, name: termName }).select("id").single();
-          if (ctErr || !createdTerm) { console.error(ctErr?.message); return jsonResponse({ error: "Could not create term for a student." }, 500, headers); }
-          termId = createdTerm.id;
-        }
-      }
-      const ca = r.assessment_score === null || r.assessment_score === "" || r.assessment_score === undefined ? null : Number(r.assessment_score);
-      const ex = r.examination_score === null || r.examination_score === "" || r.examination_score === undefined ? null : Number(r.examination_score);
-      if (ca !== null && (isNaN(ca) || ca < 0 || ca > 30)) return jsonResponse({ error: "Class score must be between 0 and 30." }, 400, headers);
-      if (ex !== null && (isNaN(ex) || ex < 0 || ex > 70)) return jsonResponse({ error: "Exam score must be between 0 and 70." }, 400, headers);
+    const { data: tRows, error: tErr } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", userIds).eq("name", termName);
+    if (tErr) { console.error(tErr.message); return { error: "Could not load terms for these students.", status: 500 }; }
+    const termByUser: Record<string, string> = {};
+    for (const tr of (tRows || [])) termByUser[tr.user_id] = tr.id;
+    const missingTerms = userIds.filter((id) => !termByUser[id]);
+    if (missingTerms.length) return { error: "Some selected students do not have this term record yet. Ask admin to set up the term first.", status: 400 };
 
-      const { data: existing } = await adminClient.from("student_grades").select("id").eq("user_id", uid).eq("term_id", termId).eq("subject", subject).maybeSingle();
-      if (existing) {
-        const { error: uErr } = await adminClient.from("student_grades").update({ assessment_score: ca, examination_score: ex, updated_at: new Date().toISOString() }).eq("id", existing.id);
-        if (uErr) return jsonResponse({ error: "Could not save a score row." }, 500, headers);
-      } else {
-        const { error: iErr } = await adminClient.from("student_grades").insert({ user_id: uid, term_id: termId, subject, assessment_score: ca, examination_score: ex, is_published: false });
-        if (iErr) { console.error(iErr.message); return jsonResponse({ error: "Could not save a score row." }, 500, headers); }
+    const termIds = Object.values(termByUser);
+    const { data: existing } = await adminClient.from("student_grades").select("id,user_id,status").in("term_id", termIds).eq("subject", subject);
+    const existingByUser: Record<string, any> = {};
+    for (const g of (existing || [])) existingByUser[g.user_id] = g;
+
+    const now = new Date().toISOString();
+    const toUpsert: any[] = [];
+    for (const row of rows) {
+      const uid = String(row.user_id || "");
+      const prev = existingByUser[uid];
+      const prevStatus = prev?.status || "draft";
+      if (prevStatus === "submitted" || prevStatus === "under_review" || prevStatus === "approved" || prevStatus === "published") {
+        // teacher cannot overwrite locked rows; skip silently unless no editable rows remain
+        continue;
       }
-      saved++;
+      const caRaw = row.assessment_score;
+      const exRaw = row.examination_score;
+      const ca = (caRaw === null || caRaw === "" || caRaw === undefined) ? null : Number(caRaw);
+      const ex = (exRaw === null || exRaw === "" || exRaw === undefined) ? null : Number(exRaw);
+      if (ca !== null && (!Number.isFinite(ca) || ca < 0 || ca > 30)) return { error: "Class score must be between 0 and 30.", status: 400 };
+      if (ex !== null && (!Number.isFinite(ex) || ex < 0 || ex > 70)) return { error: "Exam score must be between 0 and 70.", status: 400 };
+      if (mode === "submit" && (ca === null || ex === null)) return { error: "All class and exam scores are required before submitting for review.", status: 400 };
+      const score = (ca !== null && ex !== null) ? Number((ca + ex).toFixed(2)) : null;
+      const nextStatus = mode === "submit" ? "submitted" : "draft";
+      toUpsert.push({
+        user_id: uid,
+        term_id: termByUser[uid],
+        subject,
+        assessment_score: ca,
+        examination_score: ex,
+        score,
+        status: nextStatus,
+        submitted_by: mode === "submit" ? user.id : (prev?.submitted_by || null),
+        submitted_at: mode === "submit" ? now : (prev?.submitted_at || null),
+        review_comment: mode === "draft" ? (prevStatus === "rejected" ? prev?.review_comment : null) : null,
+        is_published: false,
+        updated_at: now,
+      });
     }
-    return jsonResponse({ saved }, 200, headers);
+    if (!toUpsert.length) return { error: "No editable rows to save. Submitted/approved/published rows are locked until rejected by HOD.", status: 400 };
+
+    const { error: upErr } = await adminClient.from("student_grades").upsert(toUpsert, { onConflict: "term_id,subject" });
+    if (upErr) { console.error(upErr.message); return { error: "Could not save scores.", status: 500 }; }
+    return { ok: true, saved: toUpsert.length, status: mode === "submit" ? "submitted" : "draft" };
+  }
+
+  if (action === "save_scores" || action === "submit_scores") {
+    const className = String(body.class_name || (Array.isArray(body.rows) && body.rows[0]?.class_name) || "").trim();
+    const subject = String(body.subject || (Array.isArray(body.rows) && body.rows[0]?.subject) || "").trim();
+    const termName = String(body.term_name || (Array.isArray(body.rows) && body.rows[0]?.term_name) || "").trim();
+    const rows = Array.isArray(body.rows) ? body.rows : [];
+    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
+    const out = await upsertScores(rows, className, subject, termName, action === "submit_scores" ? "submit" : "draft");
+    if (out.error) return jsonResponse({ error: out.error }, out.status || 400, headers);
+    return jsonResponse(out, 200, headers);
+  }
+
+  if (action === "get_student_profile") {
+    const studentUserId = String(body.user_id || "").trim();
+    if (!isUuid(studentUserId)) return jsonResponse({ error: "A valid student ID is required." }, 400, headers);
+    // must belong to an assigned class
+    const assignments = await getAssignments();
+    const classNames = new Set(assignments.map((a: any) => a.class_name));
+    const { data: profile } = await adminClient.from("student_profiles").select("*").eq("user_id", studentUserId).is("deleted_at", null).maybeSingle();
+    if (!profile) return jsonResponse({ error: "Student not found." }, 404, headers);
+    if (!profile.form || !classNames.has(profile.form)) return jsonResponse({ error: "You are not allowed to view this student profile." }, 403, headers);
+    return jsonResponse({ profile }, 200, headers);
   }
 
   return jsonResponse({ error: "Unknown action." }, 400, headers);

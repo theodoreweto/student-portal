@@ -87,7 +87,49 @@ var data = clone(EMPTY_PORTAL_DATA);
         (a.status==='pending' && /tomorrow/i.test(a.due))         n.push({ id:'as-' +
         a.id, type:'assignment', iconSvg:'pin', cls:'warn', title:'Due soon: ' + a.title, body:a.subject + ' · due ' + a.due, view:'assignments', params:{} }); }); } return n; }
 
-        /* ============ TOAST, MODAL, THEME ============ */
+        /* ============ PASSWORD VISIBILITY ============ */
+function initPasswordToggles(root) {
+  (root || document).querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+    if (btn._pwBound) return;
+    btn._pwBound = true;
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-toggle-password');
+      var input = id ? document.getElementById(id) : btn.parentElement && btn.parentElement.querySelector('input');
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+  });
+}
+function enhancePasswordInputs(root) {
+  (root || document).querySelectorAll('input[type="password"]').forEach(function (input) {
+    if (input.dataset.pwEnhanced) return;
+    if (input.closest('.password-wrap')) { input.dataset.pwEnhanced = '1'; return; }
+    var wrap = document.createElement('div');
+    wrap.className = 'password-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'password-toggle';
+    btn.setAttribute('data-toggle-password', input.id || '');
+    btn.setAttribute('aria-label', 'Show password');
+    btn.setAttribute('aria-pressed', 'false');
+    btn.textContent = 'Show';
+    if (!input.id) {
+      input.id = 'pw_' + Math.random().toString(36).slice(2, 9);
+      btn.setAttribute('data-toggle-password', input.id);
+    }
+    wrap.appendChild(btn);
+    input.dataset.pwEnhanced = '1';
+  });
+  initPasswordToggles(root || document);
+}
+
+/* ============ TOAST, MODAL, THEME ============ */
         var toastEl = $('toast'), toastTimer;
         function toast(msg) {
         toastEl.textContent = msg;
@@ -1111,7 +1153,8 @@ function openAnnouncement(id) {
                                     }
                                   });
                                   $('settingsLogout').addEventListener('click',
-                                  doLogout); }
+                                  doLogout);
+                                  enhancePasswordInputs(el); }
                                   /*============ROUTER============*/ var
                                   RENDERERS={ dashboard: renderDashboard,
                                   timetable: renderTimetable, grades:
@@ -1259,6 +1302,7 @@ function openAnnouncement(id) {
                                     $('loginScreen').style.display = 'flex';
                                   }
                                 }
+                                enhancePasswordInputs(document);
                                 restoreAuthentication();
                                 })();
                                 });

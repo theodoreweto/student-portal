@@ -835,6 +835,115 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ profile: data }, 200, headers);
   }
 
+  async function requireAdmin() {
+    const { data: staffRow } = await adminClient.from("admissions_staff").select("role,is_active").eq("user_id", userResult.user.id).maybeSingle();
+    if (!staffRow || !staffRow.is_active) return null;
+    return staffRow;
+  }
+
+  if (body.action === "list_staff") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const { data: teachers, error: tErr } = await adminClient.from("teachers").select("user_id, full_name, email, phone, is_active, staff_id, department, status, created_at").order("full_name");
+    if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not load teachers." }, 500, headers); }
+    const { data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, department, is_active, staff_id, created_at").order("full_name");
+    if (hErr) { console.error(hErr.message); return jsonResponse({ error: "Could not load HODs." }, 500, headers); }
+    const { data: assigns, error: aErr } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department").order("class_name");
+    if (aErr) { console.error(aErr.message); return jsonResponse({ error: "Could not load assignments." }, 500, headers); }
+    return jsonResponse({ teachers: teachers || [], hods: hods || [], assignments: assigns || [] }, 200, headers);
+  }
+
+  if (body.action === "create_hod_account") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const fullName = optionalText(body.full_name, 200);
+    const email = optionalText(body.email, 254);
+    const staffId = optionalText(body.staff_id, 80);
+    const department = optionalText(body.department, 120);
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!fullName || !email || !department) return jsonResponse({ error: "Full name, email, and department are required." }, 400, headers);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address." }, 400, headers);
+    if (password.length < 8) return jsonResponse({ error: "Password must be at least 8 characters." }, 400, headers);
+    const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "hod", department } });
+    if (cErr || !created?.user) { console.error("create_hod_account auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create HOD account." }, 400, headers); }
+    const { error: iErr } = await adminClient.from("hods").upsert({ user_id: created.user.id, full_name: fullName, email, department, staff_id: staffId || null, is_active: true, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (iErr) { console.error(iErr.message); return jsonResponse({ error: "HOD auth account created but profile save failed: " + iErr.message }, 500, headers); }
+    return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
+  }
+
+  if (body.action === "create_teacher_account") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const fullName = optionalText(body.full_name, 200);
+    const email = optionalText(body.email, 254);
+    const staffId = optionalText(body.staff_id, 80);
+    const department = optionalText(body.department, 120);
+    const password = typeof body.password === "string" ? body.password : "";
+    const assignments = Array.isArray(body.assignments) ? body.assignments : [];
+    if (!fullName || !email) return jsonResponse({ error: "Full name and email are required." }, 400, headers);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address." }, 400, headers);
+    if (password.length < 8) return jsonResponse({ error: "Password must be at least 8 characters." }, 400, headers);
+    const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "teacher", department: department || "" } });
+    if (cErr || !created?.user) { console.error("create_teacher_account auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create teacher account." }, 400, headers); }
+    const { error: iErr } = await adminClient.from("teachers").upsert({ user_id: created.user.id, full_name: fullName, email, staff_id: staffId || null, department: department || null, is_active: true, status: "active", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (iErr) { console.error(iErr.message); return jsonResponse({ error: "Teacher auth account created but profile save failed: " + iErr.message }, 500, headers); }
+    for (const a of assignments as any[]) {
+      const className = optionalText(a?.class_name, 80);
+      const subject = optionalText(a?.subject, 120);
+      const termName = optionalText(a?.term_name, 120);
+      if (!className || !subject) continue;
+      const { error: asErr } = await adminClient.from("teacher_class_assignments").insert({ teacher_user_id: created.user.id, class_name: className, subject, term_name: termName || null, department: department || null });
+      if (asErr) console.error("assignment insert", asErr.message);
+    }
+    return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
+  }
+
+  if (body.action === "add_teacher_assignment") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const teacherUserId = typeof body.teacher_user_id === "string" ? body.teacher_user_id : "";
+    const className = optionalText(body.class_name, 80);
+    const subject = optionalText(body.subject, 120);
+    const termName = optionalText(body.term_name, 120);
+    const department = optionalText(body.department, 120);
+    if (!isUuid(teacherUserId) || !className || !subject) return jsonResponse({ error: "Teacher, class, and subject are required." }, 400, headers);
+    const { error } = await adminClient.from("teacher_class_assignments").insert({ teacher_user_id: teacherUserId, class_name: className, subject, term_name: termName || null, department: department || null });
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not add assignment (it may already exist)." }, 400, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "remove_teacher_assignment") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.assignment_id === "string" ? body.assignment_id : "";
+    if (!isUuid(id)) return jsonResponse({ error: "Valid assignment ID is required." }, 400, headers);
+    const { error } = await adminClient.from("teacher_class_assignments").delete().eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not remove assignment." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "set_teacher_status") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    const isActive = Boolean(body.is_active);
+    if (!isUuid(userId)) return jsonResponse({ error: "Valid user ID is required." }, 400, headers);
+    const { error } = await adminClient.from("teachers").update({ is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update teacher status." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "set_hod_status") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    const isActive = Boolean(body.is_active);
+    if (!isUuid(userId)) return jsonResponse({ error: "Valid user ID is required." }, 400, headers);
+    const { error } = await adminClient.from("hods").update({ is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update HOD status." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
   if (body.action === "list_deleted_students") {
     const { data, error } = await adminClient
       .from("student_profiles")

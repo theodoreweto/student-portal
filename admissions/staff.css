@@ -216,3 +216,11 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .modal { background: #fff; border-radius: 12px; padding: 24px; max-width: 900px; width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; position: relative; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .modal-close { background: none; border: 1px solid #ddd; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
+
+
+/* Password visibility toggle */
+.password-wrap{position:relative;display:block}
+.password-wrap input{padding-right:74px !important}
+.password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;line-height:1}
+.password-toggle:hover{background:#f7f9fc}
+.password-toggle:focus-visible{outline:2px solid rgba(43,108,176,.3);outline-offset:1px}
