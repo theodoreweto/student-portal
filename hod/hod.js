@@ -1,0 +1,212 @@
+(function () {
+  'use strict';
+  var config = window.ATI_ADMISSIONS_SUPABASE_CONFIG || window.ATI_SUPABASE_CONFIG || window.ATI_SUPABASE || {};
+  var client = config.url && config.publishableKey && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
+  var teachers = [];
+  var students = [];
+  var classes = [];
+
+  function $(id) { return document.getElementById(id); }
+  function setMsg(id, text, isError) { var el = $(id); if (!el) return; el.textContent = text || ''; el.classList.toggle('error', !!isError); }
+  function toast(msg) { var el = $('toast'); if (!el) return; el.textContent = msg; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(function(){ el.classList.remove('show'); }, 2800); }
+  function esc(v) { return String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+  async function invoke(action, payload) {
+    var result = await client.functions.invoke('hod-admin', { body: Object.assign({ action: action }, payload || {}) });
+    if (result.error) {
+      var detail = result.data && result.data.error;
+      if (!detail && result.error.context && typeof result.error.context.json === 'function') { try { var b = await result.error.context.json(); detail = b && b.error; } catch (e) {} }
+      throw new Error(detail || result.error.message || 'Request failed.');
+    }
+    if (result.data && result.data.error) throw new Error(result.data.error);
+    return result.data;
+  }
+
+  function openSidebar() { $('sidebar').classList.add('is-open'); $('sidebarBackdrop').hidden = false; }
+  function closeSidebar() { $('sidebar').classList.remove('is-open'); $('sidebarBackdrop').hidden = true; }
+
+  function setView(view) {
+    document.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== view; });
+    document.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-nav') === view); });
+    var titles = {
+      overview: ['Overview', 'Your department at a glance.'],
+      teachers: ['Teachers', 'Teachers and their class/subject assignments.'],
+      results: ['Results review', 'Review and publish submitted scores.'],
+      students: ['Students', 'Active student records.'],
+      profile: ['My profile', 'Your HOD account details.']
+    };
+    var t = titles[view] || titles.overview;
+    $('viewTitle').textContent = t[0]; $('viewDesc').textContent = t[1];
+    closeSidebar();
+  }
+
+  async function loadDashboard() {
+    try {
+      var res = await invoke('dashboard', {});
+      var d = res || {};
+      $('ovTeachers').textContent = String(d.teachers_count || 0);
+      $('ovClasses').textContent = String(d.assignments_count || 0);
+      $('ovStudents').textContent = String(d.students_count || 0);
+      $('ovPending').textContent = String(d.unpublished_count || 0);
+      teachers = d.teachers || [];
+      students = d.students || [];
+      classes = d.classes || [];
+      renderTeachers();
+      renderStudents();
+      fillFilters();
+      var h = d.hod || {};
+      $('userIdentity').textContent = h.full_name || 'HOD';
+      $('profileName').textContent = h.full_name || '—';
+      $('profileEmail').textContent = h.email || '—';
+      $('profileDept').textContent = h.department || '—';
+      $('sidebarUserEmail').textContent = h.email || '';
+      $('sidebarDept').textContent = h.department ? (h.department + ' department') : 'Department workspace';
+    } catch (e) {
+      console.error(e);
+      setMsg('teachersMessage', e.message || 'Could not load HOD data.', true);
+    }
+  }
+
+  function renderTeachers() {
+    var tbody = $('teachersRows');
+    if (!teachers.length) { tbody.innerHTML = '<tr><td colspan="5" class="muted">No teachers/assignments found.</td></tr>'; return; }
+    tbody.innerHTML = teachers.map(function (t) {
+      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.term_name || '—') + '</td></tr>';
+    }).join('');
+  }
+
+  function renderStudents() {
+    var tbody = $('studentsRows');
+    var q = (($('studentSearch')||{}).value || '').trim().toLowerCase();
+    var cf = (($('studentClassFilter')||{}).value || 'all');
+    var list = students.filter(function (s) {
+      var cm = cf === 'all' || s.class_name === cf;
+      var qm = !q || (String(s.full_name||'') + ' ' + String(s.student_id||'')).toLowerCase().indexOf(q) !== -1;
+      return cm && qm;
+    });
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" class="muted">No students to show.</td></tr>'; return; }
+    tbody.innerHTML = list.map(function (s) {
+      return '<tr><td>' + esc(s.full_name) + '</td><td>' + esc(s.student_id) + '</td><td>' + esc(s.class_name || '') + '</td><td>' + esc(s.programme || '') + '</td><td>' + esc(s.house || '') + '</td></tr>';
+    }).join('');
+  }
+
+  function fillFilters() {
+    var cls = $('resClass'); var cf = $('studentClassFilter');
+    var classSet = {};
+    classes.forEach(function(c){ if (c.class_name) classSet[c.class_name] = true; });
+    students.forEach(function(s){ if (s.class_name) classSet[s.class_name] = true; });
+    var classNames = Object.keys(classSet).sort();
+    if (cls) { cls.innerHTML = '<option value="">Select class</option>'; classNames.forEach(function(n){ cls.innerHTML += '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }); }
+    if (cf) { cf.innerHTML = '<option value="all">All classes</option>'; classNames.forEach(function(n){ cf.innerHTML += '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }); }
+    fillResultSubjects();
+    fillResultTerms();
+  }
+  function fillResultSubjects() {
+    var cls = $('resClass').value; var sub = $('resSubject');
+    sub.innerHTML = '<option value="">Select subject</option>';
+    var seen = {};
+    classes.filter(function(c){ return !cls || c.class_name === cls; }).forEach(function(c){
+      if (c.subject && !seen[c.subject]) { seen[c.subject]=true; sub.innerHTML += '<option value="'+esc(c.subject)+'">'+esc(c.subject)+'</option>'; }
+    });
+  }
+  function fillResultTerms() {
+    var cls = $('resClass').value; var sub = $('resSubject').value; var term = $('resTerm');
+    term.innerHTML = '<option value="">Select term</option>';
+    var seen = {};
+    classes.filter(function(c){ return (!cls || c.class_name===cls) && (!sub || c.subject===sub); }).forEach(function(c){
+      var t=c.term_name||''; if (t && !seen[t]) { seen[t]=true; term.innerHTML += '<option value="'+esc(t)+'">'+esc(t)+'</option>'; }
+    });
+  }
+
+  async function loadResults() {
+    var cls=$('resClass').value, sub=$('resSubject').value, term=$('resTerm').value;
+    if (!cls||!sub||!term) { setMsg('resultsMessage','Select class, subject, and term.', true); return; }
+    setMsg('resultsMessage','Loading results…', false);
+    $('publishResultsBtn').disabled = true;
+    try {
+      var res = await invoke('list_results', { class_name: cls, subject: sub, term_name: term });
+      var rows = res.rows || [];
+      if (!rows.length) { $('resultsRows').innerHTML = '<tr><td colspan="6" class="muted">No students/results found for this selection.</td></tr>'; setMsg('resultsMessage','No rows found.', false); return; }
+      $('resultsRows').innerHTML = rows.map(function(r){
+        var status = r.is_published ? '<span style="color:#137333;font-weight:700;">Published</span>' : '<span style="color:#b45309;font-weight:700;">Unpublished</span>';
+        var total = (r.score == null ? '—' : esc(String(r.score)));
+        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.student_id)+'</td><td>'+esc(r.assessment_score==null?'':String(r.assessment_score))+'</td><td>'+esc(r.examination_score==null?'':String(r.examination_score))+'</td><td>'+total+'</td><td>'+status+'</td></tr>';
+      }).join('');
+      var unpublished = rows.filter(function(r){ return r.grade_id && !r.is_published; }).length;
+      $('publishResultsBtn').disabled = unpublished === 0;
+      setMsg('resultsMessage', rows.length + ' row(s) loaded. ' + unpublished + ' unpublished score row(s).', false);
+      $('publishResultsBtn').dataset.cls = cls; $('publishResultsBtn').dataset.sub = sub; $('publishResultsBtn').dataset.term = term;
+    } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Could not load results.', true); }
+  }
+
+  async function publishResults() {
+    var btn = $('publishResultsBtn');
+    var cls = btn.dataset.cls, sub = btn.dataset.sub, term = btn.dataset.term;
+    if (!cls||!sub||!term) return;
+    btn.disabled = true; setMsg('resultsMessage','Publishing…', false);
+    try {
+      var res = await invoke('publish_results', { class_name: cls, subject: sub, term_name: term });
+      toast('Results published (' + (res.published || 0) + ').');
+      setMsg('resultsMessage', 'Published ' + (res.published || 0) + ' score row(s).', false);
+      await loadResults();
+      loadDashboard();
+    } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Could not publish results.', true); btn.disabled = false; }
+  }
+
+  function showDashboard(hod) {
+    $('loginPanel').hidden = true; $('dashboardPanel').hidden = false;
+    $('userIdentity').textContent = hod.full_name || 'HOD';
+    $('userIdentity').hidden = false; $('logoutButton').hidden = false; $('sidebarToggle').hidden = false;
+    $('profileEmail').textContent = hod.email || '';
+    $('sidebarUserEmail').textContent = hod.email || '';
+    loadDashboard();
+  }
+  function showLogin() {
+    $('loginPanel').hidden = false; $('dashboardPanel').hidden = true;
+    $('userIdentity').hidden = true; $('logoutButton').hidden = true; $('sidebarToggle').hidden = true;
+    closeSidebar();
+  }
+
+  async function restoreSession() {
+    if (!client) { setMsg('loginError','Portal is not configured.', true); return; }
+    var { data } = await client.auth.getSession();
+    var session = data && data.session;
+    if (!session) { showLogin(); return; }
+    try { var res = await invoke('me', {}); if (res && res.hod) showDashboard(res.hod); else showLogin(); }
+    catch (e) { console.error(e); showLogin(); }
+  }
+
+  async function login(ev) {
+    ev.preventDefault();
+    var btn = $('loginButton'); btn.disabled = true; setMsg('loginError','',false);
+    try {
+      var email = $('loginEmail').value.trim(); var password = $('loginPassword').value;
+      var { error } = await client.auth.signInWithPassword({ email: email, password: password });
+      if (error) throw error;
+      var res = await invoke('me', {});
+      if (!res || !res.hod) { await client.auth.signOut(); throw new Error('This account is not an HOD account.'); }
+      showDashboard(res.hod);
+      $('loginForm').reset();
+    } catch (e) { console.error(e); setMsg('loginError', e.message || 'Could not sign in.', true); }
+    finally { btn.disabled = false; }
+  }
+
+  async function logout() { try { await client.auth.signOut(); } catch(e){} showLogin(); }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    $('loginForm').addEventListener('submit', login);
+    $('logoutButton').addEventListener('click', logout);
+    $('sidebarToggle').addEventListener('click', function(){ $('sidebar').classList.contains('is-open') ? closeSidebar() : openSidebar(); });
+    $('sidebarBackdrop').addEventListener('click', closeSidebar);
+    document.querySelectorAll('[data-nav]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-nav')); }); });
+    document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
+    $('refreshTeachersBtn').addEventListener('click', loadDashboard);
+    $('studentSearch').addEventListener('input', renderStudents);
+    $('studentClassFilter').addEventListener('change', renderStudents);
+    $('resClass').addEventListener('change', function(){ fillResultSubjects(); fillResultTerms(); });
+    $('resSubject').addEventListener('change', fillResultTerms);
+    $('loadResultsBtn').addEventListener('click', loadResults);
+    $('publishResultsBtn').addEventListener('click', publishResults);
+    restoreSession();
+  });
+})();

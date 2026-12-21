@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b4d">
+  <title>HOD | Anlo Technical Institute</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="hod.css?v=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="hod.js?v=1" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="../ati-logo.jpeg" alt="">
+      <span>Anlo Technical Institute<small>Head of Department</small></span>
+    </div>
+    <div class="topbar-actions">
+      <span id="userIdentity" class="staff-identity" hidden></span>
+      <button id="sidebarToggle" class="button button-outline sidebar-toggle-btn" type="button" aria-label="Open menu" hidden>☰</button>
+    </div>
+  </header>
+
+  <section id="loginPanel" class="login-panel">
+    <div class="eyebrow">HOD access</div>
+    <h1>HOD portal</h1>
+    <p class="muted">Sign in with your authorized Head of Department account to oversee teachers, classes, and student results.</p>
+    <form id="loginForm">
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" autocomplete="username" required>
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" required>
+      <p id="loginError" class="message error" role="alert"></p>
+      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+    </form>
+    <p class="security-note">Access is limited to accounts authorized by the school.</p>
+  </section>
+
+  <div class="admin-sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+  <div class="admin-layout" id="dashboardPanel" hidden>
+    <aside class="admin-sidebar" id="sidebar" aria-label="HOD navigation">
+      <div class="sidebar-title">HOD portal</div>
+      <p class="sidebar-subtitle" id="sidebarDept">Department workspace</p>
+      <nav class="sidebar-nav">
+        <button type="button" class="sidebar-link active" data-nav="overview">
+          <span class="sidebar-link-label">Overview</span>
+          <span class="sidebar-link-hint">Department summary</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="teachers">
+          <span class="sidebar-link-label">Teachers</span>
+          <span class="sidebar-link-hint">Teachers & assignments</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="results">
+          <span class="sidebar-link-label">Results review</span>
+          <span class="sidebar-link-hint">Review & publish scores</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="students">
+          <span class="sidebar-link-label">Students</span>
+          <span class="sidebar-link-hint">Student records</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="profile">
+          <span class="sidebar-link-label">My profile</span>
+          <span class="sidebar-link-hint">Account details</span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <p class="sidebar-foot-text" id="sidebarUserEmail" style="margin-bottom:10px;"></p>
+        <button id="logoutButton" class="button button-outline" type="button" style="width:100%;" hidden>Sign out</button>
+        <p class="sidebar-foot-text" style="margin-top:10px;">Signed-in actions are recorded by the system.</p>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <section class="dashboard">
+        <div class="dashboard-head">
+          <div>
+            <div class="eyebrow">Department workspace</div>
+            <h1 id="viewTitle">Overview</h1>
+            <p class="muted" id="viewDesc">Your department at a glance.</p>
+          </div>
+        </div>
+
+        <section class="view" data-view="overview">
+          <div class="overview-grid">
+            <div class="overview-stat"><span class="overview-num" id="ovTeachers">0</span><span class="overview-label">Teachers</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovClasses">0</span><span class="overview-label">Class assignments</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovStudents">0</span><span class="overview-label">Students</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovPending">0</span><span class="overview-label">Unpublished scores</span></div>
+          </div>
+          <section class="card">
+            <h2>Quick actions</h2>
+            <p class="muted">Common tasks for Heads of Department.</p>
+            <div class="quick-actions">
+              <button type="button" class="button button-primary" data-go="results">Review results</button>
+              <button type="button" class="button button-outline" data-go="teachers">View teachers</button>
+              <button type="button" class="button button-outline" data-go="students">View students</button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Department notes</h2>
+            <ul class="simple-list">
+              <li>Review teacher-submitted scores before publishing to students.</li>
+              <li>Confirm class/subject assignments are correct for the term.</li>
+              <li>Coordinate with admissions/admin for student and account changes.</li>
+            </ul>
+          </section>
+        </section>
+
+        <section class="view" data-view="teachers" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Teachers</h2><p class="muted">Teachers and their class/subject assignments.</p></div>
+              <button id="refreshTeachersBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <p id="teachersMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Teacher</th><th>Email</th><th>Class</th><th>Subject</th><th>Term</th></tr></thead>
+                <tbody id="teachersRows"><tr><td colspan="5" class="muted">No teachers found.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="results" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Results review</h2><p class="muted">Select a class, subject, and term to review scores. You can publish scores so students can see them.</p></div>
+            </div>
+            <div class="form-grid" style="max-width:900px;">
+              <label>Class<select id="resClass"><option value="">Select class</option></select></label>
+              <label>Subject<select id="resSubject"><option value="">Select subject</option></select></label>
+              <label>Term<select id="resTerm"><option value="">Select term</option></select></label>
+            </div>
+            <div class="form-actions" style="margin-top:10px; justify-content:flex-start; gap:10px;">
+              <button id="loadResultsBtn" class="button button-primary" type="button">Load results</button>
+              <button id="publishResultsBtn" class="button button-outline" type="button" disabled>Publish loaded results</button>
+            </div>
+            <p id="resultsMessage" class="message" role="status"></p>
+            <div class="table-wrap" style="margin-top:14px;">
+              <table>
+                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Total</th><th>Status</th></tr></thead>
+                <tbody id="resultsRows"><tr><td colspan="6" class="muted">Select filters and load re
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
