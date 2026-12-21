@@ -907,11 +907,279 @@
       staffState.teachers = res.teachers || [];
       staffState.hods = res.hods || [];
       staffState.assignments = res.assignments || [];
-      renderStaffTables();
-      fillTeacherSelect();
+      renderStaff();
+      setMessage('staffMessage', '', false);
     } catch (e) { console.error(e); setMessage('staffMessage', e.message || 'Could not load staff accounts.', true); }
   }
 
+  function renderStaff() {
+    var hodBody = $('hodRows');
+    var tBody = $('teacherRows');
+    if (hodBody) {
+      if (!staffState.hods.length) { hodBody.innerHTML = '<tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr>'; }
+      else {
+        hodBody.innerHTML = staffState.hods.map(function(h){
+          var active = h.is_active !== false && h.status !== 'inactive';
+          return '<tr><td>'+escapeHtml(h.full_name)+'</td><td>'+escapeHtml(h.email||'—')+'</td><td>'+escapeHtml(h.staff_id||'—')+'</td><td>'+escapeHtml(h.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td><button class="button button-outline btn-sm" data-hod-toggle="'+escapeHtml(h.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+        }).join('');
+        hodBody.querySelectorAll('[data-hod-toggle]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            btn.disabled=true;
+            try {
+              await invokeStaffAction('set_hod_status', { user_id: btn.getAttribute('data-hod-toggle'), is_active: btn.getAttribute('data-active') !== '1' });
+              await loadStaff(); showToast('HOD status updated.');
+            } catch(e){ console.error(e); showToast(e.message || 'Could not update HOD.'); btn.disabled=false; }
+          });
+        });
+      }
+    }
+    if (tBody) {
+      if (!staffState.teachers.length) { tBody.innerHTML = '<tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr>'; }
+      else {
+        tBody.innerHTML = staffState.teachers.map(function(tch){
+          var active = tch.is_active !== false && tch.status !== 'inactive';
+          return '<tr><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.staff_id||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td><button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+        }).join('');
+        tBody.querySelectorAll('[data-teacher-toggle]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            btn.disabled=true;
+            try {
+              await invokeStaffAction('set_teacher_status', { user_id: btn.getAttribute('data-teacher-toggle'), is_active: btn.getAttribute('data-active') !== '1' });
+              await loadStaff(); showToast('Teacher status updated.');
+            } catch(e){ console.error(e); showToast(e.message || 'Could not update teacher.'); btn.disabled=false; }
+          });
+        });
+      }
+    }
+    renderAssignments();
+    fillTeacherSelect();
+  }
+
+  function renderAssignments() {
+    var body = $('assignmentRows');
+    if (!body) return;
+    if (!staffState.assignments.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No assignments yet.</td></tr>'; return; }
+    var teacherName = {};
+    staffState.teachers.forEach(function(t){ teacherName[t.user_id] = t.full_name; });
+    body.innerHTML = staffState.assignments.map(function(a){
+      return '<tr><td>'+escapeHtml(teacherName[a.teacher_user_id] || a.teacher_user_id)+'</td><td>'+escapeHtml(a.class_name||'')+'</td><td>'+escapeHtml(a.subject||'')+'</td><td>'+escapeHtml(a.term_name||'—')+'</td><td>'+escapeHtml(a.department||'—')+'</td><td><button class="button button-outline btn-sm" data-remove-assignment="'+escapeHtml(a.id)+'">Remove</button></td></tr>';
+    }).join('');
+    body.querySelectorAll('[data-remove-assignment]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        if (!confirm('Remove this assignment?')) return;
+        btn.disabled=true;
+        try { await invokeStaffAction('remove_teacher_assignment', { assignment_id: btn.getAttribute('data-remove-assignment') }); await loadStaff(); showToast('Assignment removed.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not remove assignment.'); btn.disabled=false; }
+      });
+    });
+  }
+
+  function fillTeacherSelect() {
+    var sel = $('assignTeacherSelect');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Select teacher</option>' + staffState.teachers.map(function(t){
+      return '<option value="'+escapeHtml(t.user_id)+'">'+escapeHtml(t.full_name)+(t.department?' ('+escapeHtml(t.department)+')':'')+'</option>';
+    }).join('');
+  }
+
+  async function handleCreateHod(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('createHodMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('create_hod_account', {
+        full_name: $('hodFullName').value.trim(),
+        staff_id: $('hodStaffId').value.trim(),
+        email: $('hodEmail').value.trim(),
+        department: $('hodDepartment').value.trim(),
+        password: $('hodPassword').value
+      });
+      e.target.reset();
+      setMessage('createHodMessage','HOD account created.',false);
+      showToast('HOD account created.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('createHodMessage', err.message || 'Could not create HOD account.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function handleCreateTeacher(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('createTeacherMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('create_teacher_account', {
+        full_name: $('teacherFullName').value.trim(),
+        staff_id: $('teacherStaffId').value.trim(),
+        email: $('teacherEmail').value.trim(),
+        department: $('teacherDepartment').value.trim(),
+        password: $('teacherPassword').value,
+        assignments: []
+      });
+      e.target.reset();
+      setMessage('createTeacherMessage','Teacher account created.',false);
+      showToast('Teacher account created.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('createTeacherMessage', err.message || 'Could not create teacher account.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function handleAddAssignment(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('assignTeacherMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('add_teacher_assignment', {
+        teacher_user_id: $('assignTeacherSelect').value,
+        class_name: $('assignClassName').value.trim(),
+        subject: $('assignSubject').value.trim(),
+        term_name: $('assignTerm').value.trim() || null,
+        department: $('assignDepartment').value.trim() || null
+      });
+      $('assignClassName').value=''; $('assignSubject').value=''; $('assignTerm').value=''; $('assignDepartment').value='';
+      setMessage('assignTeacherMessage','Assignment added.',false);
+      showToast('Assignment added.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('assignTeacherMessage', err.message || 'Could not add assignment.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+
+  function renderStaff() {
+    var hodBody = $('hodRows');
+    var tBody = $('teacherRows');
+    if (hodBody) {
+      if (!staffState.hods.length) { hodBody.innerHTML = '<tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr>'; }
+      else {
+        hodBody.innerHTML = staffState.hods.map(function(h){
+          var active = h.is_active !== false && h.status !== 'inactive';
+          return '<tr><td>'+escapeHtml(h.full_name)+'</td><td>'+escapeHtml(h.email||'—')+'</td><td>'+escapeHtml(h.staff_id||'—')+'</td><td>'+escapeHtml(h.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td><button class="button button-outline btn-sm" data-hod-toggle="'+escapeHtml(h.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+        }).join('');
+        hodBody.querySelectorAll('[data-hod-toggle]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            btn.disabled=true;
+            try {
+              await invokeStaffAction('set_hod_status', { user_id: btn.getAttribute('data-hod-toggle'), is_active: btn.getAttribute('data-active') !== '1' });
+              await loadStaff(); showToast('HOD status updated.');
+            } catch(e){ console.error(e); showToast(e.message || 'Could not update HOD.'); btn.disabled=false; }
+          });
+        });
+      }
+    }
+    if (tBody) {
+      if (!staffState.teachers.length) { tBody.innerHTML = '<tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr>'; }
+      else {
+        tBody.innerHTML = staffState.teachers.map(function(tch){
+          var active = tch.is_active !== false && tch.status !== 'inactive';
+          return '<tr><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.staff_id||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td><button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+        }).join('');
+        tBody.querySelectorAll('[data-teacher-toggle]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            btn.disabled=true;
+            try {
+              await invokeStaffAction('set_teacher_status', { user_id: btn.getAttribute('data-teacher-toggle'), is_active: btn.getAttribute('data-active') !== '1' });
+              await loadStaff(); showToast('Teacher status updated.');
+            } catch(e){ console.error(e); showToast(e.message || 'Could not update teacher.'); btn.disabled=false; }
+          });
+        });
+      }
+    }
+    renderAssignments();
+    fillTeacherSelect();
+  }
+
+  function renderAssignments() {
+    var body = $('assignmentRows');
+    if (!body) return;
+    if (!staffState.assignments.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No assignments yet.</td></tr>'; return; }
+    var teacherName = {};
+    staffState.teachers.forEach(function(t){ teacherName[t.user_id] = t.full_name; });
+    body.innerHTML = staffState.assignments.map(function(a){
+      return '<tr><td>'+escapeHtml(teacherName[a.teacher_user_id] || a.teacher_user_id)+'</td><td>'+escapeHtml(a.class_name||'')+'</td><td>'+escapeHtml(a.subject||'')+'</td><td>'+escapeHtml(a.term_name||'—')+'</td><td>'+escapeHtml(a.department||'—')+'</td><td><button class="button button-outline btn-sm" data-remove-assignment="'+escapeHtml(a.id)+'">Remove</button></td></tr>';
+    }).join('');
+    body.querySelectorAll('[data-remove-assignment]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        if (!confirm('Remove this assignment?')) return;
+        btn.disabled=true;
+        try { await invokeStaffAction('remove_teacher_assignment', { assignment_id: btn.getAttribute('data-remove-assignment') }); await loadStaff(); showToast('Assignment removed.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not remove assignment.'); btn.disabled=false; }
+      });
+    });
+  }
+
+  function fillTeacherSelect() {
+    var sel = $('assignTeacherSelect');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Select teacher</option>' + staffState.teachers.map(function(t){
+      return '<option value="'+escapeHtml(t.user_id)+'">'+escapeHtml(t.full_name)+(t.department?' ('+escapeHtml(t.department)+')':'')+'</option>';
+    }).join('');
+  }
+
+  async function handleCreateHod(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('createHodMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('create_hod_account', {
+        full_name: $('hodFullName').value.trim(),
+        staff_id: $('hodStaffId').value.trim(),
+        email: $('hodEmail').value.trim(),
+        department: $('hodDepartment').value.trim(),
+        password: $('hodPassword').value
+      });
+      e.target.reset();
+      setMessage('createHodMessage','HOD account created.',false);
+      showToast('HOD account created.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('createHodMessage', err.message || 'Could not create HOD account.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function handleCreateTeacher(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('createTeacherMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('create_teacher_account', {
+        full_name: $('teacherFullName').value.trim(),
+        staff_id: $('teacherStaffId').value.trim(),
+        email: $('teacherEmail').value.trim(),
+        department: $('teacherDepartment').value.trim(),
+        password: $('teacherPassword').value,
+        assignments: []
+      });
+      e.target.reset();
+      setMessage('createTeacherMessage','Teacher account created.',false);
+      showToast('Teacher account created.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('createTeacherMessage', err.message || 'Could not create teacher account.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function handleAddAssignment(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('assignTeacherMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('add_teacher_assignment', {
+        teacher_user_id: $('assignTeacherSelect').value,
+        class_name: $('assignClassName').value.trim(),
+        subject: $('assignSubject').value.trim(),
+        term_name: $('assignTerm').value.trim() || null,
+        department: $('assignDepartment').value.trim() || null
+      });
+      $('assignClassName').value=''; $('assignSubject').value=''; $('assignTerm').value=''; $('assignDepartment').value='';
+      setMessage('assignTeacherMessage','Assignment added.',false);
+      showToast('Assignment added.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('assignTeacherMessage', err.message || 'Could not add assignment.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
   document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', signIn);
