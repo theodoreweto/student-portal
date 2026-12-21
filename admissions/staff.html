@@ -179,6 +179,98 @@
             </form>
           </section>
         </section>
+
+        <section class="admin-view" id="adminViewStaff" data-admin-view="staff" hidden>
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Staff accounts</h2>
+                <p class="muted">Create and manage HOD and teacher accounts. Teachers can be assigned classes/subjects.</p>
+              </div>
+              <button id="refreshStaffBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+
+            <div class="table-wrap" style="margin-bottom:18px;">
+              <h3 style="margin:0 0 8px;font-size:15px;">Heads of Department</h3>
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="hodRows"><tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr></tbody>
+              </table>
+            </div>
+
+            <div class="table-wrap">
+              <h3 style="margin:0 0 8px;font-size:15px;">Teachers</h3>
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="teacherRows"><tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr></tbody>
+              </table>
+            </div>
+            <p id="staffMessage" class="message" role="status"></p>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <h2>Create HOD account</h2>
+            <form id="createHodForm">
+              <div class="detail-grid">
+                <label>Full name<input id="hodFullName" type="text" required></label>
+                <label>Staff ID<input id="hodStaffId" type="text"></label>
+                <label>Email<input id="hodEmail" type="email" required></label>
+                <label>Department<input id="hodDepartment" type="text" placeholder="e.g. Science"></label>
+                <label>Temporary password
+                  <div class="password-wrap">
+                    <input id="hodPassword" type="password" required minlength="8">
+                    <button type="button" class="password-toggle" data-toggle-password="hodPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                  </div>
+                </label>
+              </div>
+              <button class="button button-primary" type="submit">Create HOD account</button>
+              <p id="createHodMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <h2>Create teacher account</h2>
+            <form id="createTeacherForm">
+              <div class="detail-grid">
+                <label>Full name<input id="teacherFullName" type="text" required></label>
+                <label>Staff ID<input id="teacherStaffId" type="text"></label>
+                <label>Email<input id="teacherEmail" type="email" required></label>
+                <label>Department<input id="teacherDepartment" type="text" placeholder="e.g. Science"></label>
+                <label>Temporary password
+                  <div class="password-wrap">
+                    <input id="teacherPassword" type="password" required minlength="8">
+                    <button type="button" class="password-toggle" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                  </div>
+                </label>
+              </div>
+              <button class="button button-primary" type="submit">Create teacher account</button>
+              <p id="createTeacherMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <h2>Assign teacher to class/subject</h2>
+            <form id="assignTeacherForm">
+              <div class="detail-grid">
+                <label>Teacher<select id="assignTeacherSelect" required><option value="">Select teacher</option></select></label>
+                <label>Class / form<input id="assignClassName" type="text" placeholder="e.g. Form 2A" required></label>
+                <label>Subject<input id="assignSubject" type="text" placeholder="e.g. Mathematics" required></label>
+                <label>Term (optional)<input id="assignTerm" type="text" placeholder="e.g. 2025/2026 Term 1"></label>
+                <label>Department (optional)<input id="assignDepartment" type="text" placeholder="e.g. Science"></label>
+              </div>
+              <button class="button button-primary" type="submit">Save assignment</button>
+              <p id="assignTeacherMessage" class="message" role="status"></p>
+            </form>
+
+            <div class="table-wrap" style="margin-top:14px;">
+              <h3 style="margin:0 0 8px;font-size:15px;">Current teacher assignments</h3>
+              <table>
+                <thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Term</th><th>Department</th><th>Action</th></tr></thead>
+                <tbody id="assignmentRows"><tr><td colspan="6" class="muted">No assignments yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
       </div>
     </main>
   </div>
