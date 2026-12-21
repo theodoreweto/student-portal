@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b4d">
+  <title>Teachers | Anlo Technical Institute</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="teachers.css?v=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="teachers.js?v=1" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="../ati-logo.jpeg" alt="">
+      <span>Anlo Technical Institute<small>Teachers</small></span>
+    </div>
+    <div class="topbar-actions">
+      <span id="teacherIdentity" class="staff-identity" hidden></span>
+      <button id="sidebarToggle" class="button button-outline sidebar-toggle-btn" type="button" aria-label="Open menu" hidden>☰</button>
+    </div>
+  </header>
+
+  <section id="loginPanel" class="login-panel">
+    <div class="eyebrow">Teacher access</div>
+    <h1>Teacher portal</h1>
+    <p class="muted">Sign in with your authorized teacher account to manage classes, scores, and student records.</p>
+    <form id="loginForm">
+      <label for="teacherEmail">Email</label>
+      <input id="teacherEmail" type="email" autocomplete="username" required>
+      <label for="teacherPassword">Password</label>
+      <input id="teacherPassword" type="password" autocomplete="current-password" required>
+      <p id="loginError" class="message error" role="alert"></p>
+      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+    </form>
+    <p class="security-note">Access is limited to accounts authorized by the school.</p>
+  </section>
+
+  <div class="admin-sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+  <div class="admin-layout" id="dashboardPanel" hidden>
+    <aside class="admin-sidebar" id="sidebar" aria-label="Teacher navigation">
+      <div class="sidebar-title">Teacher portal</div>
+      <p class="sidebar-subtitle">Workspace</p>
+      <nav class="sidebar-nav">
+        <button type="button" class="sidebar-link active" data-nav="overview">
+          <span class="sidebar-link-label">Overview</span>
+          <span class="sidebar-link-hint">Summary & quick actions</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="classes">
+          <span class="sidebar-link-label">My classes</span>
+          <span class="sidebar-link-hint">Assigned classes & subjects</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="scores">
+          <span class="sidebar-link-label">Enter scores</span>
+          <span class="sidebar-link-hint">Record assessment results</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="students">
+          <span class="sidebar-link-label">Students</span>
+          <span class="sidebar-link-hint">View student lists</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="profile">
+          <span class="sidebar-link-label">My profile</span>
+          <span class="sidebar-link-hint">Account details</span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <p class="sidebar-foot-text" id="sidebarTeacherEmail" style="margin-bottom:10px;"></p>
+        <button id="logoutButton" class="button button-outline" type="button" style="width:100%;" hidden>Sign out</button>
+        <p class="sidebar-foot-text" style="margin-top:10px;">Signed-in actions are recorded by the system.</p>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <section class="dashboard">
+        <div class="dashboard-head">
+          <div>
+            <div class="eyebrow">Teaching workspace</div>
+            <h1 id="viewTitle">Overview</h1>
+            <p class="muted" id="viewDesc">Your classes, students, and tasks at a glance.</p>
+          </div>
+        </div>
+
+        <section class="view" data-view="overview">
+          <div class="overview-grid">
+            <div class="overview-stat"><span class="overview-num" id="ovClasses">0</span><span class="overview-label">Classes</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovStudents">0</span><span class="overview-label">Students</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovPending">0</span><span class="overview-label">Pending scores</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovTerm">—</span><span class="overview-label">Current term</span></div>
+          </div>
+          <section class="card">
+            <h2>Quick actions</h2>
+            <p class="muted">Common tasks for teachers. More features will be connected as the portal is configured.</p>
+            <div class="quick-actions">
+              <button type="button" class="button button-primary" data-go="scores">Enter scores</button>
+              <button type="button" class="button button-outline" data-go="classes">View my classes</button>
+              <button type="button" class="button button-outline" data-go="students">View students</button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Getting started</h2>
+            <ul class="simple-list">
+              <li>Confirm your assigned classes and subjects.</li>
+              <li>Enter assessment scores for the current term when available.</li>
+              <li>Review student lists before submitting results.</li>
+            </ul>
+          </section>
+        </section>
+
+        <section class="view" data-view="classes" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>My classes</h2><p class="muted">Classes and subjects assigned to you.</p></div>
+              <button id="refreshClassesBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <p id="classesMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Class</th><th>Subject</th><th>Students</th><th>Term</th></tr></thead>
+                <tbody id="classesRows"><tr><td colspan="4" class="muted">No classes assigned yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="scores" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Enter scores</h2><p class="muted">Select a class, subject, and term to record or update scores. Save stores scores as unpublished until results are released by admin.</p></div>
+            </div>
+            <div class="form-grid" style="max-width:760px;">
+              <label>Class<select id="scoreClass"><option value="">Select class</option></select></label>
+              <label>Subject<select id="scoreSubject"><option value="">Select subject</option></select></label>
+              <label>Term<select id="scoreTerm"><option value="">Select term</option></select></label>
+            </div>
+            <p id="scoresMessage" class="message" role="status"></p>
+            <div class="table-wrap" style="margin-top:14px;">
+              <table>
+                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Total</th></tr></thead>
+                <tbody id="scoresRows"><tr><td colspan="5" class="muted">Select a class and subject to load students.</td></tr></tbody>
+              </table>
+            </div>
+            <div class="form-actions" style="margin-top:14px;">
+              <button id="saveScoresBtn" class="button button-primary" type="button" disabled>Save scores</button>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="students" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Students</h2><p class="muted">View students in your assigned classes.</p></div>
+            </div>
+            <div class="toolbar">
+              <label class="search-field">Search
+                <input id="studentSearch" type="search" placeholder="Name or student ID">
+              </label>
+              <label class="filter-field">Class
+                <select id="studentClassFilter"><option value="all">All classes</option></select>
+              </label>
+            </div>
+            <p id="studentsMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Student ID</th><th>Class</th><th>Programme</th></tr></thead>
+                <tbody id="studentsRows"><tr><td colspan="4" class="muted">No students to show yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="profile" hidden>
+          <section class="card">
+            <h2>My profile</h2>
+            <p class="muted">Your teacher account details.</p>
+            <div class="detail-grid" id="profileDetails">
+              <div class="detail-item"><small>Email</small><div id="profileEmail">—</div></div>
+              <div class="detail-item"><small>Role</small><div id="profileRole">Teacher</div></div>
+              <div class="detail-item"><small>Status</small><div id="profileStatus">Active</div></div>
+            </div>
+          </section>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
