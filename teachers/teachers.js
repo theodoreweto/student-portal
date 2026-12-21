@@ -1,7 +1,7 @@
 (function () {
   'use strict';
-  var config = window.ATI_SUPABASE;
-  var client = config && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
+  var config = window.ATI_ADMISSIONS_SUPABASE_CONFIG || window.ATI_SUPABASE_CONFIG || window.ATI_SUPABASE || {};
+  var client = config.url && config.publishableKey && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
   var classes = [];
   var students = [];
 
