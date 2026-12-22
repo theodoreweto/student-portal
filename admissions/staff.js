@@ -899,7 +899,7 @@
   }
 
   // ---- Staff management (HOD/Teacher accounts) ----
-  var staffState = { teachers: [], hods: [], assignments: [], options: { classes:[], programmes:[], departments:[], terms:[] } };
+  var staffState = { teachers: [], hods: [], assignments: [], parents: [], parentLinks: [], options: { classes:[], programmes:[], departments:[], terms:[] } };
 
   async function loadStaff() {
     try {
@@ -907,6 +907,8 @@
       staffState.teachers = res.teachers || [];
       staffState.hods = res.hods || [];
       staffState.assignments = res.assignments || [];
+      staffState.parents = res.parents || [];
+      staffState.parentLinks = res.parent_links || [];
       staffState.options = res.options || { classes:[], programmes:[], departments:[], terms:[] };
       renderStaff();
       setMessage('staffMessage', '', false);
@@ -966,6 +968,49 @@
     }
     renderAssignments();
     fillTeacherSelect();
+    renderParents();
+  }
+
+  function renderParents() {
+    var body = $('parentRows');
+    var sel = $('linkParentSelect');
+    if (sel) {
+      sel.innerHTML = '<option value="">Select parent</option>' + staffState.parents.map(function(p){
+        return '<option value="'+escapeHtml(p.user_id)+'">'+escapeHtml(p.full_name || p.email || 'Parent')+(p.email?' ('+escapeHtml(p.email)+')':'')+'</option>';
+      }).join('');
+    }
+    if (!body) return;
+    if (!staffState.parents.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No parent accounts yet.</td></tr>'; return; }
+    body.innerHTML = staffState.parents.map(function(p){
+      var active = p.is_active !== false;
+      var links = staffState.parentLinks.filter(function(l){ return l.parent_user_id === p.user_id && l.is_active !== false; });
+      var linksHtml = links.length ? links.map(function(l){
+        var s = l.student || {};
+        var label = (s.full_name || 'Student') + (s.student_id ? ' ('+s.student_id+')' : '') + (l.relationship ? ' - '+l.relationship : '');
+        return '<div style="margin:2px 0;">'+escapeHtml(label)+' <button type="button" class="button button-outline btn-sm" data-unlink-parent="'+escapeHtml(l.id)+'" style="padding:2px 6px;min-height:0;">Unlink</button></div>';
+      }).join('') : '<span class="muted">No linked students</span>';
+      return '<tr><td>'+escapeHtml(p.full_name||'—')+'</td><td>'+escapeHtml(p.email||'—')+'</td><td>'+escapeHtml(p.phone||'—')+'</td><td style="font-size:12px;">'+linksHtml+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td><button class="button button-outline btn-sm" data-parent-toggle="'+escapeHtml(p.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+    }).join('');
+
+    body.querySelectorAll('[data-parent-toggle]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        btn.disabled = true;
+        try {
+          await invokeStaffAction('set_parent_status', { user_id: btn.getAttribute('data-parent-toggle'), is_active: btn.getAttribute('data-active') !== '1' });
+          await loadStaff(); showToast('Parent status updated.');
+        } catch(e){ console.error(e); showToast(e.message || 'Could not update parent.'); btn.disabled=false; }
+      });
+    });
+    body.querySelectorAll('[data-unlink-parent]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        if (!confirm('Unlink this student from the parent account?')) return;
+        btn.disabled = true;
+        try {
+          await invokeStaffAction('unlink_parent_student', { link_id: btn.getAttribute('data-unlink-parent') });
+          await loadStaff(); showToast('Student unlinked.');
+        } catch(e){ console.error(e); showToast(e.message || 'Could not unlink student.'); btn.disabled=false; }
+      });
+    });
   }
 
   function renderAssignments() {
@@ -1149,6 +1194,46 @@
     finally { if (btn) btn.disabled = false; }
   }
 
+  async function handleCreateParent(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('createParentMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('create_parent_account', {
+        full_name: $('parentFullName').value.trim(),
+        email: $('parentEmail').value.trim(),
+        phone: $('parentPhone') ? $('parentPhone').value.trim() : '',
+        is_active: $('parentStatus') ? $('parentStatus').value !== 'inactive' : true,
+        password: $('parentPassword').value
+      });
+      e.target.reset();
+      setMessage('createParentMessage','Parent account created.',false);
+      showToast('Parent account created.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('createParentMessage', err.message || 'Could not create parent account.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function handleLinkParentStudent(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('linkParentMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      var res = await invokeStaffAction('link_parent_student', {
+        parent_user_id: $('linkParentSelect').value,
+        student_id: $('linkStudentId').value.trim(),
+        relationship: $('linkRelationship') ? $('linkRelationship').value.trim() : ''
+      });
+      $('linkStudentId').value = ''; if ($('linkRelationship')) $('linkRelationship').value = '';
+      setMessage('linkParentMessage','Student linked' + (res && res.student_name ? ': '+res.student_name : '.') , false);
+      showToast('Student linked to parent.');
+      await loadStaff();
+    } catch(err) { console.error(err); setMessage('linkParentMessage', err.message || 'Could not link student.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
 
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -1161,6 +1246,8 @@
     var hodForm = $('createHodForm'); if (hodForm) hodForm.addEventListener('submit', handleCreateHod);
     var teacherForm = $('createTeacherForm'); if (teacherForm) teacherForm.addEventListener('submit', handleCreateTeacher);
     var assignForm = $('assignTeacherForm'); if (assignForm) assignForm.addEventListener('submit', handleAddAssignment);
+    var parentForm = $('createParentForm'); if (parentForm) parentForm.addEventListener('submit', handleCreateParent);
+    var linkParentForm = $('linkParentStudentForm'); if (linkParentForm) linkParentForm.addEventListener('submit', handleLinkParentStudent);
     var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
     var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ resetHodForm(); openHodForm('create', null); });
     var openAddTeacherBtn = $('openAddTeacherBtn'); if (openAddTeacherBtn) openAddTeacherBtn.addEventListener('click', function(){ resetTeacherForm(); openTeacherForm('create', null); });

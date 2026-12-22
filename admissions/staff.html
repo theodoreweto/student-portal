@@ -280,6 +280,49 @@
               </table>
             </div>
           </section>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <div>
+                <h2>Parent / guardian accounts</h2>
+                <p class="muted" style="margin:4px 0 0;">Create parent accounts and link them to students. Parents can only view published results.</p>
+              </div>
+            </div>
+            <form id="createParentForm">
+              <div class="detail-grid">
+                <label>Full name<input id="parentFullName" type="text" required></label>
+                <label>Email<input id="parentEmail" type="email" required></label>
+                <label>Phone number (optional)<input id="parentPhone" type="tel"></label>
+                <label>Account status<select id="parentStatus"><option value="active" selected>Active</option><option value="inactive">Inactive</option></select></label>
+                <label>Temporary password
+                  <div class="password-wrap">
+                    <input id="parentPassword" type="password" required minlength="8">
+                    <button type="button" class="password-toggle" data-toggle-password="parentPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                  </div>
+                </label>
+              </div>
+              <div style="margin-top:10px;"><button class="button button-primary" type="submit">Create parent account</button></div>
+              <p id="createParentMessage" class="message" role="status"></p>
+            </form>
+
+            <form id="linkParentStudentForm" style="margin-top:16px;">
+              <h3 style="margin:0 0 8px;font-size:15px;color:#172b4d;">Link parent to student</h3>
+              <div class="detail-grid">
+                <label>Parent account<select id="linkParentSelect" required><option value="">Select parent</option></select></label>
+                <label>Student ID<input id="linkStudentId" type="text" placeholder="e.g. ATI-2026-0001" required></label>
+                <label>Relationship (optional)<input id="linkRelationship" type="text" placeholder="e.g. Mother / Guardian"></label>
+              </div>
+              <div style="margin-top:10px;"><button class="button button-outline" type="submit">Link student</button></div>
+              <p id="linkParentMessage" class="message" role="status"></p>
+            </form>
+
+            <div class="table-wrap" style="margin-top:12px;">
+              <table>
+                <thead><tr><th>Parent</th><th>Email</th><th>Phone</th><th>Linked students</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="parentRows"><tr><td colspan="6" class="muted">No parent accounts yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
         </section>
       </div>
     </main>

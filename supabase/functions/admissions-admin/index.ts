@@ -881,7 +881,7 @@ Deno.serve(async (request: Request) => {
     for (const a of (assigns || []) as any[]) { if (a.term_name) termSet.add(String(a.term_name).trim()); }
 
     return jsonResponse({
-      teachers: teachers || [], hods: hods || [], assignments: assigns || [],
+      teachers: teachers || [], hods: hods || [], assignments: assigns || [], parents, parent_links: parentLinks,
       options: {
         classes: [...classesSet].filter(Boolean).sort(),
         programmes: [...programmesSet].filter(Boolean).sort(),
@@ -1002,6 +1002,63 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ ok: true }, 200, headers);
   }
 
+
+  if (body.action === "create_parent_account") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const fullName = optionalText(body.full_name, 200);
+    const email = optionalText(body.email, 254)?.toLowerCase();
+    const phone = optionalText(body.phone, 40);
+    const isActive = body.is_active === false ? false : true;
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!fullName || !email) return jsonResponse({ error: "Full name and email are required." }, 400, headers);
+    if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address." }, 400, headers);
+    if (password.length < 8) return jsonResponse({ error: "Password must be at least 8 characters." }, 400, headers);
+    const { data: dupEmail } = await adminClient.from("parents").select("user_id").ilike("email", email).maybeSingle();
+    if (dupEmail) return jsonResponse({ error: "This email address is already assigned to a parent account." }, 409, headers);
+    const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "parent", phone: phone || "" } });
+    if (cErr || !created?.user) { console.error("create_parent_account auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create parent account." }, 400, headers); }
+    const { error: iErr } = await adminClient.from("parents").upsert({ user_id: created.user.id, full_name: fullName, email, phone: phone || null, is_active: isActive, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (iErr) { console.error(iErr.message); return jsonResponse({ error: "Parent auth account created but profile save failed: " + iErr.message }, 500, headers); }
+    return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
+  }
+
+  if (body.action === "set_parent_status") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    const isActive = Boolean(body.is_active);
+    if (!isUuid(userId)) return jsonResponse({ error: "Valid user ID is required." }, 400, headers);
+    const { error } = await adminClient.from("parents").update({ is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update parent status." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "link_parent_student") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const parentUserId = typeof body.parent_user_id === "string" ? body.parent_user_id : "";
+    const studentId = optionalText(body.student_id, 80);
+    const relationship = optionalText(body.relationship, 80);
+    if (!isUuid(parentUserId) || !studentId) return jsonResponse({ error: "Parent and Student ID are required." }, 400, headers);
+    const { data: parent } = await adminClient.from("parents").select("user_id,is_active").eq("user_id", parentUserId).maybeSingle();
+    if (!parent) return jsonResponse({ error: "Parent account was not found." }, 404, headers);
+    const { data: student } = await adminClient.from("student_profiles").select("user_id, student_id, full_name").eq("student_id", studentId).is("deleted_at", null).maybeSingle();
+    if (!student) return jsonResponse({ error: "Student not found for that Student ID." }, 404, headers);
+    const { error } = await adminClient.from("parent_student_links").upsert({ parent_user_id: parentUserId, student_user_id: student.user_id, relationship: relationship || null, is_active: true, updated_at: new Date().toISOString() }, { onConflict: "parent_user_id,student_user_id" });
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not link parent to student." }, 500, headers); }
+    return jsonResponse({ ok: true, student_name: student.full_name }, 200, headers);
+  }
+
+  if (body.action === "unlink_parent_student") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const linkId = typeof body.link_id === "string" ? body.link_id : "";
+    if (!isUuid(linkId)) return jsonResponse({ error: "A valid link ID is required." }, 400, headers);
+    const { error } = await adminClient.from("parent_student_links").update({ is_active: false, updated_at: new Date().toISOString() }).eq("id", linkId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not unlink student." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
   if (body.action === "remove_teacher_assignment" || body.action === "end_teacher_assignment") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);

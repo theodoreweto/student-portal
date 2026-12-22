@@ -1,0 +1,163 @@
+(function () {
+  'use strict';
+  var config = window.ATI_ADMISSIONS_SUPABASE_CONFIG || window.ATI_SUPABASE_CONFIG || window.ATI_SUPABASE || {};
+  var client = config.url && config.publishableKey && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
+  var students = [];
+
+  function $(id) { return document.getElementById(id); }
+  function escapeHtml(v) { return String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function setMsg(id, text, isError) { var el=$(id); if(!el) return; el.textContent=text||''; el.classList.toggle('error', !!isError); }
+  function toast(msg) { var el=$('toast'); if(!el) return; el.textContent=msg; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(function(){ el.classList.remove('show'); }, 2800); }
+
+  function initPasswordToggles(root) {
+    (root || document).querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+      if (btn._pwBound) return; btn._pwBound = true;
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-toggle-password');
+        var input = id ? document.getElementById(id) : btn.parentElement && btn.parentElement.querySelector('input');
+        if (!input) return;
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+    });
+  }
+
+  async function invoke(action, payload) {
+    var result = await client.functions.invoke('parents-admin', { body: Object.assign({ action: action }, payload || {}) });
+    if (result.error) {
+      var detail = result.data && result.data.error;
+      if (!detail && result.error.context && typeof result.error.context.json === 'function') {
+        try { var b = await result.error.context.json(); detail = b && b.error; } catch (e) {}
+      }
+      throw new Error(detail || result.error.message || 'Request failed.');
+    }
+    if (result.data && result.data.error) throw new Error(result.data.error);
+    return result.data;
+  }
+
+  function showLogin() {
+    $('loginPanel').hidden = false;
+    $('dashboardPanel').hidden = true;
+    $('logoutButton').hidden = true;
+    $('userIdentity').hidden = true;
+  }
+  function showDashboard() {
+    $('loginPanel').hidden = true;
+    $('dashboardPanel').hidden = false;
+    $('logoutButton').hidden = false;
+  }
+
+  async function loadDashboard() {
+    setMsg('dashboardMessage', 'Loading…', false);
+    try {
+      var res = await invoke('dashboard', {});
+      var parent = res.parent || {};
+      students = res.students || [];
+      $('userIdentity').textContent = parent.full_name || parent.email || 'Parent';
+      $('userIdentity').hidden = false;
+      var sel = $('studentSelect');
+      sel.innerHTML = '<option value="">Select a student</option>' + students.map(function(s){
+        var label = (s.full_name || 'Student') + (s.student_id ? ' ('+s.student_id+')' : '') + (s.form ? ' - '+s.form : '');
+        return '<option value="'+escapeHtml(s.user_id)+'">'+escapeHtml(label)+'</option>';
+      }).join('');
+      $('studentSummary').textContent = students.length ? 'You have access to ' + students.length + ' linked student(s).' : 'No linked students yet. Contact the school administrator.';
+      setMsg('dashboardMessage', '', false);
+      if (students.length === 1) { sel.value = students[0].user_id; loadResults(); }
+    } catch (e) {
+      console.error(e);
+      setMsg('dashboardMessage', e.message || 'Could not load dashboard.', true);
+    }
+  }
+
+  function renderStudentSummary(student) {
+    if (!student) { $('studentSummary').textContent = ''; return; }
+    var bits = [student.full_name, student.student_id, student.form, student.programme, student.department].filter(Boolean);
+    $('studentSummary').innerHTML = '<strong>'+escapeHtml(student.full_name||'Student')+'</strong>' +
+      '<div class="muted" style="margin-top:4px;">' + escapeHtml([student.student_id, student.form, student.programme, student.department].filter(Boolean).join(' • ') || 'No profile details') + '</div>' +
+      (student.relationship ? '<div class="muted" style="margin-top:4px;">Relationship: '+escapeHtml(student.relationship)+'</div>' : '');
+  }
+
+  async function loadResults() {
+    var studentId = $('studentSelect').value;
+    var student = students.find(function(s){ return s.user_id === studentId; });
+    renderStudentSummary(student);
+    if (!studentId) { $('resultsContainer').innerHTML = '<span class="muted">Select a student to load published results.</span>'; return; }
+    $('resultsContainer').innerHTML = '<span class="muted">Loading published results…</span>';
+    try {
+      var res = await invoke('get_student_results', { student_user_id: studentId });
+      var terms = res.terms || [];
+      if (!terms.length) { $('resultsContainer').innerHTML = '<p class="muted">No published results are available for this student yet.</p>'; return; }
+      $('resultsContainer').innerHTML = terms.map(function(term){
+        var rows = term.rows || [];
+        var avg = rows.length ? (rows.reduce(function(sum,r){ return sum + (Number(r.score)||0); },0) / rows.length) : 0;
+        return '<div class="term-block">' +
+          '<div class="term-head"><div><h3 style="margin:0;color:#172b4d;font-size:16px;">'+escapeHtml(term.term_name || 'Term')+'</h3>' +
+          '<div class="muted" style="margin-top:4px;">'+rows.length+' published subject(s) • Average: '+avg.toFixed(1)+'</div></div>' +
+          '<span class="status-chip published">Published</span></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Class score (30)</th><th>Exam score (70)</th><th>Total (100)</th><th>Grade</th><th>Remark</th></tr></thead><tbody>' +
+          rows.map(function(r){
+            return '<tr><td>'+escapeHtml(r.subject||'')+'</td><td>'+escapeHtml(r.assessment_score == null ? '—' : r.assessment_score)+'</td><td>'+escapeHtml(r.examination_score == null ? '—' : r.examination_score)+'</td><td>'+(r.score==null?'—':escapeHtml(String(r.score)))+'</td><td>'+(r.grade_code?'<span class="grade-pill">'+escapeHtml(r.grade_code)+'</span>':'—')+'</td><td>'+escapeHtml(r.remark||'—')+'</td></tr>';
+          }).join('') + '</tbody></table></div></div>';
+      }).join('');
+    } catch (e) {
+      console.error(e);
+      $('resultsContainer').innerHTML = '<p class="message error">'+escapeHtml(e.message || 'Could not load results.')+'</p>';
+    }
+  }
+
+  async function restoreSession() {
+    if (!client) { setMsg('loginError','Portal is not configured.', true); return; }
+    var { data } = await client.auth.getSession();
+    var session = data && data.session;
+    if (!session) { showLogin(); return; }
+    try {
+      await invoke('dashboard', {});
+      showDashboard();
+      await loadDashboard();
+    } catch (e) {
+      console.warn(e);
+      await client.auth.signOut();
+      showLogin();
+    }
+  }
+
+  async function signIn(e) {
+    e.preventDefault();
+    if (!client) { setMsg('loginError','Portal is not configured.', true); return; }
+    var btn = $('loginButton'); btn.disabled = true; setMsg('loginError','',false);
+    try {
+      var email = $('loginEmail').value.trim();
+      var password = $('loginPassword').value;
+      var { error } = await client.auth.signInWithPassword({ email: email, password: password });
+      if (error) throw error;
+      // verify role
+      await invoke('dashboard', {});
+      showDashboard();
+      await loadDashboard();
+      $('loginForm').reset();
+    } catch (err) {
+      console.error(err);
+      try { await client.auth.signOut(); } catch (_) {}
+      setMsg('loginError', err.message || 'Could not sign in.', true);
+      showLogin();
+    } finally { btn.disabled = false; }
+  }
+
+  async function signOut() {
+    try { await client.auth.signOut(); } catch (e) {}
+    showLogin();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+ 
+    initPasswordToggles(document);
+    $('loginForm').addEventListener('submit', signIn);
+    $('logoutButton').addEventListener('click', signOut);
+    $('refreshBtn').addEventListener('click', loadDashboard);
+    $('studentSelect').addEventListener('change', loadResults);
+    restoreSession();
+  });
+})();

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b4d">
+  <title>Parent Portal | Anlo Technical Institute</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="parent.css?v=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="parent.js?v=1" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="../ati-logo.jpeg" alt="">
+      <span>Anlo Technical Institute<small>Parent Portal</small></span>
+    </div>
+    <div class="topbar-actions">
+      <span id="userIdentity" class="staff-identity" hidden></span>
+      <button id="logoutButton" class="button button-outline" type="button" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <section id="loginPanel" class="login-panel">
+    <div class="eyebrow">Parent / guardian access</div>
+    <h1>View published results</h1>
+    <p class="muted">Sign in to view published results for students linked to your account. Draft or unpublished results are not shown.</p>
+    <form id="loginForm">
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" autocomplete="username" required>
+      <label for="loginPassword">Password</label>
+      <div class="password-wrap">
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
+      <p id="loginError" class="message error" role="alert"></p>
+      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+    </form>
+    <p class="security-note">Only published results are available to parents/guardians.</p>
+  </section>
+
+  <main id="dashboardPanel" class="page" hidden>
+    <div class="page-heading">
+      <div>
+        <div class="eyebrow">Parent workspace</div>
+        <h1>Student results</h1>
+        <p class="muted">Select a linked student to view published term results.</p>
+      </div>
+      <button id="refreshBtn" class="button button-outline" type="button">Refresh</button>
+    </div>
+
+    <section class="card">
+      <div class="card-heading">
+        <div>
+          <h2>Linked students</h2>
+          <p class="muted">Students connected to your parent/guardian account.</p>
+        </div>
+      </div>
+      <div class="form-grid" style="max-width:760px;">
+        <label>Student
+          <select id="studentSelect"><option value="">Select a student</option></select>
+        </label>
+      </div>
+      <div id="studentSummary" class="muted" style="margin-top:10px;"></div>
+      <p id="dashboardMessage" class="message" role="status"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-heading">
+        <div>
+          <h2>Published results</h2>
+          <p class="muted">Only results published by the school are displayed.</p>
+        </div>
+      </div>
+      <div id="resultsContainer" class="muted">Select a student to load published results.</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
