@@ -31,6 +31,8 @@
   --row-hover: #eef2f6;
   --overlay: rgba(10,20,30,0.45);
   --shadow: 0 1px 2px rgba(0,0,0,0.05);
+  --header-h: 76px;
+  --sidebar-w: 272px;
 }
 [data-theme="dark"] {
   --bg: #0a1118;
@@ -67,8 +69,8 @@
   --shadow: 0 1px 2px rgba(0,0,0,0.35);
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--header-h) + 12px)}
+body{padding-top:var(--header-h);font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 :focus-visible{outline:3px solid var(--navy-2);outline-offset:3px}
 
 /* visually hidden for accessibility */
@@ -109,7 +111,7 @@ input#loginPassword{letter-spacing:normal;text-align:left;font-weight:400}
 .login-card .btn-primary:active{background:var(--navy-2)}
 
 /* TOPBAR */
-.topbar{position:sticky;top:0;z-index:30;background:var(--topbar);color:#fff;display:flex;align-items:center;gap:4px;padding:8px
+.topbar{position:fixed;top:0;left:0;right:0;z-index:60;height:var(--header-h);background:var(--topbar);color:#fff;display:flex;align-items:center;gap:4px;padding:8px
 10px}
 .topbar-actions{display:flex;align-items:center;gap:2px}
 .icon-btn,.hamburger{background:transparent;border:0;color:#fff;width:42px;height:42px;border-radius:9px;display:grid;place-items:center;cursor:pointer;position:relative;flex-shrink:0;-webkit-tap-highlight-color:transparent}
@@ -126,7 +128,7 @@ small{display:block;font-size:10px;font-weight:500;opacity:0.6;letter-spacing:0.
 12px;border-bottom:1px solid var(--line);display:none}
 .role-banner.show{display:block}
 /* SIDEBAR */
-.sidebar{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:84vw;background:var(--sidebar);color:var(--sidebar-text);transform:translateX(-102%);transition:transform
+.sidebar{position:fixed;top:var(--header-h);bottom:0;left:0;width:var(--sidebar-w);max-width:84vw;background:var(--sidebar);color:var(--sidebar-text);transform:translateX(-102%);transition:transform
 0.24s ease;z-index:50;display:flex;flex-direction:column;box-shadow:6px 0 28px
 rgba(0,0,0,0.28)}
 .sidebar.open{transform:translateX(0)}
@@ -158,7 +160,7 @@ rgba(255,255,255,0.07);font-size:11px;color:var(--sidebar-muted)}
 a{color:var(--sidebar-muted);text-decoration:none;font-weight:600;padding:4px
 6px;border-radius:5px;cursor:pointer}
 .sidebar-foot a:active{background:rgba(255,255,255,0.06)}
-.overlay{position:fixed;inset:0;background:var(--overlay);opacity:0;pointer-events:none;transition:opacity
+.overlay{position:fixed;top:var(--header-h);left:0;right:0;bottom:0;background:var(--overlay);opacity:0;pointer-events:none;transition:opacity
 0.2s;z-index:40}
 .overlay.show{opacity:1;pointer-events:auto}
 
@@ -224,7 +226,7 @@ collapse;font-size: 11px;text-align: center;}
 .timetable-table th, .timetable-table td {padding: 10px 6px;border: 1px solid
 var(--line);vertical-align: top;}
 .timetable-table th {background: var(--chip);font-weight: 700;color:
-var(--heading);font-size: 12px;position: sticky;top: 0;z-index: 10;}
+var(--heading);font-size: 12px;position: sticky;top: var(--header-h);z-index: 10;}
 .timetable-table .time-col {font-size: 10px;font-weight: 700;color:
 var(--heading);background: var(--surface-2);white-space: nowrap;position:
 sticky;left: 0;z-index: 9;}
@@ -250,7 +252,7 @@ var(--warning);font-weight: 600;font-style: italic;vertical-align: middle;}
 
 @media print{
   @page{size:landscape;margin:12mm}
-  body{background:#fff!important;color:#111!important}
+  body{background:#fff!important;color:#111!important;padding-top:0!important}
   .topbar,.sidebar,.overlay,.role-banner,.global-back-container,.toast,.page-loader,.timetable-actions,.timetable-export-note,.timetable-scroll-hint{display:none!important}
   #appShell{display:block!important}
   .main{width:100%;max-width:none;margin:0;padding:0;background:#fff!important}
@@ -331,7 +333,7 @@ var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:ba
 .ann-read-more{display:inline-block;font-size:11.5px;font-weight:700;color:var(--navy);margin-top:6px}
 
 /* ---------- GLOBAL CIRCULAR BACK BUTTON ---------- */
-.global-back-container {position: sticky;top: 58px;z-index: 20;margin-bottom:
+.global-back-container {position: sticky;top: var(--header-h);z-index: 20;margin-bottom:
 12px;display: flex;padding-top: 2px;}
 .global-back-btn {width: 44px;height: 44px;background: var(--surface);border:
 1.5px solid var(--line);border-radius: 50%;display: flex;align-items:
@@ -559,8 +561,7 @@ ease;z-index:300;pointer-events:none;max-width:86vw;text-align:center}
 @media (min-width:720px){
 body{background:#dde4ec}
 [data-theme="dark"] body{background:#060b12}
-.main{background:var(--bg);min-height:100vh}
-.topbar{max-width:500px;margin:0 auto}
+.main{background:var(--bg);min-height:calc(100vh - var(--header-h))}
 }
 @media (max-width:380px){
 .tiles{gap:7px}
@@ -802,7 +803,6 @@ body{background:#dde4ec}
 .dashboard-wide .main{max-width:1200px}
 @media(min-width:720px){
   .dashboard-wide .main{padding:26px 30px 56px}
-  .dashboard-wide .topbar{max-width:1200px;padding-right:24px;padding-left:24px}
 }
 @media(max-width:900px){
   .dh-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -821,8 +821,8 @@ body{background:#dde4ec}
   .sidebar{transform:translateX(0);max-width:none;box-shadow:none}
   .hamburger{display:none}
   .overlay{display:none}
-  .topbar{max-width:none;margin-left:280px;padding-right:24px;padding-left:24px}
-  .main{max-width:1280px;margin-left:280px;margin-right:auto;padding:26px 30px 56px}
+  .topbar{padding-right:24px;padding-left:calc(var(--sidebar-w) + 24px)}
+  .main{max-width:1280px;margin-left:var(--sidebar-w);margin-right:auto;padding:26px 30px 56px}
 }
 
 .profile-edit-card{max-width:760px;padding:24px}

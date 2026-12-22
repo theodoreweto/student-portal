@@ -10,13 +10,15 @@
   --blue-soft: #edf3fa;
   --success: #16794b;
   --danger: #b42318;
+  --header-h: 76px;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+html { scroll-padding-top: calc(var(--header-h) + 12px); }
+body { margin: 0; min-height: 100vh; padding-top: var(--header-h); background: var(--page); color: var(--text); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
-.topbar { min-height: 76px; padding: 12px clamp(18px, 4vw, 56px); display: flex; align-items: center; justify-content: space-between; gap: 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: var(--header-h); min-height: var(--header-h); padding: 12px clamp(18px, 4vw, 56px); display: flex; align-items: center; justify-content: space-between; gap: 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 12px; color: var(--navy); font-weight: 800; }
 .brand img { width: 42px; height: 42px; object-fit: contain; }
 .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
