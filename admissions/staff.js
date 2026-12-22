@@ -831,12 +831,40 @@
     'new-application': ['New application', 'Record full application details. You can enroll from Applications after acceptance.']
   };
 
+  var SIDEBAR_STATE_KEY = 'atiAdminSidebarGroups';
+  var collapsedSidebarGroups = {};
+  try { collapsedSidebarGroups = JSON.parse(localStorage.getItem(SIDEBAR_STATE_KEY) || '{}') || {}; } catch (e) { collapsedSidebarGroups = {}; }
+  function saveSidebarGroups() {
+    try { localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(collapsedSidebarGroups)); } catch (e) {}
+  }
+  function applySidebarGroups() {
+    document.querySelectorAll('[data-sidebar-group]').forEach(function (group) {
+      var key = group.getAttribute('data-sidebar-group');
+      var collapsed = !!collapsedSidebarGroups[key];
+      group.classList.toggle('is-collapsed', collapsed);
+      var toggle = group.querySelector('.sidebar-group-toggle');
+      if (toggle) toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  }
+  function ensureSidebarGroupVisible(viewId) {
+    var link = document.querySelector('[data-admin-nav="' + viewId + '"]');
+    var group = link && link.closest('[data-sidebar-group]');
+    if (group && collapsedSidebarGroups[group.getAttribute('data-sidebar-group')]) {
+      collapsedSidebarGroups[group.getAttribute('data-sidebar-group')] = false;
+      applySidebarGroups();
+      saveSidebarGroups();
+    }
+  }
+
   function setAdminView(viewId) {
+    ensureSidebarGroupVisible(viewId);
     document.querySelectorAll('[data-admin-view]').forEach(function (v) {
       v.hidden = v.getAttribute('data-admin-view') !== viewId;
     });
     document.querySelectorAll('[data-admin-nav]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-admin-nav') === viewId);
+      var active = btn.getAttribute('data-admin-nav') === viewId;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
     });
     var meta = ADMIN_VIEW_META[viewId] || ADMIN_VIEW_META.dashboard;
     var title = $('adminViewTitle'); var desc = $('adminViewDesc');
@@ -1867,6 +1895,16 @@
         setAdminView(btn.getAttribute('data-admin-nav'));
       });
     });
+    document.querySelectorAll('[data-sidebar-group]').forEach(function (group) {
+      var toggle = group.querySelector('.sidebar-group-toggle');
+      if (toggle) toggle.addEventListener('click', function () {
+        var key = group.getAttribute('data-sidebar-group');
+        collapsedSidebarGroups[key] = !collapsedSidebarGroups[key];
+        applySidebarGroups();
+        saveSidebarGroups();
+      });
+    });
+    applySidebarGroups();
     var copyBtn = $('copyStudentCredentialsButton');
     if (copyBtn) copyBtn.addEventListener('click', copyCredentials);
     var credDialog = $('enrollmentCredentialsDialog');

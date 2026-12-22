@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612221430">
+  <link rel="stylesheet" href="staff.css?v=202612221500">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
-  <script src="staff.js?v=202612101600" defer></script>
+  <script src="staff.js?v=202612221500" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,79 +48,126 @@
   <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" hidden></div>
   <div class="admin-layout" id="dashboardPanel" hidden>
     <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
-      <div class="sidebar-title">Admin portal</div>
-      <p class="sidebar-subtitle">Admissions</p>
-      <nav class="sidebar-nav">
-        <div class="sidebar-group-label">Core administration</div>
-        <button type="button" class="sidebar-link active" data-admin-nav="dashboard">
-          <span class="sidebar-link-label">Dashboard</span>
-          <span class="sidebar-link-hint">Live database overview</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="hods">
-          <span class="sidebar-link-label">HOD Management</span>
-          <span class="sidebar-link-hint">Create, assign &amp; manage</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="teacher-approvals">
-          <span class="sidebar-link-label">Teacher Approvals<span id="badgeTeacherApprovals" class="sidebar-badge" hidden></span></span>
-          <span class="sidebar-link-hint">HOD-submitted requests</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="teachers">
-          <span class="sidebar-link-label">Teachers</span>
-          <span class="sidebar-link-hint">Active &amp; inactive accounts</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="hod-submissions">
-          <span class="sidebar-link-label">HOD Result Submissions<span id="badgePendingSubmissions" class="sidebar-badge" hidden></span></span>
-          <span class="sidebar-link-hint">Review &amp; decide</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="pending-results">
-          <span class="sidebar-link-label">Pending Result Approvals</span>
-          <span class="sidebar-link-hint">Awaiting your decision</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="approved-results">
-          <span class="sidebar-link-label">Approved Results</span>
-          <span class="sidebar-link-hint">Awaiting publication</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="rejected-results">
-          <span class="sidebar-link-label">Rejected Results</span>
-          <span class="sidebar-link-hint">Returned with reasons</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="published-results">
-          <span class="sidebar-link-label">Published Results</span>
-          <span class="sidebar-link-hint">Officially released</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="approval-history">
-          <span class="sidebar-link-label">Approval History</span>
-          <span class="sidebar-link-hint">Full decision trail</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="notifications">
-          <span class="sidebar-link-label">Notifications<span id="badgeNotifications" class="sidebar-badge" hidden></span></span>
-          <span class="sidebar-link-hint">Requests &amp; result notices</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="account-settings">
-          <span class="sidebar-link-label">Account Settings</span>
-          <span class="sidebar-link-hint">Admin account security</span>
-        </button>
-        <div class="sidebar-group-label">Admissions &amp; records</div>
-        <button type="button" class="sidebar-link" data-admin-nav="student-requests">
-          <span class="sidebar-link-label">Student Requests</span>
-          <span class="sidebar-link-hint">HOD student submissions</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="applications">
-          <span class="sidebar-link-label">Applications</span>
-          <span class="sidebar-link-hint">Review applications</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="departments">
-          <span class="sidebar-link-label">Departments</span>
-          <span class="sidebar-link-hint">Programmes &amp; subjects</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="deleted-students">
-          <span class="sidebar-link-label">Deleted students</span>
-          <span class="sidebar-link-hint">Restore removed accounts</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="data-manager">
-          <span class="sidebar-link-label">Data &amp; recycle bin</span>
-          <span class="sidebar-link-hint">Edit, delete, recover</span>
-        </button>
+      <div class="sidebar-head">
+        <div class="sidebar-title">Administration</div>
+        <p class="sidebar-subtitle">Results &amp; admissions</p>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main menu">
+        <div class="sidebar-group" data-sidebar-group="overview">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="sidebarGroupOverview">
+            <span class="sidebar-group-label">Overview</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="sidebarGroupOverview">
+            <button type="button" class="sidebar-link active" data-admin-nav="dashboard" aria-current="page" title="Live database overview">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>
+              <span class="sidebar-link-label">Dashboard</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="notifications" title="Requests, decisions &amp; notices">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+              <span class="sidebar-link-label">Notifications</span>
+              <span id="badgeNotifications" class="sidebar-badge" hidden></span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="approval-history" title="Full decision trail">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+              <span class="sidebar-link-label">Approval History</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-sidebar-group="staff">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="sidebarGroupStaff">
+            <span class="sidebar-group-label">Staff &amp; access</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="sidebarGroupStaff">
+            <button type="button" class="sidebar-link" data-admin-nav="hods" title="Create, assign &amp; manage HOD accounts">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span class="sidebar-link-label">HOD Management</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="teacher-approvals" title="HOD-submitted teacher requests">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M16 11h6"/></svg>
+              <span class="sidebar-link-label">Teacher Approvals</span>
+              <span id="badgeTeacherApprovals" class="sidebar-badge" hidden></span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="teachers" title="Approved teacher accounts &amp; assignments">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span class="sidebar-link-label">Teachers</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-sidebar-group="results">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="sidebarGroupResults">
+            <span class="sidebar-group-label">Result approvals</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="sidebarGroupResults">
+            <button type="button" class="sidebar-link" data-admin-nav="hod-submissions" title="All HOD submissions with score review">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+              <span class="sidebar-link-label">HOD Result Submissions</span>
+              <span id="badgePendingSubmissions" class="sidebar-badge" hidden></span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="pending-results" title="Awaiting administrator decision">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span class="sidebar-link-label">Pending Result Approvals</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="approved-results" title="Approved and awaiting publication">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>
+              <span class="sidebar-link-label">Approved Results</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="rejected-results" title="Returned with mandatory reasons">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/></svg>
+              <span class="sidebar-link-label">Rejected Results</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="published-results" title="Officially released results">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span class="sidebar-link-label">Published Results</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-sidebar-group="admissions">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="sidebarGroupAdmissions">
+            <span class="sidebar-group-label">Admissions &amp; records</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="sidebarGroupAdmissions">
+            <button type="button" class="sidebar-link" data-admin-nav="student-requests" title="HOD-submitted student account requests">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+              <span class="sidebar-link-label">Student Requests</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="applications" title="Review applications &amp; enroll students">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+              <span class="sidebar-link-label">Applications</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="departments" title="Departments, programmes &amp; subjects">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01"/><path d="M15 10h.01"/></svg>
+              <span class="sidebar-link-label">Departments &amp; Subjects</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="deleted-students" title="Restore removed student accounts">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M12 10v7"/><path d="M9 14l3-3 3 3"/></svg>
+              <span class="sidebar-link-label">Deleted Students</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-sidebar-group="system">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="sidebarGroupSystem">
+            <span class="sidebar-group-label">System</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="sidebarGroupSystem">
+            <button type="button" class="sidebar-link" data-admin-nav="data-manager" title="Edit, delete &amp; recover records">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <span class="sidebar-link-label">Data &amp; Recycle Bin</span>
+            </button>
+            <button type="button" class="sidebar-link" data-admin-nav="account-settings" title="Admin account &amp; password security">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span class="sidebar-link-label">Account Settings</span>
+            </button>
+          </div>
+        </div>
       </nav>
       <div class="sidebar-foot">
         <p class="sidebar-foot-text" id="sidebarStaffEmail" style="margin-bottom:10px;"></p>
