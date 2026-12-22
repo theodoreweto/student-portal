@@ -60,17 +60,28 @@ Deno.serve(async (request: Request) => {
   const dept = String(hod.department || "").trim();
 
   async function getDeptAssignments() {
-    let q = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department");
+    let q = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, is_active");
     if (dept) q = q.eq("department", dept);
-    const { data, error } = await q.order("class_name", { ascending: true });
+    let { data, error } = await q.order("class_name", { ascending: true });
+    if (error) {
+      // backward compatibility before hardening migration
+      let q2 = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department");
+      if (dept) q2 = q2.eq("department", dept);
+      const fb = await q2.order("class_name", { ascending: true });
+      data = fb.data as any; error = fb.error as any;
+    }
     if (error) throw new Error(error.message);
-    let rows = data || [];
+    let rows = (data || []).filter((a: any) => a.is_active !== false);
     if (!rows.length && dept) {
       const { data: tRows } = await adminClient.from("teachers").select("user_id").eq("department", dept);
       const ids = (tRows || []).map((t: any) => t.user_id);
       if (ids.length) {
-        const { data: a2 } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department").in("teacher_user_id", ids);
-        rows = a2 || [];
+        let { data: a2, error: a2Err } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, is_active").in("teacher_user_id", ids);
+        if (a2Err) {
+          const fb2 = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department").in("teacher_user_id", ids);
+          a2 = fb2.data as any;
+        }
+        rows = (a2 || []).filter((a: any) => a.is_active !== false);
       }
     }
     return rows;

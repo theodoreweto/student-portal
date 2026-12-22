@@ -62,12 +62,22 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ teacher: { ...teacher, email: teacher.email || user.email || "" } }, 200, headers);
   }
 
-  if (action === "dashboard") {
-    const { data: assigns, error: aErr } = await adminClient
-      .from("teacher_class_assignments").select("id, class_name, subject, term_name")
+  async function getAssignments() {
+    let { data, error } = await adminClient
+      .from("teacher_class_assignments").select("id, class_name, subject, term_name, department, academic_year, is_active")
       .eq("teacher_user_id", user.id).order("class_name", { ascending: true });
-    if (aErr) { console.error(aErr.message); return jsonResponse({ error: "Could not load assignments." }, 500, headers); }
-    const assignments = assigns || [];
+    if (error) {
+      const fb = await adminClient
+        .from("teacher_class_assignments").select("id, class_name, subject, term_name, department")
+        .eq("teacher_user_id", user.id).order("class_name", { ascending: true });
+      data = fb.data as any; error = fb.error as any;
+    }
+    if (error) { console.error(error.message); return []; }
+    return (data || []).filter((a: any) => a.is_active !== false);
+  }
+
+  if (action === "dashboard") {
+    const assignments = await getAssignments();
     const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
 
     let students: any[] = [];
@@ -82,7 +92,7 @@ Deno.serve(async (request: Request) => {
     const countByClass: Record<string, number> = {};
     for (const s of students) countByClass[s.class_name] = (countByClass[s.class_name] || 0) + 1;
     const classes = assignments.map((a: any) => ({
-      class_name: a.class_name, subject: a.subject, term: a.term_name || "",
+      class_name: a.class_name, subject: a.subject, term: a.term_name || "", academic_year: a.academic_year || "", department: a.department || "",
       student_count: countByClass[a.class_name] || 0,
     }));
     const currentTerm = assignments.find((a: any) => a.term_name)?.term_name || null;
@@ -95,9 +105,8 @@ Deno.serve(async (request: Request) => {
   }
 
   async function assertAssignment(className: string, subject: string, termName: string) {
-    const { data: assign } = await adminClient.from("teacher_class_assignments").select("id")
-      .eq("teacher_user_id", user.id).eq("class_name", className).eq("subject", subject).eq("term_name", termName).maybeSingle();
-    return !!assign;
+    const assigns = await getAssignments();
+    return assigns.some((a: any) => String(a.class_name||'') === className && String(a.subject||'') === subject && String(a.term_name||'') === (termName || ''));
   }
 
   if (action === "list_scores") {
