@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612101500">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101500">
+  <link rel="stylesheet" href="hod.css?v=202612101600">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612101500" defer></script>
-  <script src="hod.js?v=202612101500" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
+  <script src="hod.js?v=202612101600" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -61,7 +61,7 @@
         </button>
         <button type="button" class="sidebar-link" data-nav="results">
           <span class="sidebar-link-label">Results review</span>
-          <span class="sidebar-link-hint">Review & publish scores</span>
+          <span class="sidebar-link-hint">Approve &amp; submit to admin</span>
         </button>
         <button type="button" class="sidebar-link" data-nav="students">
           <span class="sidebar-link-label">Students</span>
@@ -74,6 +74,10 @@
         <button type="button" class="sidebar-link" data-nav="data-manager">
           <span class="sidebar-link-label">Data &amp; recycle bin</span>
           <span class="sidebar-link-hint">Edit, delete, recover</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="notifications">
+          <span class="sidebar-link-label">Notifications</span>
+          <span class="sidebar-link-hint">Requests &amp; result decisions</span>
         </button>
       </nav>
       <div class="sidebar-foot">
@@ -175,7 +179,7 @@
         <section class="view" data-view="results" hidden>
           <section class="card">
             <div class="card-heading">
-              <div><h2>Results review</h2><p class="muted">Select a class, subject, and term to review scores. You can publish scores so students can see them.</p></div>
+              <div><h2>Results review</h2><p class="muted">Review teacher-submitted scores, approve them, and submit to the administrator for final approval and publication. HODs cannot publish results.</p></div>
             </div>
             <div class="form-grid" style="max-width:900px;">
               <label>Class<select id="resClass"><option value="">Select class</option></select></label>
@@ -187,7 +191,7 @@
               <button id="reviewResultsBtn" class="button button-outline" type="button" disabled>Mark under review</button>
               <button id="approveResultsBtn" class="button button-outline" type="button" disabled>Approve</button>
               <button id="rejectResultsBtn" class="button button-outline" type="button" disabled>Reject (with reason)</button>
-              <button id="publishResultsBtn" class="button button-outline" type="button" disabled>Publish approved</button>
+              <button id="submitResultsBtn" class="button button-primary" type="button" disabled>Submit approved to admin</button>
             </div>
             <label style="display:block;margin-top:10px;max-width:520px;">Rejection reason / review comment
               <input id="reviewComment" type="text" placeholder="Required when rejecting">
@@ -258,6 +262,17 @@
                 <tbody id="studentsRows"><tr><td colspan="6" class="muted">No students to show yet.</td></tr></tbody>
               </table>
             </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="notifications" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Notifications</h2><p class="muted">Teacher request decisions and result approval/rejection notices from the administrator.</p></div>
+              <button id="refreshHodNotificationsBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <p id="hodNotificationsMessage" class="message" role="status"></p>
+            <div id="hodNotificationsList" class="muted">No notifications yet.</div>
           </section>
         </section>
 

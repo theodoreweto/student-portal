@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612101500">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101500">
+  <link rel="stylesheet" href="staff.css?v=202612101600">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612101500" defer></script>
-  <script src="staff.js?v=202612101500" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
+  <script src="staff.js?v=202612101600" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -51,21 +51,71 @@
       <div class="sidebar-title">Admin portal</div>
       <p class="sidebar-subtitle">Admissions</p>
       <nav class="sidebar-nav">
-        <button type="button" class="sidebar-link active" data-admin-nav="applications">
+        <div class="sidebar-group-label">Core administration</div>
+        <button type="button" class="sidebar-link active" data-admin-nav="dashboard">
+          <span class="sidebar-link-label">Dashboard</span>
+          <span class="sidebar-link-hint">Live database overview</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="hods">
+          <span class="sidebar-link-label">HOD Management</span>
+          <span class="sidebar-link-hint">Create, assign &amp; manage</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="teacher-approvals">
+          <span class="sidebar-link-label">Teacher Approvals<span id="badgeTeacherApprovals" class="sidebar-badge" hidden></span></span>
+          <span class="sidebar-link-hint">HOD-submitted requests</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="teachers">
+          <span class="sidebar-link-label">Teachers</span>
+          <span class="sidebar-link-hint">Active &amp; inactive accounts</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="hod-submissions">
+          <span class="sidebar-link-label">HOD Result Submissions<span id="badgePendingSubmissions" class="sidebar-badge" hidden></span></span>
+          <span class="sidebar-link-hint">Review &amp; decide</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="pending-results">
+          <span class="sidebar-link-label">Pending Result Approvals</span>
+          <span class="sidebar-link-hint">Awaiting your decision</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="approved-results">
+          <span class="sidebar-link-label">Approved Results</span>
+          <span class="sidebar-link-hint">Awaiting publication</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="rejected-results">
+          <span class="sidebar-link-label">Rejected Results</span>
+          <span class="sidebar-link-hint">Returned with reasons</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="published-results">
+          <span class="sidebar-link-label">Published Results</span>
+          <span class="sidebar-link-hint">Officially released</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="approval-history">
+          <span class="sidebar-link-label">Approval History</span>
+          <span class="sidebar-link-hint">Full decision trail</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="notifications">
+          <span class="sidebar-link-label">Notifications<span id="badgeNotifications" class="sidebar-badge" hidden></span></span>
+          <span class="sidebar-link-hint">Requests &amp; result notices</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="account-settings">
+          <span class="sidebar-link-label">Account Settings</span>
+          <span class="sidebar-link-hint">Admin account security</span>
+        </button>
+        <div class="sidebar-group-label">Admissions &amp; records</div>
+        <button type="button" class="sidebar-link" data-admin-nav="student-requests">
+          <span class="sidebar-link-label">Student Requests</span>
+          <span class="sidebar-link-hint">HOD student submissions</span>
+        </button>
+        <button type="button" class="sidebar-link" data-admin-nav="applications">
           <span class="sidebar-link-label">Applications</span>
           <span class="sidebar-link-hint">Review applications</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="deleted-students">
-          <span class="sidebar-link-label">Deleted students</span>
-          <span class="sidebar-link-hint">Restore removed accounts</span>
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="departments">
           <span class="sidebar-link-label">Departments</span>
           <span class="sidebar-link-hint">Programmes &amp; subjects</span>
         </button>
-        <button type="button" class="sidebar-link" data-admin-nav="staff">
-          <span class="sidebar-link-label">Staff management</span>
-          <span class="sidebar-link-hint">Approve requests &amp; HODs</span>
+        <button type="button" class="sidebar-link" data-admin-nav="deleted-students">
+          <span class="sidebar-link-label">Deleted students</span>
+          <span class="sidebar-link-hint">Restore removed accounts</span>
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="data-manager">
           <span class="sidebar-link-label">Data &amp; recycle bin</span>
@@ -83,10 +133,89 @@
         <div class="page-heading admin-page-heading">
           <div>
             <div class="eyebrow">Admissions office</div>
-            <h1 id="adminViewTitle">Applications</h1>
-            <p class="muted" id="adminViewDesc">Review submitted applications and update their status. Student and teacher accounts are created from HOD requests after admin approval.</p>
+            <h1 id="adminViewTitle">Dashboard</h1>
+            <p class="muted" id="adminViewDesc">Live overview of HODs, teacher approvals, result submissions, and result publication.</p>
           </div>
         </div>
+
+        <!-- DASHBOARD -->
+        <section class="admin-view" id="adminViewDashboard" data-admin-view="dashboard">
+          <section class="card">
+            <div class="card-header"><div><h2>Live summary</h2><p class="muted">Counts come directly from the database.</p></div>
+              <button id="refreshDashboardBtn" class="button button-outline" type="button">Refresh</button></div>
+            <div id="adminStatsGrid" class="admin-stats-grid"><p class="muted">Loading statistics…</p></div>
+          </section>
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header"><div><h2>Recent activities &amp; notifications</h2><p class="muted">Latest requests, result decisions, and publications.</p></div>
+              <button id="goToNotificationsBtn" class="button button-outline" type="button">All notifications</button></div>
+            <div id="adminActivitiesList" class="muted">Loading activities…</div>
+          </section>
+        </section>
+
+        <!-- HOD RESULT SUBMISSIONS (shared renderer for all result views) -->
+        <section class="admin-view" id="adminViewHodSubmissions" data-admin-view="hod-submissions" hidden>
+          <div data-submissions-view="hod-submissions"></div>
+        </section>
+        <section class="admin-view" id="adminViewPendingResults" data-admin-view="pending-results" hidden>
+          <div data-submissions-view="pending-results"></div>
+        </section>
+        <section class="admin-view" id="adminViewApprovedResults" data-admin-view="approved-results" hidden>
+          <div data-submissions-view="approved-results"></div>
+        </section>
+        <section class="admin-view" id="adminViewRejectedResults" data-admin-view="rejected-results" hidden>
+          <div data-submissions-view="rejected-results"></div>
+        </section>
+        <section class="admin-view" id="adminViewPublishedResults" data-admin-view="published-results" hidden>
+          <div data-submissions-view="published-results"></div>
+        </section>
+
+        <!-- APPROVAL HISTORY -->
+        <section class="admin-view" id="adminViewApprovalHistory" data-admin-view="approval-history" hidden>
+          <section class="card">
+            <div class="card-header"><div><h2>Approval history</h2><p class="muted">Complete record of HOD submissions, administrator decisions, and publications.</p></div>
+              <button id="refreshApprovalHistoryBtn" class="button button-outline" type="button">Refresh</button></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Action</th><th>Department / HOD</th><th>Class · Subject · Term</th><th>Actor</th><th>Comment / reason</th></tr></thead>
+              <tbody id="approvalHistoryRows"><tr><td colspan="6" class="muted">No approval records yet.</td></tr></tbody>
+            </table></div>
+          </section>
+        </section>
+
+        <!-- NOTIFICATIONS -->
+        <section class="admin-view" id="adminViewNotifications" data-admin-view="notifications" hidden>
+          <section class="card">
+            <div class="card-header"><div><h2>Notifications</h2><p class="muted">Teacher requests, HOD result submissions, and workflow decisions.</p></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="markAllNotificationsBtn" class="button button-outline" type="button">Mark all read</button><button id="refreshNotificationsBtn" class="button button-outline" type="button">Refresh</button></div></div>
+            <p id="notificationsMessage" class="message" role="status"></p>
+            <div id="adminNotificationsList" class="muted">No notifications yet.</div>
+          </section>
+        </section>
+
+        <!-- ACCOUNT SETTINGS -->
+        <section class="admin-view" id="adminViewAccountSettings" data-admin-view="account-settings" hidden>
+          <section class="card">
+            <div class="card-header"><div><h2>Account settings</h2><p class="muted">Your authorized administrator account.</p></div></div>
+            <p id="accountSettingsInfo" class="muted">Loading account…</p>
+            <form id="changeAdminPasswordForm" style="max-width:480px;margin-top:16px;">
+              <h3 style="margin:0 0 10px;font-size:15px;">Change my password</h3>
+              <div class="detail-grid">
+                <label>Current password
+                  <div class="password-wrap"><input id="adminCurrentPassword" type="password" autocomplete="current-password" required>
+                  <button type="button" class="password-toggle" data-toggle-password="adminCurrentPassword" aria-label="Show password" aria-pressed="false">Show</button></div>
+                </label>
+                <label>New password (min 8 characters)
+                  <div class="password-wrap"><input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" required>
+                  <button type="button" class="password-toggle" data-toggle-password="adminNewPassword" aria-label="Show password" aria-pressed="false">Show</button></div>
+                </label>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                <button class="button button-primary" type="submit">Update password</button>
+                <button id="settingsSignOutBtn" class="button button-outline" type="button">Sign out</button>
+              </div>
+              <p id="accountSettingsMessage" class="message" role="status"></p>
+            </form>
+          </section>
+        </section>
 
         <section class="admin-view" id="adminViewApplications" data-admin-view="applications">
           <section class="card" aria-labelledby="appsOverviewTitle">
@@ -210,18 +339,27 @@
           </section>
         </section>
 
-        <section class="admin-view" id="adminViewStaff" data-admin-view="staff" hidden>
+        <section class="admin-view" id="adminViewTeacherApprovals" data-admin-view="teacher-approvals" hidden>
           <section class="card">
             <div class="card-header">
               <div>
                 <h2>Teacher account requests (from HODs)</h2>
                 <p class="muted">HODs submit teacher details. Review and approve to create the teacher account.</p>
               </div>
-              <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="teacherRequestStatusFilter" aria-label="Filter teacher requests">
+                  <option value="">All requests</option>
+                  <option value="pending">Pending approvals</option>
+                  <option value="approved">Approved requests</option>
+                  <option value="rejected">Rejected requests</option>
+                </select>
+                <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+              </div>
             </div>
+            <p id="teacherRequestSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Teacher</th><th>Email</th><th>Course / assignment</th><th>Requested by (HOD dept)</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Teacher</th><th>Email</th><th>Course / assignment</th><th>Requested by (HOD dept)</th><th>Status &amp; reason</th><th>Action</th></tr></thead>
                 <tbody id="teacherRequestRows"><tr><td colspan="6" class="muted">No teacher requests yet.</td></tr></tbody>
               </table>
             </div>
@@ -249,6 +387,10 @@
             </form>
           </section>
 
+        </section>
+
+        <!-- STUDENT REQUESTS -->
+        <section class="admin-view" id="adminViewStudentRequests" data-admin-view="student-requests" hidden>
           <section class="card" style="margin-top:14px;">
             <div class="card-header">
               <div>
@@ -281,11 +423,15 @@
             </form>
           </section>
 
+        </section>
+
+        <!-- HOD MANAGEMENT -->
+        <section class="admin-view" id="adminViewHods" data-admin-view="hods" hidden>
           <section class="card" style="margin-top:14px;">
             <div class="card-header">
               <div>
-                <h2>Staff accounts</h2>
-                <p class="muted">Admins create HOD accounts. Teacher and student accounts are created when you approve HOD requests.</p>
+                <h2>Heads of Department</h2>
+                <p class="muted">Only the administrator creates and manages HOD accounts. Assign each HOD to a department to grant access to its subjects, teachers, and students.</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button id="openAddHodBtn" class="button button-primary" type="button">Add HOD</button>
@@ -301,14 +447,7 @@
               </table>
             </div>
 
-            <div class="table-wrap">
-              <h3 style="margin:0 0 8px;font-size:15px;">Teachers</h3>
-              <table>
-                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="teacherRows"><tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr></tbody>
-              </table>
-            </div>
-            <p id="staffMessage" class="message" role="status"></p>
+            <p id="hodMessage" class="message" role="status"></p>
           </section>
 
           <section class="card" id="createHodPanel" style="margin-top:14px;" hidden>
@@ -319,7 +458,7 @@
                 <label>Staff ID<input id="hodStaffId" type="text"></label>
                 <label>Email<input id="hodEmail" type="email" required></label>
                 <label>Phone number (optional)<input id="hodPhone" type="tel"></label>
-                <label>Department<input id="hodDepartment" type="text" placeholder="e.g. Science" required></label>
+                <label>Department / programme<select id="hodDepartment" required><option value="">Select a department</option></select></label>
                 <label>Account status<select id="hodStatus"><option value="active" selected>Active</option><option value="inactive">Inactive</option></select></label>
                 <label>Temporary password
                   <div class="password-wrap">
@@ -331,6 +470,28 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="button button-primary" type="submit" id="hodSubmitBtn">Create HOD account</button><button class="button button-outline" type="button" id="cancelHodEditBtn" hidden>Cancel edit</button></div>
               <p id="createHodMessage" class="message" role="status"></p>
             </form>
+          </section>
+
+        </section>
+
+        <!-- TEACHERS -->
+        <section class="admin-view" id="adminViewTeachers" data-admin-view="teachers" hidden>
+          <section class="card">
+            <div class="card-header"><div><h2>Teacher accounts</h2><p class="muted">Accounts created only after you approve an HOD teacher registration request.</p></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="teacherAccountStatusFilter" aria-label="Filter teacher accounts">
+                  <option value="">All teachers</option>
+                  <option value="active">Active teachers</option>
+                  <option value="inactive">Inactive teachers</option>
+                </select>
+                <button id="refreshTeachersListBtn" class="button button-outline" type="button">Refresh</button>
+              </div></div>
+            <p id="teacherAccountSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="teacherRows"><tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr></tbody>
+            </table></div>
+            <p id="teachersMessage" class="message" role="status"></p>
           </section>
 
           <section class="card" style="margin-top:14px;">
@@ -395,6 +556,26 @@
       <div class="confirm-actions">
         <button type="button" class="button button-outline" id="cancelPermanentDeleteStudentBtn">Cancel</button>
         <button type="button" class="btn-danger confirm-danger-btn" id="confirmPermanentDeleteStudentBtn">Delete permanently</button>
+      </div>
+    </div>
+  </dialog>
+
+
+  <dialog id="submissionReviewDialog" class="application-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
+    <div id="submissionReviewDetails"></div>
+  </dialog>
+
+  <dialog id="submissionDecisionDialog" class="application-dialog confirm-dialog">
+    <div class="confirm-dialog-body">
+      <div class="eyebrow confirm-eyebrow" id="submissionDecisionEyebrow">Result decision</div>
+      <h2 class="confirm-title" id="submissionDecisionTitle">Confirm decision</h2>
+      <p class="muted confirm-text" id="submissionDecisionText"></p>
+      <label id="submissionDecisionCommentWrap">Comment / rejection reason<textarea id="submissionDecisionComment" rows="3" style="width:100%;box-sizing:border-box;margin:8px 0 6px;padding:8px;border:1px solid var(--line);border-radius:8px;" placeholder="Required when rejecting"></textarea></label>
+      <p id="submissionDecisionError" class="message error" role="alert"></p>
+      <div class="confirm-actions">
+        <button type="button" class="button button-outline" id="cancelSubmissionDecisionBtn">Cancel</button>
+        <button type="button" class="button button-primary" id="confirmSubmissionDecisionBtn">Confirm</button>
       </div>
     </div>
   </dialog>

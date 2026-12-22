@@ -195,7 +195,6 @@ Deno.serve(async (request: Request) => {
       if (ca !== null && (!Number.isFinite(ca) || ca < 0 || ca > 30)) return { error: "Class score must be between 0 and 30.", status: 400 };
       if (ex !== null && (!Number.isFinite(ex) || ex < 0 || ex > 70)) return { error: "Exam score must be between 0 and 70.", status: 400 };
       if (mode === "submit" && (ca === null || ex === null)) return { error: "All class and exam scores are required before submitting for review.", status: 400 };
-      const score = (ca !== null && ex !== null) ? Number((ca + ex).toFixed(2)) : null;
       const nextStatus = mode === "submit" ? "submitted" : "draft";
       toUpsert.push({
         user_id: uid,
@@ -203,7 +202,6 @@ Deno.serve(async (request: Request) => {
         subject,
         assessment_score: ca,
         examination_score: ex,
-        score,
         status: nextStatus,
         submitted_by: mode === "submit" ? user.id : (prev?.submitted_by || null),
         submitted_at: mode === "submit" ? now : (prev?.submitted_at || null),
@@ -214,7 +212,7 @@ Deno.serve(async (request: Request) => {
     }
     if (!toUpsert.length) return { error: "No editable rows to save. Submitted/approved/published rows are locked until rejected by HOD.", status: 400 };
 
-    const { error: upErr } = await adminClient.from("student_grades").upsert(toUpsert, { onConflict: "term_id,subject" });
+    const { error: upErr } = await adminClient.from("student_grades").upsert(toUpsert, { onConflict: "user_id,term_id,subject" });
     if (upErr) { console.error(upErr.message); return { error: "Could not save scores.", status: 500 }; }
     return { ok: true, saved: toUpsert.length, status: mode === "submit" ? "submitted" : "draft" };
   }

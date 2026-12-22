@@ -59,6 +59,38 @@ Deno.serve(async (request: Request) => {
   const action = String(body.action || "");
   const dept = String(hod.department || "").trim();
 
+  async function notify(payload: {
+    recipient_role: string;
+    recipient_user_id?: string | null;
+    recipient_department?: string | null;
+    event_type: string;
+    title: string;
+    body: string;
+    link_view?: string | null;
+    related_entity_type?: string | null;
+    related_entity_id?: string | null;
+  }) {
+    try {
+      await adminClient.from("notifications").insert({
+        recipient_role: payload.recipient_role,
+        recipient_user_id: payload.recipient_user_id || null,
+        recipient_department: payload.recipient_department || null,
+        event_type: payload.event_type,
+        title: payload.title,
+        body: payload.body,
+        link_view: payload.link_view || null,
+        related_entity_type: payload.related_entity_type || null,
+        related_entity_id: payload.related_entity_id || null,
+      });
+    } catch (nErr) {
+      console.error("notification insert failed", (nErr as any)?.message);
+    }
+  }
+
+  function notifyAdmins(payload: { event_type: string; title: string; body: string; link_view?: string; related_entity_type?: string; related_entity_id?: string }) {
+    return notify({ recipient_role: "admin", ...payload });
+  }
+
   async function getDeptAssignments() {
     let q = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, is_active");
     if (dept) q = q.eq("department", dept);
@@ -235,11 +267,16 @@ Deno.serve(async (request: Request) => {
     if (!termIds.length) return { updated: 0 };
     const now = new Date().toISOString();
     const patch: any = { status: to, reviewed_by: user.id, reviewed_at: now, updated_at: now };
-    if (to === "rejected") { patch.review_comment = comment; }
-    if (to === "approved") { patch.approved_by = user.id; patch.approved_at = now; patch.review_comment = comment || null; }
-    if (to === "published") { patch.published_by = user.id; patch.published_at = now; patch.is_published = true; }
-    if (to === "under_review") { patch.review_comment = null; }
-    const { data: updated, error } = await adminClient.from("student_grades").update(patch).in("term_id", termIds).eq("subject", subject).in("status", from).select("id, user_id, term_id");
+    if (to === "rejected") patch.review_comment = comment;
+    if (to === "approved") {
+      patch.hod_approved_at = now;
+      patch.hod_approved_by = user.id;
+      patch.review_comment = comment || null;
+    }
+    if (to === "under_review") patch.review_comment = comment || null;
+    const { data: updated, error } = await adminClient.from("student_grades")
+      .update(patch).in("term_id", termIds).eq("subject", subject).in("status", from)
+      .is("submission_id", null).select("id, user_id, term_id");
     if (error) { console.error(error.message); return { error: "Could not update results.", status: 500 }; }
     for (const row of (updated || [])) {
       try { await adminClient.from("result_workflow_audit").insert({ grade_id: row.id, user_id: row.user_id, term_id: row.term_id, subject, action: to, actor_user_id: user.id, actor_role: "hod", comment: comment || null }); } catch (_e) {}
@@ -247,19 +284,123 @@ Deno.serve(async (request: Request) => {
     return { updated: (updated || []).length };
   }
 
-  if (["set_under_review","approve_results","reject_results","publish_results"].includes(action)) {
+  async function getAssignedTeacherIds(className: string, subject: string) {
+    const { data } = await adminClient.from("teacher_class_assignments")
+      .select("teacher_user_id").eq("class_name", className).eq("subject", subject).eq("is_active", true);
+    return [...new Set((data || []).map((a: any) => a.teacher_user_id).filter(Boolean))] as string[];
+  }
+
+  if (["set_under_review","approve_results","reject_results"].includes(action)) {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
     const termName = String(body.term_name || "").trim();
     const comment = String(body.comment || "").trim() || undefined;
     if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
     let out: any;
-    if (action === "publish_results") out = await transitionResults({ className, subject, termName, from: ["approved"], to: "published", comment });
-    else if (action === "approve_results") out = await transitionResults({ className, subject, termName, from: ["submitted","under_review"], to: "approved", comment });
-    else if (action === "reject_results") out = await transitionResults({ className, subject, termName, from: ["submitted","under_review","approved"], to: "rejected", requireComment: true, comment });
+    if (action === "approve_results") out = await transitionResults({ className, subject, termName, from: ["submitted","rejected"], to: "approved", comment });
+    else if (action === "reject_results") out = await transitionResults({ className, subject, termName, from: ["submitted","approved"], to: "rejected", requireComment: true, comment });
     else out = await transitionResults({ className, subject, termName, from: ["submitted"], to: "under_review", comment });
     if (out?.error) return jsonResponse({ error: out.error }, out.status || 400, headers);
+    if (action === "reject_results" && out.updated > 0) {
+      const teacherIds = await getAssignedTeacherIds(className, subject);
+      for (const tid of teacherIds) {
+        await notify({
+          recipient_role: "teacher", recipient_user_id: tid, recipient_department: dept,
+          event_type: "result_rejected",
+          title: "Results returned for correction",
+          body: `Your HOD rejected ${subject} results for ${className} (${termName}). Reason: ${comment}`,
+          link_view: "scores", related_entity_type: "student_grades",
+        });
+      }
+    }
     return jsonResponse({ ok: true, ...out }, 200, headers);
+  }
+
+  if (action === "submit_results_to_admin") {
+    const className = String(body.class_name || "").trim();
+    const subject = String(body.subject || "").trim();
+    const termName = String(body.term_name || "").trim();
+    const academicYear = String(body.academic_year || "").trim() || null;
+    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
+    const assignments = await getDeptAssignments();
+    if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    if (!inDeptClass(className, assignments)) return jsonResponse({ error: "You are not allowed to access this class/department." }, 403, headers);
+    const out = await listRows(className, subject, termName);
+    if (out.error) return jsonResponse({ error: out.error }, out.status, headers);
+    const editable = out.rows.filter((r: any) => r.grade_id);
+    if (!editable.length) return jsonResponse({ error: "No results found to submit." }, 400, headers);
+    const unapproved = editable.filter((r: any) => r.status !== "approved");
+    if (unapproved.length) return jsonResponse({ error: `Approve all ${editable.length} student results before submitting them to the administrator (${unapproved.length} still pending HOD approval).` }, 409, headers);
+    const { data: dup } = await adminClient.from("result_submissions")
+      .select("id").eq("class_name", className).eq("subject", subject).eq("term_name", termName)
+      .eq("status", "pending").maybeSingle();
+    if (dup) return jsonResponse({ error: "A pending submission already exists for this class, subject and term." }, 409, headers);
+    const { data: deptRow } = await adminClient.from("departments").select("id").ilike("name", dept).maybeSingle();
+    const { data: submission, error: sErr } = await adminClient.from("result_submissions").insert({
+      submitted_by: user.id,
+      hod_department: dept,
+      department_id: deptRow?.id || null,
+      class_name: className,
+      subject,
+      term_name: termName,
+      academic_year: academicYear,
+      grade_count: editable.length,
+      status: "pending",
+    }).select("id").single();
+    if (sErr || !submission) { console.error(sErr?.message); return jsonResponse({ error: "Could not create result submission." }, 500, headers); }
+    const items = editable.map((r: any) => ({
+      submission_id: submission.id,
+      grade_id: r.grade_id,
+      user_id: r.user_id,
+      student_id: r.student_id || null,
+      student_name: r.full_name || "Unknown student",
+      assessment_score: r.assessment_score ?? null,
+      examination_score: r.examination_score ?? null,
+      score: r.score ?? null,
+      grade_code: null,
+    }));
+    const { error: itemErr } = await adminClient.from("result_submission_items").insert(items);
+    if (itemErr) { console.error(itemErr.message); await adminClient.from("result_submissions").delete().eq("id", submission.id); return jsonResponse({ error: "Could not save submitted scores." }, 500, headers); }
+    const gradeIds = editable.map((r: any) => r.grade_id);
+    const { error: upErr } = await adminClient.from("student_grades")
+      .update({ status: "under_review", submission_id: submission.id, review_comment: null, reviewed_by: null, reviewed_at: null, updated_at: new Date().toISOString() })
+      .in("id", gradeIds);
+    if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Could not lock submitted results." }, 500, headers); }
+    await adminClient.from("result_approval_history").insert({
+      submission_id: submission.id, action: "submitted", actor_user_id: user.id, actor_role: "hod",
+      comment: `${editable.length} student results submitted for admin approval`,
+    });
+    for (const r of editable) {
+      try { await adminClient.from("result_workflow_audit").insert({ grade_id: r.grade_id, user_id: r.user_id, term_id: r.term_id, subject, action: "under_review", actor_user_id: user.id, actor_role: "hod", comment: "Submitted to administrator" }); } catch (_e) {}
+    }
+    await notifyAdmins({
+      event_type: "result_submission_created",
+      title: "New HOD result submission",
+      body: `${hod.full_name || dept} submitted ${subject} results for ${className} (${termName}) — ${editable.length} students.`,
+      link_view: "hod-submissions", related_entity_type: "result_submissions", related_entity_id: submission.id,
+    });
+    return jsonResponse({ ok: true, submission_id: submission.id, submitted: editable.length }, 200, headers);
+  }
+
+  if (action === "list_notifications" || action === "mark_notification_read") {
+    if (action === "mark_notification_read") {
+      const notificationId = String(body.notification_id || "").trim();
+      if (!isUuid(notificationId)) return jsonResponse({ error: "A valid notification ID is required." }, 400, headers);
+      const { data: note } = await adminClient.from("notifications").select("id, recipient_user_id, recipient_department").eq("id", notificationId).maybeSingle();
+      if (!note || (note.recipient_user_id && note.recipient_user_id !== user.id) || (!note.recipient_user_id && note.recipient_department && note.recipient_department !== dept)) {
+        return jsonResponse({ error: "Notification not found." }, 404, headers);
+      }
+      await adminClient.from("notification_reads").upsert({ notification_id: notificationId, user_id: user.id }, { onConflict: "notification_id,user_id" });
+      return jsonResponse({ ok: true }, 200, headers);
+    }
+    const { data } = await adminClient.from("notifications")
+      .select("id, event_type, title, body, link_view, related_entity_type, related_entity_id, created_at")
+      .eq("recipient_role", "hod")
+      .or(`recipient_user_id.eq.${user.id},and(recipient_user_id.is.null,recipient_department.eq.${dept})`)
+      .order("created_at", { ascending: false }).limit(100);
+    const { data: reads } = await adminClient.from("notification_reads").select("notification_id").eq("user_id", user.id);
+    const readSet = new Set((reads || []).map((r: any) => r.notification_id));
+    return jsonResponse({ notifications: (data || []).map((n: any) => ({ ...n, is_read: readSet.has(n.id) })) }, 200, headers);
   }
 
 
@@ -306,6 +447,10 @@ Deno.serve(async (request: Request) => {
     const notes = String(body.notes || "").trim() || null;
     if (!fullName) return jsonResponse({ error: "Teacher full name is required." }, 400, headers);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "A valid teacher email is required." }, 400, headers);
+    if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    if (department && department.toLowerCase() !== dept.toLowerCase()) {
+      return jsonResponse({ error: "You can only submit teacher requests for your assigned department." }, 403, headers);
+    }
     if (!department && !dept) return jsonResponse({ error: "Select the course/department for this teacher." }, 400, headers);
     if (className && !subject) return jsonResponse({ error: "Select a subject for the class assignment." }, 400, headers);
 
@@ -339,13 +484,58 @@ Deno.serve(async (request: Request) => {
       ({ error } = await adminClient.from("teacher_account_requests").insert(payload));
     }
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not submit teacher request. " + error.message }, 500, headers); }
+    await notifyAdmins({
+      event_type: "teacher_request_created",
+      title: "New teacher registration request",
+      body: `${hod.full_name || dept} (${dept}) submitted a teacher registration request for ${fullName} (${email}).`,
+      link_view: "teacher-approvals", related_entity_type: "teacher_account_requests",
+    });
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (action === "resubmit_teacher_request") {
+    const requestId = String(body.request_id || "").trim();
+    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
+    const { data: req } = await adminClient.from("teacher_account_requests").select("*").eq("id", requestId).maybeSingle();
+    if (!req || req.requested_by !== user.id) return jsonResponse({ error: "Request not found." }, 404, headers);
+    if (req.status !== "rejected") return jsonResponse({ error: "Only rejected requests can be resubmitted." }, 409, headers);
+    if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const fullName = String(body.full_name || req.full_name || "").trim();
+    const email = String(body.email || req.email || "").trim().toLowerCase();
+    const department = String(body.department || req.department || dept).trim();
+    if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "A valid teacher name and email are required." }, 400, headers);
+    if (department.toLowerCase() !== dept.toLowerCase()) return jsonResponse({ error: "You can only submit teacher requests for your assigned department." }, 403, headers);
+    const { data: dupPending } = await adminClient.from("teacher_account_requests").select("id").ilike("email", email).eq("status", "pending").neq("id", requestId).maybeSingle();
+    if (dupPending) return jsonResponse({ error: "A pending request already exists for this email." }, 409, headers);
+    const patch: Record<string, unknown> = {
+      full_name: fullName, email,
+      staff_id: body.staff_id !== undefined ? (String(body.staff_id || "").trim() || null) : req.staff_id,
+      phone: body.phone !== undefined ? (String(body.phone || "").trim() || null) : req.phone,
+      department,
+      programme: body.programme !== undefined ? (String(body.programme || "").trim() || department) : (req.programme || department),
+      class_name: body.class_name !== undefined ? (String(body.class_name || "").trim() || null) : req.class_name,
+      subject: body.subject !== undefined ? (String(body.subject || "").trim() || null) : req.subject,
+      term_name: body.term_name !== undefined ? (String(body.term_name || "").trim() || null) : req.term_name,
+      academic_year: body.academic_year !== undefined ? (String(body.academic_year || "").trim() || null) : req.academic_year,
+      notes: body.notes !== undefined ? (String(body.notes || "").trim() || null) : req.notes,
+      status: "pending", admin_note: null, reviewed_by: null, reviewed_at: null,
+      revision: Number(req.revision || 1) + 1, updated_at: new Date().toISOString(),
+    };
+    const { error } = await adminClient.from("teacher_account_requests").update(patch).eq("id", requestId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not resubmit teacher request." }, 500, headers); }
+    await notifyAdmins({
+      event_type: "teacher_request_created",
+      title: "Corrected teacher registration request",
+      body: `${hod.full_name || dept} (${dept}) resubmitted the teacher registration request for ${fullName} (${email}).`,
+      link_view: "teacher-approvals", related_entity_type: "teacher_account_requests", related_entity_id: requestId,
+    });
     return jsonResponse({ ok: true }, 200, headers);
   }
 
   if (action === "list_teacher_requests") {
     let { data, error } = await adminClient
       .from("teacher_account_requests")
-      .select("id, full_name, staff_id, email, phone, department, programme, class_name, subject, term_name, academic_year, notes, status, admin_note, created_at, reviewed_at")
+      .select("id, full_name, staff_id, email, phone, department, programme, class_name, subject, term_name, academic_year, notes, status, admin_note, revision, created_at, reviewed_at")
       .eq("requested_by", user.id)
       .order("created_at", { ascending: false })
       .limit(100);

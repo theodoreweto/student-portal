@@ -15,6 +15,8 @@
   var applications = [];
   var activeApplication = null;
   var toastTimer = null;
+  var currentStaff = null;
+  var currentStaffEmail = '';
 
   function $(id) {
     return document.getElementById(id);
@@ -78,22 +80,25 @@
   }
 
   function showDashboard(staff) {
+    currentStaff = staff || null;
     $('loginPanel').hidden = true;
     $('dashboardPanel').hidden = false;
-    $('staffIdentity').textContent = staff.role === 'principal' ? 'Principal' : 'Admissions staff';
+    $('staffIdentity').textContent = staff && staff.role === 'principal' ? 'Principal' : 'Administrator';
     $('staffIdentity').hidden = false;
     var lo = $('logoutButton');
     if (lo) lo.hidden = false;
     var se = $('sidebarStaffEmail');
     if (se && client && client.auth && client.auth.getSession) {
       client.auth.getSession().then(function (r) {
-        if (r && r.data && r.data.session && r.data.session.user) se.textContent = r.data.session.user.email || '';
-        else se.textContent = '';
+        if (r && r.data && r.data.session && r.data.session.user) {
+          currentStaffEmail = r.data.session.user.email || '';
+          se.textContent = currentStaffEmail;
+        } else { currentStaffEmail = ''; se.textContent = ''; }
       }).catch(function () { se.textContent = ''; });
     }
     var toggle = $('sidebarToggle');
     if (toggle) toggle.hidden = false;
-    loadApplications();
+    setAdminView('dashboard');
   }
 
   function showLogin() {
@@ -805,51 +810,57 @@
     }
   }
 
+  var ADMIN_VIEW_META = {
+    dashboard: ['Dashboard', 'Live database overview of HODs, teacher approvals, and result workflow.'],
+    hods: ['HOD Management', 'Only the administrator creates and manages HOD accounts and department assignments.'],
+    'teacher-approvals': ['Teacher Approvals', 'Review HOD-submitted teacher registration requests and approve or reject with a reason.'],
+    teachers: ['Teachers', 'Approved teacher accounts, active/inactive status, and class/subject assignments.'],
+    'hod-submissions': ['HOD Result Submissions', 'All HOD submissions with score review, approval, rejection, and publication status.'],
+    'pending-results': ['Pending Result Approvals', 'HOD-submitted results awaiting administrator approval. Scores cannot be edited here.'],
+    'approved-results': ['Approved Results', 'Results approved by the administrator and awaiting official publication.'],
+    'rejected-results': ['Rejected Results', 'Results rejected by the administrator with mandatory reasons.'],
+    'published-results': ['Published Results', 'Officially published results visible to students and parents.'],
+    'approval-history': ['Approval History', 'Complete audit trail of HOD submissions, administrator decisions, and publication.'],
+    notifications: ['Notifications', 'Requests, result submissions, approval/rejection reasons, and publication notices.'],
+    'account-settings': ['Account Settings', 'Administrator account details and password security.'],
+    'student-requests': ['Student Requests', 'Review HOD-submitted student account requests and approve or reject.'],
+    applications: ['Applications', 'Review applications, update status, and enroll accepted applicants.'],
+    departments: ['Departments / programmes', 'Create departments and add subjects/courses for each department.'],
+    'deleted-students': ['Deleted students', 'Restore students who were removed from the portal (same password is kept).'],
+    'data-manager': ['Data & recycle bin', 'Edit or delete any record in your access, then recover or permanently delete items from the recycle bin.'],
+    'new-application': ['New application', 'Record full application details. You can enroll from Applications after acceptance.']
+  };
+
   function setAdminView(viewId) {
-    var views = document.querySelectorAll('[data-admin-view]');
-    views.forEach(function (v) {
+    document.querySelectorAll('[data-admin-view]').forEach(function (v) {
       v.hidden = v.getAttribute('data-admin-view') !== viewId;
     });
-    var links = document.querySelectorAll('[data-admin-nav]');
-    links.forEach(function (btn) {
+    document.querySelectorAll('[data-admin-nav]').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-admin-nav') === viewId);
     });
-    var title = $('adminViewTitle');
-    var desc = $('adminViewDesc');
-    if (viewId === 'applications') {
-      if (title) title.textContent = 'Applications';
-      if (desc) desc.textContent = 'Review applications, update status, and enroll accepted applicants.';
-    } else if (viewId === 'deleted-students') {
-      if (title) title.textContent = 'Deleted students';
-      if (desc) desc.textContent = 'Restore students who were removed from the portal (same password is kept).';
-      loadDeletedStudents();
-    } else if (viewId === 'new-application') {
-      if (title) title.textContent = 'New application';
-      if (desc) desc.textContent = 'Record full application details. You can enroll from Applications after acceptance.';
-      var first = document.querySelector('#applicationForm input[name="applicant_name"]');
-      if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 50);
-    } else if (viewId === 'departments') {
-      if (title) title.textContent = 'Departments / programmes';
-      if (desc) desc.textContent = 'Create departments and add subjects/courses for each department.';
-      loadDepartments();
-    } else if (viewId === 'staff') {
-      if (title) title.textContent = 'Staff management';
-      if (desc) desc.textContent = 'Review HOD teacher requests and manage HOD/teacher accounts and assignments.';
-      loadTeacherRequests();
-      loadStudentRequests();
-      loadStaff();
-    } else if (viewId === 'data-manager') {
-      if (title) title.textContent = 'Data & recycle bin';
-      if (desc) desc.textContent = 'Edit or delete any record in your access, then recover or permanently delete items from the recycle bin.';
-      if (window.ATI_DATA_MANAGER) {
-        if (!window.__atiDataManager) {
-          window.__atiDataManager = window.ATI_DATA_MANAGER.mount({
-            container: $('atiDataManager'), client: client, onToast: showToast
-          });
-        } else {
-          window.__atiDataManager.refresh();
-        }
-      }
+    var meta = ADMIN_VIEW_META[viewId] || ADMIN_VIEW_META.dashboard;
+    var title = $('adminViewTitle'); var desc = $('adminViewDesc');
+    if (title) title.textContent = meta[0];
+    if (desc) desc.textContent = meta[1];
+    if (viewId === 'dashboard') loadDashboardStats();
+    else if (viewId === 'hods') loadStaff();
+    else if (viewId === 'teacher-approvals') loadTeacherRequests();
+    else if (viewId === 'teachers') loadStaff();
+    else if (viewId === 'student-requests') loadStudentRequests();
+    else if (viewId === 'applications') loadApplications();
+    else if (viewId === 'departments') loadDepartments();
+    else if (viewId === 'deleted-students') loadDeletedStudents();
+    else if (['hod-submissions', 'pending-results', 'approved-results', 'rejected-results', 'published-results'].indexOf(viewId) !== -1) {
+      mountSubmissionsView(viewId);
+      loadSubmissions();
+    }
+    else if (viewId === 'approval-history') loadApprovalHistory();
+    else if (viewId === 'notifications') loadAdminNotifications();
+    else if (viewId === 'account-settings') loadAccountSettings();
+    else if (viewId === 'data-manager' && window.ATI_DATA_MANAGER) {
+      if (!window.__atiDataManager) {
+        window.__atiDataManager = window.ATI_DATA_MANAGER.mount({ container: $('atiDataManager'), client: client, onToast: showToast });
+      } else window.__atiDataManager.refresh();
     }
     closeMobileSidebar();
   }
@@ -1002,11 +1013,18 @@
   function renderTeacherRequests() {
     var body = $('teacherRequestRows');
     if (!body) return;
-    if (!teacherRequests.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No teacher requests yet.</td></tr>'; return; }
-    body.innerHTML = teacherRequests.map(function(r){
+    var counts = { pending: 0, approved: 0, rejected: 0 };
+    teacherRequests.forEach(function (r) { var k = String(r.status || 'pending').toLowerCase(); if (counts[k] != null) counts[k]++; });
+    var summary = $('teacherRequestSummary');
+    if (summary) summary.textContent = 'Pending: ' + counts.pending + ' · Approved: ' + counts.approved + ' · Rejected: ' + counts.rejected + ' (Active/inactive teacher accounts are under Teachers).';
+    var filter = ($('teacherRequestStatusFilter') || {}).value || '';
+    var list = filter ? teacherRequests.filter(function (r) { return String(r.status || 'pending').toLowerCase() === filter; }) : teacherRequests;
+    if (!list.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No matching teacher requests.</td></tr>'; return; }
+    body.innerHTML = list.map(function(r){
       var status = String(r.status || 'pending').toLowerCase();
       var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Pending');
-      var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>';
+      var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>' +
+        (status === 'rejected' && r.admin_note ? '<div class="muted" style="font-size:12px;white-space:normal;">Reason: ' + escapeHtml(r.admin_note) + '</div>' : '');
       var assignment = [r.department || r.programme, r.class_name, r.subject, r.term_name, r.academic_year].filter(Boolean).join(' · ');
       var actions = status === 'pending'
         ? '<button class="button button-outline" type="button" data-approve-teacher-request="' + escapeHtml(r.id) + '">Review / approve</button>'
@@ -1072,8 +1090,10 @@
     var requestId = $('approveTeacherRequestId').value;
     var note = $('approveTeacherRequestNote').value.trim();
     if (!requestId) return;
+    if (!note) note = window.prompt('Enter the rejection reason (sent to the HOD):') || '';
+    if (!note.trim()) { if (msg) { msg.textContent = 'A rejection reason is required.'; msg.classList.add('error'); } return; }
     try {
-      await invokeStaffAction('reject_teacher_request', { request_id: requestId, admin_note: note });
+      await invokeStaffAction('reject_teacher_request', { request_id: requestId, admin_note: note.trim() });
       showToast('Teacher request rejected.');
       $('approveTeacherRequestPanel').hidden = true;
       await loadTeacherRequests();
@@ -1158,8 +1178,10 @@
     var requestId = $('approveStudentRequestId').value;
     var note = $('approveStudentRequestNote').value.trim();
     if (!requestId) return;
+    if (!note) note = window.prompt('Enter the rejection reason (sent to the HOD):') || '';
+    if (!note.trim()) { if (msg) { msg.textContent = 'A rejection reason is required.'; msg.classList.add('error'); } return; }
     try {
-      await invokeStaffAction('reject_student_request', { request_id: requestId, admin_note: note });
+      await invokeStaffAction('reject_student_request', { request_id: requestId, admin_note: note.trim() });
       showToast('Student request rejected.');
       $('approveStudentRequestPanel').hidden = true;
       await loadStudentRequests();
@@ -1169,6 +1191,23 @@
     }
   }
 
+  async function fillHodDepartmentSelect(selected) {
+    try {
+      var depts = (departmentState.departments && departmentState.departments.length)
+        ? departmentState.departments : ((await invokeStaffAction('list_departments', {})).departments || []);
+      departmentState.departments = depts;
+      var sel = $('hodDepartment');
+      if (!sel) return;
+      var prev = selected || sel.value || '';
+      var activeDepts = depts.filter(function (d) { return d.is_active !== false; });
+      var extra = prev && !activeDepts.some(function (d) { return d.name === prev; }) ? [{ name: prev }] : [];
+      sel.innerHTML = '<option value="">Select a department</option>' + activeDepts.concat(extra).map(function (d) {
+        return '<option value="' + escapeHtml(d.name) + '">' + escapeHtml(d.name) + '</option>';
+      }).join('');
+      if (prev) sel.value = prev;
+    } catch (e) { console.error(e); }
+  }
+
   async function loadStaff() {
     try {
       var res = await invokeStaffAction('list_staff', {});
@@ -1176,9 +1215,11 @@
       staffState.hods = res.hods || [];
       staffState.assignments = res.assignments || [];
       staffState.options = res.options || { classes:[], programmes:[], departments:[], terms:[] };
+      await fillHodDepartmentSelect();
       renderStaff();
-      setMessage('staffMessage', '', false);
-    } catch (e) { console.error(e); setMessage('staffMessage', e.message || 'Could not load staff accounts.', true); }
+      setMessage('hodMessage', '', false);
+      setMessage('teachersMessage', '', false);
+    } catch (e) { console.error(e); setMessage('hodMessage', e.message || 'Could not load staff accounts.', true); }
   }
 
   function renderStaff() {
@@ -1209,9 +1250,17 @@
       }
     }
     if (tBody) {
-      if (!staffState.teachers.length) { tBody.innerHTML = '<tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr>'; }
+      var activeCount = staffState.teachers.filter(function(t){ return t.is_active !== false && t.status !== 'inactive'; }).length;
+      var tSummary = $('teacherAccountSummary');
+      if (tSummary) tSummary.textContent = 'Active: ' + activeCount + ' · Inactive: ' + (staffState.teachers.length - activeCount);
+      var tFilter = ($('teacherAccountStatusFilter') || {}).value || '';
+      var tList = tFilter ? staffState.teachers.filter(function(t){
+        var a = t.is_active !== false && t.status !== 'inactive';
+        return (tFilter === 'active') === a;
+      }) : staffState.teachers;
+      if (!tList.length) { tBody.innerHTML = '<tr><td colspan="6" class="muted">No matching teacher accounts.</td></tr>'; }
       else {
-        tBody.innerHTML = staffState.teachers.map(function(tch){
+        tBody.innerHTML = tList.map(function(tch){
           var active = tch.is_active !== false && tch.status !== 'inactive';
           return '<tr><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.staff_id||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td style="white-space:nowrap;"><button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
         }).join('');
@@ -1281,6 +1330,7 @@
     if ($('hodPhone')) $('hodPhone').value = hod && hod.phone ? hod.phone : '';
     if ($('hodDepartment')) $('hodDepartment').value = hod && hod.department ? hod.department : '';
     if ($('hodStatus')) $('hodStatus').value = hod && hod.is_active === false ? 'inactive' : 'active';
+    fillHodDepartmentSelect(hod && hod.department ? hod.department : '');
     if (panel) panel.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function resetHodForm() {
@@ -1414,6 +1464,334 @@
 
 
 
+
+  // ---------- Admin portal: dashboard, HOD result workflow, notifications ----------
+  var submissionState = { all: [], view: 'hod-submissions', filters: {}, mounted: {} };
+  var pendingDecision = null;
+
+  function updateSidebarBadges(stats) {
+    [
+      ['badgeTeacherApprovals', stats.pending_teacher_approvals],
+      ['badgePendingSubmissions', stats.pending_hod_submissions],
+      ['badgeNotifications', stats.unread_notifications]
+    ].forEach(function (pair) {
+      var el = $(pair[0]);
+      if (!el) return;
+      el.textContent = pair[1] > 0 ? String(pair[1]) : '';
+      el.hidden = !(pair[1] > 0);
+    });
+  }
+
+  async function loadDashboardStats() {
+    try {
+      var res = await invokeStaffAction('get_dashboard_stats', {});
+      var st = res.stats || {};
+      var cards = [
+        ['Total HODs', st.total_hods, (st.active_hods || 0) + ' active', ''],
+        ['Pending teacher approvals', st.pending_teacher_approvals, 'From HODs', 'is-attention'],
+        ['Approved teachers', st.approved_teacher_requests, (st.active_teachers || 0) + ' active accounts', ''],
+        ['Pending HOD submissions', st.pending_hod_submissions, 'Awaiting your review', 'is-attention'],
+        ['Results under review', st.results_under_review, 'Submitted to admin', ''],
+        ['Approved results', st.approved_results, 'Unpublished', ''],
+        ['Rejected results', st.rejected_results, 'Returned with reason', ''],
+        ['Published results', st.published_results, 'Visible to students', 'is-success']
+      ];
+      var grid = $('adminStatsGrid');
+      if (grid) grid.innerHTML = cards.map(function (c) {
+        return '<div class="admin-stat-card ' + c[3] + '"><span class="admin-stat-label">' + escapeHtml(c[0]) + '</span>' +
+          '<span class="admin-stat-value">' + Number(c[1] || 0) + '</span>' +
+          '<div class="muted" style="font-size:11px;">' + escapeHtml(c[2]) + '</div></div>';
+      }).join('');
+      var act = $('adminActivitiesList');
+      if (act) {
+        var items = res.activities || [];
+        act.innerHTML = items.length ? items.map(function (a) {
+          return '<div class="admin-activity-row"><strong>' + escapeHtml(a.title) + '</strong>' +
+            '<div>' + escapeHtml(a.body || '') + '</div>' +
+            '<div class="admin-activity-meta">' + escapeHtml(a.created_at ? new Date(a.created_at).toLocaleString() : '') +
+            ' · <button type="button" class="button button-outline btn-sm" data-activity-go="' + escapeHtml(a.link_view || 'dashboard') + '">Open</button></div></div>';
+        }).join('') : '<p class="muted">No recent activities yet.</p>';
+      }
+      updateSidebarBadges(st);
+    } catch (e) {
+      console.error(e);
+      var grid = $('adminStatsGrid'); if (grid) grid.innerHTML = '<p class="message error">Could not load dashboard statistics: ' + escapeHtml(e.message || '') + '</p>';
+    }
+  }
+
+  function submissionsForView(viewId) {
+    var all = submissionState.all || [];
+    if (viewId === 'hod-submissions') return all;
+    if (viewId === 'pending-results') return all.filter(function (s) { return s.status === 'pending'; });
+    if (viewId === 'approved-results') return all.filter(function (s) { return s.status === 'approved' && !s.published_at; });
+    if (viewId === 'rejected-results') return all.filter(function (s) { return s.status === 'rejected'; });
+    if (viewId === 'published-results') return all.filter(function (s) { return !!s.published_at; });
+    return all;
+  }
+
+  function uniqueValues(items, key) {
+    return [...new Set(items.map(function (i) { return String(i[key] || '').trim(); }).filter(Boolean))].sort(function (a, b) { return a.localeCompare(b); });
+  }
+
+  function mountSubmissionsView(viewId) {
+    var host = document.querySelector('[data-submissions-view="' + viewId + '"]');
+    if (!host || submissionState.mounted[viewId]) return;
+    submissionState.mounted[viewId] = true;
+    host.innerHTML =
+      '<section class="card">' +
+        '<div class="card-header"><div><h2>Result submissions</h2><p class="muted">Review HOD-approved scores and authorize decisions. Administrator never edits student scores.</p></div>' +
+          '<button type="button" class="button button-outline" data-submissions-refresh>Refresh</button></div>' +
+        '<div class="admin-filter-bar">' +
+          '<label>Department<select data-sub-filter="hod_department"><option value="">All departments</option></select></label>' +
+          '<label>Class<select data-sub-filter="class_name"><option value="">All classes</option></select></label>' +
+          '<label>Subject<select data-sub-filter="subject"><option value="">All subjects</option></select></label>' +
+          '<label>Academic year<select data-sub-filter="academic_year"><option value="">All years</option></select></label>' +
+          '<label>Term<select data-sub-filter="term_name"><option value="">All terms</option></select></label>' +
+          '<button type="button" class="button button-outline" data-sub-clear>Clear filters</button>' +
+        '</div>' +
+        '<p class="muted" data-sub-summary style="margin:0 0 10px;font-size:13px;"></p>' +
+        '<div class="table-wrap"><table>' +
+          '<thead><tr><th>Submitted</th><th>Department / HOD</th><th>Class · Subject · Term</th><th>Students</th><th>Decision status</th><th>Publication</th><th>Action</th></tr></thead>' +
+          '<tbody data-sub-rows><tr><td colspan="7" class="muted">Loading submissions…</td></tr></tbody>' +
+        '</table></div>' +
+      '</section>';
+    host.querySelectorAll('[data-sub-filter]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        submissionState.filters[sel.getAttribute('data-sub-filter')] = sel.value || '';
+        renderSubmissionsView(viewId);
+      });
+    });
+    var clear = host.querySelector('[data-sub-clear]');
+    if (clear) clear.addEventListener('click', function () {
+      submissionState.filters = {};
+      host.querySelectorAll('[data-sub-filter]').forEach(function (sel) { sel.value = ''; });
+      renderSubmissionsView(viewId);
+    });
+    var refresh = host.querySelector('[data-submissions-refresh]');
+    if (refresh) refresh.addEventListener('click', loadSubmissions);
+  }
+
+  function populateSubmissionFilters() {
+    var rows = submissionState.all || [];
+    var map = {
+      hod_department: 'Department', class_name: 'Class', subject: 'Subject',
+      academic_year: 'Academic year', term_name: 'Term'
+    };
+    document.querySelectorAll('[data-submissions-view]').forEach(function (host) {
+      Object.keys(map).forEach(function (key) {
+        var sel = host.querySelector('[data-sub-filter="' + key + '"]');
+        if (!sel) return;
+        var prev = submissionState.filters[key] || '';
+        sel.innerHTML = '<option value="">All ' + map[key].toLowerCase() + 's</option>' +
+          uniqueValues(rows, key).map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('');
+        if (prev) sel.value = prev;
+      });
+    });
+  }
+
+  function renderSubmissionsView(viewId) {
+    var host = document.querySelector('[data-submissions-view="' + viewId + '"]');
+    if (!host) return;
+    var body = host.querySelector('[data-sub-rows]');
+    var summary = host.querySelector('[data-sub-summary]');
+    if (!body) return;
+    var rows = submissionsForView(viewId).filter(function (s) {
+      return Object.keys(submissionState.filters).every(function (k) {
+        return !submissionState.filters[k] || String(s[k] || '') === submissionState.filters[k];
+      });
+    });
+    if (summary) summary.textContent = rows.length + ' submission(s) in this view.';
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="muted">No matching result submissions.</td></tr>'; return; }
+    body.innerHTML = rows.map(function (s) {
+      var statusClass = s.status === 'approved' ? 'approved' : (s.status === 'rejected' ? 'rejected' : 'pending');
+      var statusLabel = s.status === 'approved' ? 'Approved by admin' : (s.status === 'rejected' ? 'Rejected' : 'Pending approval');
+      var pub = s.published_at ? '<span class="badge approved">Published ' + escapeHtml(new Date(s.published_at).toLocaleDateString()) + '</span>'
+        : (s.status === 'approved' ? '<span class="muted">Not published</span>' : '<span class="muted">—</span>');
+      var actions = '<button class="button button-outline btn-sm" data-sub-view="' + escapeHtml(s.id) + '">View scores</button>';
+      if (s.status === 'pending') {
+        actions += ' <button class="button button-primary btn-sm" data-sub-approve="' + escapeHtml(s.id) + '">Approve</button>' +
+          ' <button class="button button-outline btn-sm" data-sub-reject="' + escapeHtml(s.id) + '">Reject</button>';
+      } else if (s.status === 'approved') {
+        actions += ' <button class="button button-primary btn-sm" data-sub-publish="' + escapeHtml(s.id) + '">Authorize publication</button>';
+      }
+      var reason = (s.status === 'rejected' && s.review_comment) ? '<div class="muted" style="font-size:12px;">Reason: ' + escapeHtml(s.review_comment) + '</div>' : '';
+      return '<tr>' +
+        '<td>' + escapeHtml(s.created_at ? new Date(s.created_at).toLocaleString() : '—') + '</td>' +
+        '<td>' + escapeHtml(s.hod_department || '—') + '<div class="muted" style="font-size:12px;">' + escapeHtml(s.hod_name || 'HOD') + '</div></td>' +
+        '<td><strong>' + escapeHtml(s.class_name || '') + '</strong> · ' + escapeHtml(s.subject || '') +
+          '<div class="muted" style="font-size:12px;">' + escapeHtml(s.term_name || '') + (s.academic_year ? ' · ' + escapeHtml(s.academic_year) : '') + '</div></td>' +
+        '<td>' + Number(s.grade_count || 0) + '</td>' +
+        '<td><span class="badge ' + statusClass + '">' + escapeHtml(statusLabel) + '</span>' + reason + '</td>' +
+        '<td>' + pub + '</td>' +
+        '<td style="white-space:nowrap;">' + actions + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function loadSubmissions() {
+    try {
+      var res = await invokeStaffAction('list_result_submissions', {});
+      submissionState.all = res.submissions || [];
+      populateSubmissionFilters();
+      ['hod-submissions', 'pending-results', 'approved-results', 'rejected-results', 'published-results'].forEach(renderSubmissionsView);
+      loadDashboardStats();
+    } catch (e) {
+      console.error(e);
+      document.querySelectorAll('[data-sub-rows]').forEach(function (b) { b.innerHTML = '<tr><td colspan="7" class="message error">Could not load result submissions.</td></tr>'; });
+      showToast(e.message || 'Could not load result submissions.');
+    }
+  }
+
+  async function openSubmissionReview(submissionId) {
+    try {
+      var res = await invokeStaffAction('get_result_submission', { submission_id: submissionId });
+      var sub = res.submission || {};
+      var items = res.items || [];
+      var history = res.history || [];
+      var details = $('submissionReviewDetails');
+      if (!details) return;
+      details.innerHTML =
+        '<div class="eyebrow">Administrator score review (read-only)</div>' +
+        '<h2>' + escapeHtml(sub.class_name || '') + ' · ' + escapeHtml(sub.subject || '') + ' · ' + escapeHtml(sub.term_name || '') + '</h2>' +
+        '<p class="muted">' + escapeHtml(sub.hod_department || '') + ' · Submitted by ' + escapeHtml(sub.hod_name || 'HOD') +
+          ' on ' + escapeHtml(sub.created_at ? new Date(sub.created_at).toLocaleString() : '—') +
+          (sub.academic_year ? ' · ' + escapeHtml(sub.academic_year) : '') + '</p>' +
+        '<div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Student</th><th>Class score (30)</th><th>Exam score (70)</th><th>Total</th></tr></thead><tbody>' +
+          (items.length ? items.map(function (i) {
+            return '<tr><td>' + escapeHtml(i.student_id || '—') + '</td><td>' + escapeHtml(i.student_name || '') + '</td>' +
+              '<td>' + escapeHtml(i.assessment_score == null ? '—' : String(i.assessment_score)) + '</td>' +
+              '<td>' + escapeHtml(i.examination_score == null ? '—' : String(i.examination_score)) + '</td>' +
+              '<td><strong>' + escapeHtml(i.score == null ? '—' : String(i.score)) + '</strong></td></tr>';
+          }).join('') : '<tr><td colspan="5" class="muted">No score rows recorded.</td></tr>') +
+        '</tbody></table></div>' +
+        '<h3 style="margin:18px 0 8px;font-size:15px;">Approval history</h3>' +
+        (history.length ? history.map(function (h) {
+          return '<div class="admin-activity-row"><strong>' + escapeHtml(h.action.replace(/_/g, ' ')) + '</strong> · ' +
+            escapeHtml(h.actor_role || '') + ' · ' + escapeHtml(h.created_at ? new Date(h.created_at).toLocaleString() : '') +
+            (h.comment ? '<div>' + escapeHtml(h.comment) + '</div>' : '') + '</div>';
+        }).join('') : '<p class="muted">No decisions recorded yet.</p>');
+      var dlg = $('submissionReviewDialog');
+      if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    } catch (e) { showToast(e.message || 'Could not load submission scores.'); }
+  }
+
+  function openSubmissionDecision(action, submissionId) {
+    pendingDecision = { action: action, submission_id: submissionId };
+    var titles = {
+      approve_result_submission: ['Approve results', 'Approve these HOD-submitted results? They will stay unpublished until you authorize publication.', false],
+      reject_result_submission: ['Reject results', 'Reject these results and return them to the HOD? A reason is mandatory and will be sent to the HOD.', true],
+      publish_result_submission: ['Authorize publication', 'Officially publish these approved results? Students and parents will be able to see them.', false]
+    };
+    var cfg = titles[action] || ['Confirm', 'Confirm this action.', false];
+    var eyebrow = $('submissionDecisionEyebrow'); if (eyebrow) eyebrow.textContent = 'Result decision';
+    var title = $('submissionDecisionTitle'); if (title) title.textContent = cfg[0];
+    var text = $('submissionDecisionText'); if (text) text.textContent = cfg[1];
+    var comment = $('submissionDecisionComment'); if (comment) { comment.value = ''; comment.required = !!cfg[2]; }
+    var err = $('submissionDecisionError'); if (err) err.textContent = '';
+    var confirmBtn = $('confirmSubmissionDecisionBtn');
+    if (confirmBtn) confirmBtn.textContent = cfg[0];
+    var wrap = $('submissionDecisionCommentWrap'); if (wrap) wrap.hidden = false;
+    var dlg = $('submissionDecisionDialog');
+    if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+  }
+
+  async function confirmSubmissionDecision() {
+    if (!pendingDecision) return;
+    var comment = (($('submissionDecisionComment') || {}).value || '').trim();
+    var err = $('submissionDecisionError');
+    if (pendingDecision.action === 'reject_result_submission' && !comment) {
+      if (err) err.textContent = 'A rejection reason is required.';
+      return;
+    }
+    var btn = $('confirmSubmissionDecisionBtn'); if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction(pendingDecision.action, { submission_id: pendingDecision.submission_id, comment: comment || undefined });
+      var dlg = $('submissionDecisionDialog'); if (dlg) dlg.close();
+      showToast('Result decision saved.');
+      await loadSubmissions();
+      loadApprovalHistory();
+      loadAdminNotifications();
+    } catch (e) {
+      console.error(e);
+      if (err) err.textContent = e.message || 'Could not save decision.';
+    } finally { if (btn) btn.disabled = false; pendingDecision = null; }
+  }
+
+  async function loadApprovalHistory() {
+    try {
+      var res = await invokeStaffAction('list_result_approval_history', {});
+      var body = $('approvalHistoryRows');
+      if (!body) return;
+      var history = res.history || [];
+      if (!history.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No approval records yet.</td></tr>'; return; }
+      body.innerHTML = history.map(function (h) {
+        var sub = h.submission || {};
+        var label = h.action === 'submitted' ? 'HOD submitted' :
+          h.action === 'admin_approved' ? 'Admin approved' :
+          h.action === 'admin_rejected' ? 'Admin rejected' : 'Published';
+        var cls = h.action === 'admin_rejected' ? 'rejected' : (h.action === 'submitted' ? 'pending' : 'approved');
+        return '<tr><td>' + escapeHtml(h.created_at ? new Date(h.created_at).toLocaleString() : '—') + '</td>' +
+          '<td><span class="badge ' + cls + '">' + escapeHtml(label) + '</span></td>' +
+          '<td>' + escapeHtml(sub.hod_department || '—') + '</td>' +
+          '<td>' + escapeHtml([sub.class_name, sub.subject, sub.term_name, sub.academic_year].filter(Boolean).join(' · ') || '—') + '</td>' +
+          '<td>' + escapeHtml(h.actor_role || '—') + '</td>' +
+          '<td>' + escapeHtml(h.comment || '—') + '</td></tr>';
+      }).join('');
+    } catch (e) {
+      console.error(e);
+      var body = $('approvalHistoryRows');
+      if (body) body.innerHTML = '<tr><td colspan="6" class="message error">Could not load approval history.</td></tr>';
+    }
+  }
+
+  async function loadAdminNotifications() {
+    var list = $('adminNotificationsList');
+    if (!list) return;
+    try {
+      var res = await invokeStaffAction('list_notifications', {});
+      var items = res.notifications || [];
+      if (!items.length) { list.innerHTML = '<p class="muted">No notifications yet.</p>'; return; }
+      list.innerHTML = items.map(function (n) {
+        return '<div class="admin-notif-row' + (n.is_read ? '' : ' is-unread') + '">' +
+          '<div class="admin-notif-head"><strong>' + escapeHtml(n.title || '') + '</strong>' +
+            '<span class="muted" style="font-size:12px;">' + escapeHtml(n.created_at ? new Date(n.created_at).toLocaleString() : '') + '</span></div>' +
+          '<p style="margin:6px 0 4px;">' + escapeHtml(n.body || '') + '</p>' +
+          '<div class="admin-notif-actions">' +
+            (n.link_view && ADMIN_VIEW_META[n.link_view] ? '<button type="button" class="button button-outline btn-sm" data-notification-go="' + escapeHtml(n.link_view) + '">Open ' + escapeHtml(ADMIN_VIEW_META[n.link_view][0]) + '</button>' : '') +
+            (n.is_read ? '' : '<button type="button" class="button button-outline btn-sm" data-notification-read="' + escapeHtml(n.id) + '">Mark read</button>') +
+          '</div></div>';
+      }).join('');
+      var unread = items.filter(function (n) { return !n.is_read; }).length;
+      var badge = $('badgeNotifications'); if (badge) { badge.textContent = unread ? String(unread) : ''; badge.hidden = !unread; }
+    } catch (e) {
+      console.error(e);
+      list.innerHTML = '<p class="message error">Could not load notifications.</p>';
+    }
+  }
+
+  function loadAccountSettings() {
+    var info = $('accountSettingsInfo');
+    if (info) info.textContent = 'Signed in as ' + (currentStaffEmail || 'administrator') +
+      ' · Role: ' + (currentStaff && currentStaff.role ? currentStaff.role : 'admissions administrator');
+  }
+
+  async function changeAdminPassword(e) {
+    e.preventDefault();
+    var msg = $('accountSettingsMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    var btn = e.target.querySelector('button[type="submit"]'); if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('change_admin_password', {
+        current_password: $('adminCurrentPassword').value,
+        new_password: $('adminNewPassword').value
+      });
+      e.target.reset();
+      if (msg) msg.textContent = 'Password updated.';
+      showToast('Password updated.');
+    } catch (err) {
+      if (msg) { msg.textContent = err.message || 'Could not update password.'; msg.classList.add('error'); }
+    } finally { if (btn) btn.disabled = false; }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', signIn);
@@ -1422,6 +1800,19 @@
     if (applicationForm) applicationForm.addEventListener('submit', createApplication);
 
     var hodForm = $('createHodForm'); if (hodForm) hodForm.addEventListener('submit', handleCreateHod);
+    var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ resetHodForm(); fillHodDepartmentSelect(); openHodForm('create', null); });
+    var teacherRequestStatusFilter = $('teacherRequestStatusFilter'); if (teacherRequestStatusFilter) teacherRequestStatusFilter.addEventListener('change', renderTeacherRequests);
+    var teacherAccountStatusFilter = $('teacherAccountStatusFilter'); if (teacherAccountStatusFilter) teacherAccountStatusFilter.addEventListener('change', renderStaff);
+    var refreshTeachersListBtn = $('refreshTeachersListBtn'); if (refreshTeachersListBtn) refreshTeachersListBtn.addEventListener('click', loadStaff);
+    var refreshDashboardBtn = $('refreshDashboardBtn'); if (refreshDashboardBtn) refreshDashboardBtn.addEventListener('click', loadDashboardStats);
+    var goToNotificationsBtn = $('goToNotificationsBtn'); if (goToNotificationsBtn) goToNotificationsBtn.addEventListener('click', function(){ setAdminView('notifications'); });
+    var refreshApprovalHistoryBtn = $('refreshApprovalHistoryBtn'); if (refreshApprovalHistoryBtn) refreshApprovalHistoryBtn.addEventListener('click', loadApprovalHistory);
+    var refreshNotificationsBtn = $('refreshNotificationsBtn'); if (refreshNotificationsBtn) refreshNotificationsBtn.addEventListener('click', loadAdminNotifications);
+    var markAllNotificationsBtn = $('markAllNotificationsBtn'); if (markAllNotificationsBtn) markAllNotificationsBtn.addEventListener('click', async function(){ await invokeStaffAction('mark_all_notifications_read', {}); await loadAdminNotifications(); showToast('All notifications marked read.'); });
+    var changeAdminPasswordForm = $('changeAdminPasswordForm'); if (changeAdminPasswordForm) changeAdminPasswordForm.addEventListener('submit', changeAdminPassword);
+    var settingsSignOutBtn = $('settingsSignOutBtn'); if (settingsSignOutBtn) settingsSignOutBtn.addEventListener('click', signOut);
+    var cancelSubmissionDecisionBtn = $('cancelSubmissionDecisionBtn'); if (cancelSubmissionDecisionBtn) cancelSubmissionDecisionBtn.addEventListener('click', function(){ $('submissionDecisionDialog').close(); });
+    var confirmSubmissionDecisionBtn = $('confirmSubmissionDecisionBtn'); if (confirmSubmissionDecisionBtn) confirmSubmissionDecisionBtn.addEventListener('click', confirmSubmissionDecision);
 
     var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
     var approveTeacherRequestForm = $('approveTeacherRequestForm'); if (approveTeacherRequestForm) approveTeacherRequestForm.addEventListener('submit', approveTeacherRequest);
@@ -1436,13 +1827,26 @@
       if (approveBtn) { openApproveTeacherRequest(approveBtn.getAttribute('data-approve-teacher-request')); return; }
       var approveStudentBtn = e.target.closest('[data-approve-student-request]');
       if (approveStudentBtn) { openApproveStudentRequest(approveStudentBtn.getAttribute('data-approve-student-request')); return; }
+      var activityGo = e.target.closest('[data-activity-go]');
+      if (activityGo) { setAdminView(activityGo.getAttribute('data-activity-go')); return; }
+      var viewScores = e.target.closest('[data-sub-view]');
+      if (viewScores) { openSubmissionReview(viewScores.getAttribute('data-sub-view')); return; }
+      var approveSub = e.target.closest('[data-sub-approve]');
+      if (approveSub) { openSubmissionDecision('approve_result_submission', approveSub.getAttribute('data-sub-approve')); return; }
+      var rejectSub = e.target.closest('[data-sub-reject]');
+      if (rejectSub) { openSubmissionDecision('reject_result_submission', rejectSub.getAttribute('data-sub-reject')); return; }
+      var publishSub = e.target.closest('[data-sub-publish]');
+      if (publishSub) { openSubmissionDecision('publish_result_submission', publishSub.getAttribute('data-sub-publish')); return; }
+      var notifGo = e.target.closest('[data-notification-go]');
+      if (notifGo) { setAdminView(notifGo.getAttribute('data-notification-go')); return; }
+      var notifRead = e.target.closest('[data-notification-read]');
+      if (notifRead) { invokeStaffAction('mark_notification_read', { notification_id: notifRead.getAttribute('data-notification-read') }).then(loadAdminNotifications); return; }
     });
     var createDeptForm = $('createDepartmentForm'); if (createDeptForm) createDeptForm.addEventListener('submit', handleCreateDepartment);
     var addDeptSubjectForm = $('addDepartmentSubjectForm'); if (addDeptSubjectForm) addDeptSubjectForm.addEventListener('submit', handleAddDepartmentSubject);
     var refreshDepartmentsBtn = $('refreshDepartmentsBtn'); if (refreshDepartmentsBtn) refreshDepartmentsBtn.addEventListener('click', loadDepartments);
     var selectedDepartmentSelect = $('selectedDepartmentSelect'); if (selectedDepartmentSelect) selectedDepartmentSelect.addEventListener('change', function(){ departmentState.selectedId = selectedDepartmentSelect.value || ''; });
-    var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', function(){ loadTeacherRequests(); loadStudentRequests(); loadStaff(); });
-    var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ resetHodForm(); openHodForm('create', null); });
+    var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
     var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
     var cancelHodEditBtn = $('cancelHodEditBtn'); if (cancelHodEditBtn) cancelHodEditBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
     var searchInput = $('searchInput');
@@ -1496,7 +1900,7 @@
     });
     var delSearch = $('deletedStudentsSearch');
     if (delSearch) delSearch.addEventListener('input', renderDeletedStudentsList);
-    setAdminView('applications');
+    setAdminView('dashboard');
     restoreSession();
   });
 })();

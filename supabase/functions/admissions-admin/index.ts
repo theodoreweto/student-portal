@@ -856,14 +856,66 @@ Deno.serve(async (request: Request) => {
     return staffRow;
   }
 
+  async function notify(payload: {
+    recipient_role: string;
+    recipient_user_id?: string | null;
+    recipient_department?: string | null;
+    event_type: string;
+    title: string;
+    body: string;
+    link_view?: string | null;
+    related_entity_type?: string | null;
+    related_entity_id?: string | null;
+  }) {
+    try {
+      await adminClient.from("notifications").insert({
+        recipient_role: payload.recipient_role,
+        recipient_user_id: payload.recipient_user_id || null,
+        recipient_department: payload.recipient_department || null,
+        event_type: payload.event_type,
+        title: payload.title,
+        body: payload.body,
+        link_view: payload.link_view || null,
+        related_entity_type: payload.related_entity_type || null,
+        related_entity_id: payload.related_entity_id || null,
+      });
+    } catch (nErr) {
+      console.error("notification insert failed", (nErr as any)?.message);
+    }
+  }
+
+  function notifyAdmins(payload: { event_type: string; title: string; body: string; link_view?: string; related_entity_type?: string; related_entity_id?: string }) {
+    return notify({ recipient_role: "admin", ...payload });
+  }
+
+  async function notifyHods(payload: { event_type: string; title: string; body: string; link_view?: string; related_entity_type?: string; related_entity_id?: string }, department?: string | null) {
+    let q = adminClient.from("hods").select("user_id, department").eq("is_active", true);
+    if (department) q = q.ilike("department", department);
+    const { data: hodRows } = await q;
+    for (const h of (hodRows || [])) {
+      await notify({
+        recipient_role: "hod",
+        recipient_user_id: h.user_id,
+        recipient_department: h.department || null,
+        ...payload,
+      });
+    }
+  }
+
+  async function lookupDepartmentId(name: string | null | undefined): Promise<string | null> {
+    if (!name) return null;
+    const { data } = await adminClient.from("departments").select("id").ilike("name", name).maybeSingle();
+    return data?.id || null;
+  }
+
   if (body.action === "list_staff") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
-    const { data: teachers, error: tErr } = await adminClient.from("teachers").select("user_id, full_name, email, phone, is_active, staff_id, department, status, created_at").order("full_name");
+    const { data: teachers, error: tErr } = await adminClient.from("teachers").select("user_id, full_name, email, phone, is_active, staff_id, department, department_id, status, created_at").order("full_name");
     if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not load teachers." }, 500, headers); }
     let hods = null; let hErr = null;
-    ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, phone, department, is_active, staff_id, created_at").order("full_name"));
-    if (hErr) ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, department, is_active, staff_id, created_at").order("full_name"));
+    ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, phone, department, department_id, is_active, staff_id, created_at").order("full_name"));
+    if (hErr) ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, department, department_id, is_active, staff_id, created_at").order("full_name"));
     if (hErr) { console.error(hErr.message); return jsonResponse({ error: "Could not load HODs." }, 500, headers); }
     let assigns = null; let aErr = null;
     ({ data: assigns, error: aErr } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, programme, is_active").order("class_name"));
@@ -938,9 +990,10 @@ Deno.serve(async (request: Request) => {
 
     const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "hod", department, phone: phone || "" } });
     if (cErr || !created?.user) { console.error("create_hod_account auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create HOD account." }, 400, headers); }
-    let { error: iErr } = await adminClient.from("hods").upsert({ user_id: created.user.id, full_name: fullName, email, phone: phone || null, department, staff_id: staffId || null, is_active: isActive, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    const departmentId = await lookupDepartmentId(department);
+    let { error: iErr } = await adminClient.from("hods").upsert({ user_id: created.user.id, full_name: fullName, email, phone: phone || null, department, department_id: departmentId, staff_id: staffId || null, is_active: isActive, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (iErr) {
-      ({ error: iErr } = await adminClient.from("hods").upsert({ user_id: created.user.id, full_name: fullName, email, department, staff_id: staffId || null, is_active: isActive, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
+      ({ error: iErr } = await adminClient.from("hods").upsert({ user_id: created.user.id, full_name: fullName, email, department, department_id: departmentId, staff_id: staffId || null, is_active: isActive, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
     }
     if (iErr) { console.error(iErr.message); return jsonResponse({ error: "HOD auth account created but profile save failed: " + iErr.message }, 500, headers); }
     return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
@@ -972,7 +1025,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "teacher", department: department || "", phone: phone || "" } });
     if (cErr || !created?.user) { console.error("create_teacher_account auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create teacher account." }, 400, headers); }
-    const { error: iErr } = await adminClient.from("teachers").upsert({ user_id: created.user.id, full_name: fullName, email, phone: phone || null, staff_id: staffId || null, department: department || null, is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    const { error: iErr } = await adminClient.from("teachers").upsert({ user_id: created.user.id, full_name: fullName, email, phone: phone || null, staff_id: staffId || null, department: department || null, department_id: await lookupDepartmentId(department), is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (iErr) { console.error(iErr.message); return jsonResponse({ error: "Teacher auth account created but profile save failed: " + iErr.message }, 500, headers); }
     for (const a of assignments as any[]) {
       const className = optionalText(a?.class_name, 80);
@@ -1051,11 +1104,19 @@ Deno.serve(async (request: Request) => {
     const requestId = typeof body.request_id === "string" ? body.request_id : "";
     const adminNote = optionalText(body.admin_note, 500);
     if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
-    const { data: reqRow } = await adminClient.from("teacher_account_requests").select("id,status").eq("id", requestId).maybeSingle();
+    if (!adminNote) return jsonResponse({ error: "A rejection reason is required." }, 400, headers);
+    const { data: reqRow } = await adminClient.from("teacher_account_requests").select("id, status, requested_by, full_name, hod_department").eq("id", requestId).maybeSingle();
     if (!reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
     if (reqRow.status !== "pending") return jsonResponse({ error: "Only pending requests can be rejected." }, 409, headers);
-    const { error } = await adminClient.from("teacher_account_requests").update({ status: "rejected", admin_note: adminNote || null, reviewed_by: user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", requestId);
+    const { error } = await adminClient.from("teacher_account_requests").update({ status: "rejected", admin_note: adminNote, reviewed_by: userResult.user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", requestId);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not reject request." }, 500, headers); }
+    await notify({
+      recipient_role: "hod", recipient_user_id: reqRow.requested_by, recipient_department: reqRow.hod_department || null,
+      event_type: "teacher_request_rejected",
+      title: "Teacher request rejected",
+      body: `The teacher registration request for ${reqRow.full_name || "a teacher"} was rejected. Reason: ${adminNote}`,
+      link_view: "teachers", related_entity_type: "teacher_account_requests", related_entity_id: requestId,
+    });
     return jsonResponse({ ok: true }, 200, headers);
   }
 
@@ -1095,7 +1156,7 @@ Deno.serve(async (request: Request) => {
     const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "teacher", department: department || "", phone: phone || "" } });
     if (cErr || !created?.user) { console.error("approve_teacher_request auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create teacher account." }, 400, headers); }
 
-    const { error: iErr } = await adminClient.from("teachers").upsert({ user_id: created.user.id, full_name: fullName, email, phone, staff_id: staffId, department, is_active: true, status: "active", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    const { error: iErr } = await adminClient.from("teachers").upsert({ user_id: created.user.id, full_name: fullName, email, phone, staff_id: staffId, department, department_id: await lookupDepartmentId(department), is_active: true, status: "active", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (iErr) { console.error(iErr.message); await adminClient.auth.admin.deleteUser(created.user.id); return jsonResponse({ error: "Teacher auth account created but profile save failed: " + iErr.message }, 500, headers); }
 
     if (className && subject) {
@@ -1114,8 +1175,16 @@ Deno.serve(async (request: Request) => {
       if (aErr) console.error("approve_teacher_request assignment", aErr.message);
     }
 
-    const { error: upErr } = await adminClient.from("teacher_account_requests").update({ status: "approved", admin_note: adminNote || null, reviewed_by: user.id, reviewed_at: new Date().toISOString(), approved_teacher_user_id: created.user.id, updated_at: new Date().toISOString() }).eq("id", requestId);
+    const { error: upErr } = await adminClient.from("teacher_account_requests").update({ status: "approved", admin_note: adminNote || null, reviewed_by: userResult.user.id, reviewed_at: new Date().toISOString(), approved_teacher_user_id: created.user.id, updated_at: new Date().toISOString() }).eq("id", requestId);
     if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Teacher created but request status update failed: " + upErr.message }, 500, headers); }
+
+    await notify({
+      recipient_role: "hod", recipient_user_id: reqRow.requested_by, recipient_department: reqRow.hod_department || null,
+      event_type: "teacher_request_approved",
+      title: "Teacher request approved",
+      body: `${fullName} (${email}) was approved and their teacher account is now active.`,
+      link_view: "teachers", related_entity_type: "teacher_account_requests", related_entity_id: requestId,
+    });
 
     return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
   }
@@ -1138,11 +1207,19 @@ Deno.serve(async (request: Request) => {
     const requestId = typeof body.request_id === "string" ? body.request_id : "";
     const adminNote = optionalText(body.admin_note, 500);
     if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
-    const { data: reqRow } = await adminClient.from("student_account_requests").select("id,status").eq("id", requestId).maybeSingle();
+    const { data: reqRow } = await adminClient.from("student_account_requests").select("id, status, requested_by, full_name, hod_department").eq("id", requestId).maybeSingle();
     if (!reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
     if (reqRow.status !== "pending") return jsonResponse({ error: "Only pending requests can be rejected." }, 409, headers);
-    const { error } = await adminClient.from("student_account_requests").update({ status: "rejected", admin_note: adminNote || null, reviewed_by: user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", requestId);
+    if (!adminNote) return jsonResponse({ error: "A rejection reason is required." }, 400, headers);
+    const { error } = await adminClient.from("student_account_requests").update({ status: "rejected", admin_note: adminNote, reviewed_by: userResult.user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", requestId);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not reject request." }, 500, headers); }
+    await notify({
+      recipient_role: "hod", recipient_user_id: reqRow.requested_by, recipient_department: reqRow.hod_department || null,
+      event_type: "student_request_rejected",
+      title: "Student request rejected",
+      body: `The student account request for ${reqRow.full_name || "a student"} was rejected. Reason: ${adminNote}`,
+      link_view: "students", related_entity_type: "student_account_requests", related_entity_id: requestId,
+    });
     return jsonResponse({ ok: true }, 200, headers);
   }
 
@@ -1236,6 +1313,7 @@ Deno.serve(async (request: Request) => {
     const profileUpdates: Record<string, unknown> = {
       programme: programmeChoice,
       department,
+      department_id: await lookupDepartmentId(department),
       updated_at: new Date().toISOString(),
     };
     if (className) profileUpdates.form = className;
@@ -1245,16 +1323,316 @@ Deno.serve(async (request: Request) => {
     const { error: upErr } = await adminClient.from("student_account_requests").update({
       status: "approved",
       admin_note: adminNote || null,
-      reviewed_by: user.id,
+      reviewed_by: userResult.user.id,
       reviewed_at: new Date().toISOString(),
       approved_student_user_id: createdUser.user.id,
       approved_student_id: String(studentId),
       updated_at: new Date().toISOString(),
     }).eq("id", requestId);
     if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Student created but request status update failed: " + upErr.message }, 500, headers); }
+    await notify({
+      recipient_role: "hod", recipient_user_id: reqRow.requested_by, recipient_department: reqRow.hod_department || null,
+      event_type: "student_request_approved",
+      title: "Student request approved",
+      body: `${fullName} was approved and enrolled with student ID ${studentId}.`,
+      link_view: "students", related_entity_type: "student_account_requests", related_entity_id: requestId,
+    });
 
     return jsonResponse({ ok: true, student_id: String(studentId), temporary_password: temporaryPassword, user_id: createdUser.user.id }, 200, headers);
   }
+  // ---------- Admin portal: dashboard, HOD result workflow, notifications ----------
+  if ([
+    "get_dashboard_stats", "list_result_submissions", "get_result_submission",
+    "approve_result_submission", "reject_result_submission", "publish_result_submission",
+    "list_result_approval_history", "list_notifications", "mark_notification_read",
+    "mark_all_notifications_read",
+  ].includes(body.action)) {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+
+    async function buildActivities() {
+      const [{ data: history }, { data: reqs }, { data: notes }] = await Promise.all([
+        adminClient.from("result_approval_history")
+          .select("id, action, actor_role, comment, created_at, submission_id").order("created_at", { ascending: false }).limit(15),
+        adminClient.from("teacher_account_requests")
+          .select("id, full_name, status, admin_note, reviewed_at, hod_department").not("reviewed_at", "is", null).order("reviewed_at", { ascending: false }).limit(10),
+        adminClient.from("notifications")
+          .select("id, event_type, title, body, created_at").eq("recipient_role", "admin").order("created_at", { ascending: false }).limit(15),
+      ]);
+      const entries: any[] = [];
+      for (const h of (history || [])) {
+        entries.push({
+          id: "hist-" + h.id, created_at: h.created_at,
+          title: h.action === "submitted" ? "HOD submitted results" :
+            h.action === "admin_approved" ? "Administrator approved results" :
+            h.action === "admin_rejected" ? "Administrator rejected results" : "Results published",
+          body: h.comment || (h.actor_role === "admin" ? "Admin action" : "HOD action"),
+          link_view: h.action === "published" ? "published-results" :
+            h.action === "admin_rejected" ? "rejected-results" : "hod-submissions",
+        });
+      }
+      for (const r of (reqs || [])) {
+        entries.push({
+          id: "req-" + r.id, created_at: r.reviewed_at,
+          title: r.status === "approved" ? "Teacher request approved" : "Teacher request rejected",
+          body: `${r.full_name || "Teacher"} (${r.hod_department || "HOD"})${r.admin_note ? " — " + r.admin_note : ""}`,
+          link_view: "teacher-approvals",
+        });
+      }
+      for (const n of (notes || [])) {
+        entries.push({ id: "note-" + n.id, created_at: n.created_at, title: n.title, body: n.body, link_view: n.link_view || "notifications" });
+      }
+      return entries.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))).slice(0, 14);
+    }
+
+    if (body.action === "get_dashboard_stats") {
+      const [hodsRes, pendingTeacherRes, approvedTeacherRes, pendingSubRes, gradesRes, activeTeacherRes] = await Promise.all([
+        adminClient.from("hods").select("user_id, is_active"),
+        adminClient.from("teacher_account_requests").select("id").eq("status", "pending"),
+        adminClient.from("teacher_account_requests").select("id").eq("status", "approved"),
+        adminClient.from("result_submissions").select("id").eq("status", "pending"),
+        adminClient.from("student_grades").select("status"),
+        adminClient.from("teachers").select("user_id").eq("is_active", true),
+      ]);
+      const grades = gradesRes.data || [];
+      const countStatus = (s: string) => grades.filter((g: any) => g.status === s).length;
+      const { data: notifs } = await adminClient.from("notifications").select("id").eq("recipient_role", "admin");
+      const { data: reads } = await adminClient.from("notification_reads").select("notification_id").eq("user_id", userResult.user.id);
+      const readIds = new Set((reads || []).map((r: any) => r.notification_id));
+      const activities = await buildActivities();
+      return jsonResponse({
+        stats: {
+          total_hods: (hodsRes.data || []).length,
+          active_hods: (hodsRes.data || []).filter((h: any) => h.is_active).length,
+          pending_teacher_approvals: (pendingTeacherRes.data || []).length,
+          approved_teacher_requests: (approvedTeacherRes.data || []).length,
+          active_teachers: (activeTeacherRes.data || []).length,
+          pending_hod_submissions: (pendingSubRes.data || []).length,
+          results_under_review: countStatus("under_review"),
+          approved_results: countStatus("approved"),
+          rejected_results: countStatus("rejected"),
+          published_results: countStatus("published"),
+          unread_notifications: (notifs || []).filter((n: any) => !readIds.has(n.id)).length,
+        },
+        activities,
+      }, 200, headers);
+    }
+
+    async function getHodNames(ids: string[]) {
+      const map: Record<string, string> = {};
+      if (!ids.length) return map;
+      const { data } = await adminClient.from("hods").select("user_id, full_name, department").in("user_id", ids);
+      for (const h of (data || [])) map[h.user_id] = h.full_name || h.department || "HOD";
+      return map;
+    }
+
+    if (body.action === "list_result_submissions") {
+      let q = adminClient.from("result_submissions")
+        .select("id, submitted_by, hod_department, department_id, class_name, subject, term_name, academic_year, grade_count, status, review_comment, reviewed_at, published_at, created_at, updated_at")
+        .order("created_at", { ascending: false }).limit(200);
+      for (const field of ["hod_department", "class_name", "subject", "term_name", "academic_year", "status"]) {
+        const val = optionalText(body[field], 160);
+        if (val) q = q.eq(field, val);
+      }
+      const { data, error } = await q;
+      if (error) { console.error(error.message); return jsonResponse({ error: "Could not load result submissions." }, 500, headers); }
+      const hods = await getHodNames([...new Set((data || []).map((s: any) => s.submitted_by))]);
+      return jsonResponse({ submissions: (data || []).map((s: any) => ({ ...s, hod_name: hods[s.submitted_by] || "HOD" })) }, 200, headers);
+    }
+
+    if (body.action === "get_result_submission") {
+      const submissionId = typeof body.submission_id === "string" ? body.submission_id : "";
+      if (!isUuid(submissionId)) return jsonResponse({ error: "A valid submission ID is required." }, 400, headers);
+      const { data: sub, error } = await adminClient.from("result_submissions").select("*").eq("id", submissionId).maybeSingle();
+      if (error || !sub) return jsonResponse({ error: "Submission not found." }, 404, headers);
+      const [{ data: items }, { data: history }, hods] = await Promise.all([
+        adminClient.from("result_submission_items").select("id, grade_id, user_id, student_id, student_name, assessment_score, examination_score, score, grade_code")
+          .eq("submission_id", submissionId).order("student_name", { ascending: true }),
+        adminClient.from("result_approval_history").select("id, action, actor_user_id, actor_role, comment, created_at")
+          .eq("submission_id", submissionId).order("created_at", { ascending: true }),
+        getHodNames([sub.submitted_by]),
+      ]);
+      return jsonResponse({ submission: { ...sub, hod_name: hods[sub.submitted_by] || "HOD" }, items: items || [], history: history || [] }, 200, headers);
+    }
+
+    if (["approve_result_submission", "reject_result_submission", "publish_result_submission"].includes(body.action)) {
+      const submissionId = typeof body.submission_id === "string" ? body.submission_id : "";
+      const comment = optionalText(body.comment, 1000);
+      if (!isUuid(submissionId)) return jsonResponse({ error: "A valid submission ID is required." }, 400, headers);
+      if (body.action === "reject_result_submission" && !comment) {
+        return jsonResponse({ error: "A rejection reason is required." }, 400, headers);
+      }
+      const { data: sub, error: sErr } = await adminClient.from("result_submissions").select("*").eq("id", submissionId).maybeSingle();
+      if (sErr || !sub) return jsonResponse({ error: "Submission not found." }, 404, headers);
+      const expected = body.action === "publish_result_submission" ? "approved" : "pending";
+      if (sub.status !== expected) {
+        return jsonResponse({ error: `This submission is ${sub.status}; it must be ${expected} for this action.` }, 409, headers);
+      }
+      const { data: grades, error: gErr } = await adminClient.from("student_grades")
+        .select("id, user_id, term_id, subject").eq("submission_id", submissionId);
+      if (gErr) { console.error(gErr.message); return jsonResponse({ error: "Could not load submitted grades." }, 500, headers); }
+      const gradeIds = (grades || []).map((g: any) => g.id);
+      const now = new Date().toISOString();
+      const hods = await getHodNames([sub.submitted_by]);
+      const hodName = hods[sub.submitted_by] || "HOD";
+      const label = `${sub.class_name} · ${sub.subject} · ${sub.term_name}`;
+
+      if (body.action === "approve_result_submission") {
+        if (gradeIds.length) {
+          const { error: upErr } = await adminClient.from("student_grades").update({
+            status: "approved", admin_approved_at: now, admin_approved_by: userResult.user.id,
+            approved_at: now, approved_by: userResult.user.id,
+            reviewed_by: null, reviewed_at: null, review_comment: null, updated_at: now,
+          }).in("id", gradeIds);
+          if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Could not approve results." }, 500, headers); }
+        }
+        const { error: subErr } = await adminClient.from("result_submissions").update({
+          status: "approved", reviewed_by: userResult.user.id, reviewed_at: now,
+          review_comment: comment || null, updated_at: now,
+        }).eq("id", submissionId);
+        if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
+        await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "admin_approved", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || null });
+        for (const g of (grades || [])) {
+          try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, term_id: g.term_id, subject: g.subject, action: "approved", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || null }); } catch (_e) {}
+        }
+        await notify({
+          recipient_role: "hod", recipient_user_id: sub.submitted_by, recipient_department: sub.hod_department,
+          event_type: "result_submission_approved",
+          title: "Results approved by administrator",
+          body: `Your submission for ${label} (${sub.grade_count} students) was approved. It remains unpublished until the administrator authorizes publication.${comment ? " Note: " + comment : ""}`,
+          link_view: "approved-results", related_entity_type: "result_submissions", related_entity_id: submissionId,
+        });
+        return jsonResponse({ ok: true, status: "approved", updated: gradeIds.length }, 200, headers);
+      }
+
+      if (body.action === "reject_result_submission") {
+        if (gradeIds.length) {
+          const { error: upErr } = await adminClient.from("student_grades").update({
+            status: "rejected", review_comment: comment, reviewed_by: userResult.user.id, reviewed_at: now,
+            admin_approved_at: null, admin_approved_by: null, submission_id: null, updated_at: now,
+          }).in("id", gradeIds);
+          if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Could not reject results." }, 500, headers); }
+        }
+        const { error: subErr } = await adminClient.from("result_submissions").update({
+          status: "rejected", review_comment: comment, reviewed_by: userResult.user.id,
+          reviewed_at: now, updated_at: now,
+        }).eq("id", submissionId);
+        if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
+        await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "admin_rejected", actor_user_id: userResult.user.id, actor_role: "admin", comment });
+        for (const g of (grades || [])) {
+          try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, term_id: g.term_id, subject: g.subject, action: "rejected", actor_user_id: userResult.user.id, actor_role: "admin", comment }); } catch (_e) {}
+        }
+        await notify({
+          recipient_role: "hod", recipient_user_id: sub.submitted_by, recipient_department: sub.hod_department,
+          event_type: "result_submission_rejected",
+          title: "Results rejected by administrator",
+          body: `The submission for ${label} was rejected. Reason: ${comment}`,
+          link_view: "rejected-results", related_entity_type: "result_submissions", related_entity_id: submissionId,
+        });
+        return jsonResponse({ ok: true, status: "rejected", updated: gradeIds.length }, 200, headers);
+      }
+
+      // publish_result_submission — administrator only
+      if (gradeIds.length) {
+        const { error: upErr } = await adminClient.from("student_grades").update({
+          status: "published", published_by: userResult.user.id, published_at: now,
+          is_published: true, submission_id: submissionId, updated_at: now,
+        }).in("id", gradeIds);
+        if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Could not publish results." }, 500, headers); }
+      }
+      const { error: subErr } = await adminClient.from("result_submissions").update({
+        published_by: userResult.user.id, published_at: now, updated_at: now,
+      }).eq("id", submissionId);
+      if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
+      await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "published", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || "Official publication authorized" });
+      for (const g of (grades || [])) {
+        try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, term_id: g.term_id, subject: g.subject, action: "published", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || "Official publication" }); } catch (_e) {}
+      }
+      const { data: items } = await adminClient.from("result_submission_items").select("user_id, student_name").eq("submission_id", submissionId);
+      await notify({
+        recipient_role: "hod", recipient_user_id: sub.submitted_by, recipient_department: sub.hod_department,
+        event_type: "result_published",
+        title: "Results officially published",
+        body: `${label} (${sub.grade_count} students) has been published by the administrator.`,
+        link_view: "published-results", related_entity_type: "result_submissions", related_entity_id: submissionId,
+      });
+      const { data: assigned } = await adminClient.from("teacher_class_assignments")
+        .select("teacher_user_id").eq("class_name", sub.class_name).eq("subject", sub.subject).eq("is_active", true);
+      for (const tid of [...new Set((assigned || []).map((a: any) => a.teacher_user_id).filter(Boolean))]) {
+        await notify({
+          recipient_role: "teacher", recipient_user_id: tid, recipient_department: sub.hod_department,
+          event_type: "result_published", title: "Results officially published",
+          body: `${label} has been published by the administrator.`,
+          link_view: "students", related_entity_type: "result_submissions", related_entity_id: submissionId,
+        });
+      }
+      for (const item of (items || [])) {
+        if (item.user_id) {
+          await notify({
+            recipient_role: "student", recipient_user_id: item.user_id,
+            event_type: "result_published", title: "Your results are published",
+            body: `Your ${sub.subject} results for ${sub.term_name} are now officially published.`,
+            link_view: "results", related_entity_type: "result_submissions", related_entity_id: submissionId,
+          });
+        }
+      }
+      return jsonResponse({ ok: true, status: "published", updated: gradeIds.length }, 200, headers);
+    }
+
+    if (body.action === "list_result_approval_history") {
+      const [{ data: hist }, { data: subs }] = await Promise.all([
+        adminClient.from("result_approval_history").select("*").order("created_at", { ascending: false }).limit(150),
+        adminClient.from("result_submissions").select("id, hod_department, class_name, subject, term_name, academic_year, status"),
+      ]);
+      const subMap: Record<string, any> = {};
+      for (const s of (subs || [])) subMap[s.id] = s;
+      return jsonResponse({
+        history: (hist || []).map((h: any) => ({ ...h, submission: subMap[h.submission_id] || null })),
+      }, 200, headers);
+    }
+
+    if (body.action === "change_admin_password") {
+      const currentPassword = typeof body.current_password === "string" ? body.current_password : "";
+      const newPassword = typeof body.new_password === "string" ? body.new_password : "";
+      if (currentPassword.length < 1) return jsonResponse({ error: "Current password is required." }, 400, headers);
+      if (newPassword.length < 8) return jsonResponse({ error: "New password must be at least 8 characters." }, 400, headers);
+      const { error: signErr } = await adminClient.auth.signInWithPassword({
+        email: String(userResult.user.email || ""), password: currentPassword,
+      });
+      if (signErr) return jsonResponse({ error: "Current password is incorrect." }, 400, headers);
+      const { error: updErr } = await adminClient.auth.admin.updateUserById(userResult.user.id, { password: newPassword });
+      if (updErr) { console.error(updErr.message); return jsonResponse({ error: "Could not change password." }, 500, headers); }
+      return jsonResponse({ ok: true }, 200, headers);
+    }
+
+    if (body.action === "list_notifications" || body.action === "mark_notification_read" || body.action === "mark_all_notifications_read") {
+      if (body.action === "mark_notification_read") {
+        const notificationId = typeof body.notification_id === "string" ? body.notification_id : "";
+        if (!isUuid(notificationId)) return jsonResponse({ error: "A valid notification ID is required." }, 400, headers);
+        const { data: note } = await adminClient.from("notifications").select("id, recipient_role").eq("id", notificationId).maybeSingle();
+        if (!note || note.recipient_role !== "admin") return jsonResponse({ error: "Notification not found." }, 404, headers);
+        await adminClient.from("notification_reads").upsert({ notification_id: notificationId, user_id: userResult.user.id }, { onConflict: "notification_id,user_id" });
+        return jsonResponse({ ok: true }, 200, headers);
+      }
+      if (body.action === "mark_all_notifications_read") {
+        const { data: notes } = await adminClient.from("notifications").select("id").eq("recipient_role", "admin");
+        if ((notes || []).length) {
+          await adminClient.from("notification_reads").upsert(
+            (notes || []).map((n: any) => ({ notification_id: n.id, user_id: userResult.user.id })),
+            { onConflict: "notification_id,user_id" },
+          );
+        }
+        return jsonResponse({ ok: true }, 200, headers);
+      }
+      const { data } = await adminClient.from("notifications")
+        .select("id, event_type, title, body, link_view, related_entity_type, related_entity_id, created_at")
+        .eq("recipient_role", "admin").order("created_at", { ascending: false }).limit(200);
+      const { data: reads } = await adminClient.from("notification_reads").select("notification_id").eq("user_id", userResult.user.id);
+      const readIds = new Set((reads || []).map((r: any) => r.notification_id));
+      return jsonResponse({ notifications: (data || []).map((n: any) => ({ ...n, is_read: readIds.has(n.id) })) }, 200, headers);
+    }
+  }
+
   if (body.action === "list_departments") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
@@ -1451,11 +1829,12 @@ Deno.serve(async (request: Request) => {
       const { data: dupDept } = await adminClient.from("hods").select("user_id").eq("is_active", true).ilike("department", department).neq("user_id", userId).maybeSingle();
       if (dupDept) return jsonResponse({ error: "Another active HOD is already assigned to this department." }, 409, headers);
     }
+    const departmentId = await lookupDepartmentId(department);
     let updErr = null;
-    ({ error: updErr } = await adminClient.from("hods").update({ full_name: fullName, email, phone: phone || null, staff_id: staffId || null, department, is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId));
+    ({ error: updErr } = await adminClient.from("hods").update({ full_name: fullName, email, phone: phone || null, staff_id: staffId || null, department, department_id: departmentId, is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId));
     if (updErr) {
       // fallback before phone column migration
-      ({ error: updErr } = await adminClient.from("hods").update({ full_name: fullName, email, staff_id: staffId || null, department, is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId));
+      ({ error: updErr } = await adminClient.from("hods").update({ full_name: fullName, email, staff_id: staffId || null, department, department_id: departmentId, is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId));
     }
     if (updErr) { console.error(updErr.message); return jsonResponse({ error: "Could not update HOD account." }, 500, headers); }
     // keep auth metadata/email in sync best-effort
@@ -1484,7 +1863,7 @@ Deno.serve(async (request: Request) => {
     }
     const { data: dupEmail } = await adminClient.from("teachers").select("user_id").ilike("email", email).neq("user_id", userId).maybeSingle();
     if (dupEmail) return jsonResponse({ error: "This email address is already assigned to a teacher account." }, 409, headers);
-    const { error } = await adminClient.from("teachers").update({ full_name: fullName, email, phone: phone || null, staff_id: staffId || null, department: department || null, is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString() }).eq("user_id", userId);
+    const { error } = await adminClient.from("teachers").update({ full_name: fullName, email, phone: phone || null, staff_id: staffId || null, department: department || null, department_id: await lookupDepartmentId(department), is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString() }).eq("user_id", userId);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not update teacher account." }, 500, headers); }
     try { await adminClient.auth.admin.updateUserById(userId, { email, user_metadata: { full_name: fullName, role: "teacher", department: department || "", phone: phone || "" } }); } catch (_) {}
     return jsonResponse({ ok: true }, 200, headers);
