@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612090008">
+  <link rel="stylesheet" href="staff.css?v=202612101400">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="staff.js?v=202612090007" defer></script>
+  <script src="staff.js?v=202612101400" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -51,15 +51,11 @@
       <nav class="sidebar-nav">
         <button type="button" class="sidebar-link active" data-admin-nav="applications">
           <span class="sidebar-link-label">Applications</span>
-          <span class="sidebar-link-hint">Review &amp; enrollment</span>
+          <span class="sidebar-link-hint">Review applications</span>
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="deleted-students">
           <span class="sidebar-link-label">Deleted students</span>
           <span class="sidebar-link-hint">Restore removed accounts</span>
-        </button>
-        <button type="button" class="sidebar-link" data-admin-nav="new-application">
-          <span class="sidebar-link-label">New application</span>
-          <span class="sidebar-link-hint">Record details</span>
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="departments">
           <span class="sidebar-link-label">Departments</span>
@@ -67,7 +63,7 @@
         </button>
         <button type="button" class="sidebar-link" data-admin-nav="staff">
           <span class="sidebar-link-label">Staff management</span>
-          <span class="sidebar-link-hint">Create HODs & teachers</span>
+          <span class="sidebar-link-hint">Approve requests &amp; HODs</span>
         </button>
       </nav>
       <div class="sidebar-foot">
@@ -82,7 +78,7 @@
           <div>
             <div class="eyebrow">Admissions office</div>
             <h1 id="adminViewTitle">Applications</h1>
-            <p class="muted" id="adminViewDesc">Review submitted applications, update status, and enroll accepted applicants.</p>
+            <p class="muted" id="adminViewDesc">Review submitted applications and update their status. Student and teacher accounts are created from HOD requests after admin approval.</p>
           </div>
         </div>
 
@@ -156,34 +152,6 @@
           </section>
         </section>
 
-        <section class="admin-view" id="adminViewNewApplication" data-admin-view="new-application" hidden>
-          <section class="card application-form-card">
-            <div class="card-heading">
-              <div><h2>New application</h2><p class="muted">Record all required student/application details. You can enroll later from Applications after acceptance.</p></div>
-            </div>
-            <form id="applicationForm" class="form-grid">
-              <label>House<select name="house"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select></label>
-              <label>Applicant’s legal name<input name="applicant_name" maxlength="200" required></label>
-              <label>Date of birth<input name="date_of_birth" type="date" required></label>
-              <label>Gender<input name="gender" maxlength="80"></label>
-              <label>Applicant phone<input name="applicant_phone" type="tel" maxlength="40"></label>
-              <label>Applicant email<input name="applicant_email" type="email" maxlength="254"></label>
-              <label>Home town / address<input name="home_address" maxlength="500"></label>
-              <label>Parent / guardian name<input name="guardian_name" maxlength="200"></label>
-              <label>Guardian phone<input name="guardian_phone" type="tel" maxlength="40"></label>
-              <label>Guardian email<input name="guardian_email" type="email" maxlength="254"></label>
-              <label>Previous school<input name="previous_school" maxlength="200"></label>
-              <label>Programme applied for<input name="programme_choice" maxlength="160" required></label>
-              <label class="full-width">Previous academic results<textarea name="academic_results" rows="4" maxlength="5000"></textarea></label>
-              <p class="muted full-width">Documents can be added later if needed.</p>
-              <p id="applicationError" class="message error full-width" role="alert"></p>
-              <div class="form-actions full-width">
-                <button id="saveApplicationButton" class="button button-primary" type="submit">Save application</button>
-              </div>
-            </form>
-          </section>
-        </section>
-
         <!-- DEPARTMENTS / PROGRAMMES VIEW -->
         <section class="admin-view" id="adminViewDepartments" data-admin-view="departments" hidden>
           <section class="card">
@@ -236,12 +204,81 @@
           <section class="card">
             <div class="card-header">
               <div>
+                <h2>Teacher account requests (from HODs)</h2>
+                <p class="muted">HODs submit teacher details. Review and approve to create the teacher account.</p>
+              </div>
+              <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Teacher</th><th>Email</th><th>Course / assignment</th><th>Requested by (HOD dept)</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="teacherRequestRows"><tr><td colspan="6" class="muted">No teacher requests yet.</td></tr></tbody>
+              </table>
+            </div>
+            <p id="teacherRequestAdminMessage" class="message" role="status"></p>
+          </section>
+
+          <section class="card" id="approveTeacherRequestPanel" style="margin-top:14px;" hidden>
+            <div class="card-header"><div><h2>Approve teacher request</h2><p class="muted" id="approveTeacherRequestMeta" style="margin:4px 0 0;"></p></div><button id="closeApproveTeacherRequestBtn" class="button button-outline" type="button">Close</button></div>
+            <form id="approveTeacherRequestForm">
+              <input type="hidden" id="approveTeacherRequestId">
+              <div class="detail-grid">
+                <label>Temporary password (required)
+                  <div class="password-wrap">
+                    <input id="approveTeacherRequestPassword" type="password" required minlength="8">
+                    <button type="button" class="password-toggle" data-toggle-password="approveTeacherRequestPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                  </div>
+                </label>
+                <label>Admin note (optional)<input id="approveTeacherRequestNote" type="text" placeholder="Optional note for HOD"></label>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="button button-primary" type="submit">Approve & create teacher account</button>
+                <button class="button button-outline" type="button" id="rejectTeacherRequestBtn">Reject request</button>
+              </div>
+              <p id="approveTeacherRequestMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <div>
+                <h2>Student account requests (from HODs)</h2>
+                <p class="muted">HODs submit student details and course/class assignment. Approve to create the student ID and login.</p>
+              </div>
+              <button id="refreshStudentRequestsBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Student</th><th>Course / class</th><th>Requested by (HOD dept)</th><th>Status</th><th>Student ID</th><th>Action</th></tr></thead>
+                <tbody id="studentRequestRows"><tr><td colspan="6" class="muted">No student requests yet.</td></tr></tbody>
+              </table>
+            </div>
+            <p id="studentRequestAdminMessage" class="message" role="status"></p>
+          </section>
+
+          <section class="card" id="approveStudentRequestPanel" style="margin-top:14px;" hidden>
+            <div class="card-header"><div><h2>Approve student request</h2><p class="muted" id="approveStudentRequestMeta" style="margin:4px 0 0;"></p></div><button id="closeApproveStudentRequestBtn" class="button button-outline" type="button">Close</button></div>
+            <form id="approveStudentRequestForm">
+              <input type="hidden" id="approveStudentRequestId">
+              <div class="detail-grid">
+                <label>Admin note (optional)<input id="approveStudentRequestNote" type="text" placeholder="Optional note for HOD"></label>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="button button-primary" type="submit">Approve &amp; create student account</button>
+                <button class="button button-outline" type="button" id="rejectStudentRequestBtn">Reject request</button>
+              </div>
+              <p id="approveStudentRequestMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <div>
                 <h2>Staff accounts</h2>
-                <p class="muted">Create and manage HOD and teacher accounts. Teachers can be assigned classes/subjects.</p>
+                <p class="muted">Admins create HOD accounts. Teacher and student accounts are created when you approve HOD requests.</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button id="openAddHodBtn" class="button button-primary" type="button">Add HOD</button>
-                <button id="openAddTeacherBtn" class="button button-primary" type="button">Add teacher</button>
                 <button id="refreshStaffBtn" class="button button-outline" type="button">Refresh</button>
               </div>
             </div>
@@ -286,46 +323,9 @@
             </form>
           </section>
 
-          <section class="card" id="createTeacherPanel" style="margin-top:14px;" hidden>
-            <div class="card-header"><div><h2 id="teacherFormTitle">Create teacher account</h2><p class="muted" style="margin:4px 0 0;">Fill in the teacher details and save.</p></div><button id="closeTeacherPanelBtn" class="button button-outline" type="button">Close</button></div>
-            <form id="createTeacherForm"><input type="hidden" id="teacherEditUserId">
-              <div class="detail-grid">
-                <label>Full name<input id="teacherFullName" type="text" required></label>
-                <label>Staff ID<input id="teacherStaffId" type="text"></label>
-                <label>Email<input id="teacherEmail" type="email" required></label>
-                <label>Phone number (optional)<input id="teacherPhone" type="tel"></label>
-                <label>Department<input id="teacherDepartment" type="text" placeholder="e.g. Science"></label>
-                <label>Account status<select id="teacherStatus"><option value="active" selected>Active</option><option value="inactive">Inactive</option></select></label>
-                <label>Temporary password
-                  <div class="password-wrap">
-                    <input id="teacherPassword" type="password" required minlength="8">
-                    <button type="button" class="password-toggle" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
-                  </div>
-                </label>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="button button-primary" type="submit" id="teacherSubmitBtn">Create teacher account</button><button class="button button-outline" type="button" id="cancelTeacherEditBtn" hidden>Cancel edit</button></div>
-              <p id="createTeacherMessage" class="message" role="status"></p>
-            </form>
-          </section>
-
           <section class="card" style="margin-top:14px;">
-            <h2>Assign teacher to class/subject</h2>
-            <form id="assignTeacherForm">
-              <div class="detail-grid">
-                <label>Teacher<select id="assignTeacherSelect" required><option value="">Select teacher</option></select></label>
-                <label>Academic year (optional)<input id="assignAcademicYear" type="text" placeholder="e.g. 2026/2027"></label>
-                <label>Academic term (optional)<input id="assignTerm" list="assignTermOptions" type="text" placeholder="Select or type term"><datalist id="assignTermOptions"></datalist></label>
-                <label>Department<input id="assignDepartment" list="assignDepartmentOptions" type="text" placeholder="Select or type department"><datalist id="assignDepartmentOptions"></datalist></label>
-                <label>Programme / course<input id="assignProgramme" list="assignProgrammeOptions" type="text" placeholder="Select or type programme"><datalist id="assignProgrammeOptions"></datalist></label>
-                <label>Class / form<input id="assignClassName" list="assignClassOptions" type="text" placeholder="Select or type class" required><datalist id="assignClassOptions"></datalist></label>
-                <label>Subject<input id="assignSubject" type="text" placeholder="e.g. Mathematics" required></label>
-              </div>
-              <button class="button button-primary" type="submit">Save assignment</button>
-              <p id="assignTeacherMessage" class="message" role="status"></p>
-            </form>
-
+            <h2>Current teacher assignments</h2>
             <div class="table-wrap" style="margin-top:14px;">
-              <h3 style="margin:0 0 8px;font-size:15px;">Current teacher assignments</h3>
               <table>
                 <thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Term</th><th>Department</th><th>Action</th></tr></thead>
                 <tbody id="assignmentRows"><tr><td colspan="6" class="muted">No assignments yet.</td></tr></tbody>
@@ -345,7 +345,7 @@
 
   <dialog id="enrollmentCredentialsDialog" class="application-dialog credentials-dialog">
     <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
-    <div class="eyebrow">Enrollment complete</div>
+    <div class="eyebrow">Account approved</div>
     <h2>Student login created</h2>
     <p class="muted">Share these credentials privately. The password is shown once. The student can change it later from the portal if they want.</p>
     <label>Student ID<input id="credentialStudentId" readonly></label>

@@ -53,6 +53,8 @@
     };
     var t = titles[view] || titles.overview;
     $('viewTitle').textContent = t[0]; $('viewDesc').textContent = t[1];
+    if (view === 'teachers') loadTeacherRequests();
+    if (view === 'students') loadStudentRequests();
     closeSidebar();
   }
 
@@ -80,6 +82,7 @@
       $('profileDept').textContent = h.department || '—';
       $('sidebarUserEmail').textContent = h.email || '';
       $('sidebarDept').textContent = h.department ? (h.department + ' department') : 'Department workspace';
+      loadAcademicOptions();
       if (d.warning) setMsg('teachersMessage', d.warning, true);
       // store counts for overview
       window.__hodCounts = counts;
@@ -102,6 +105,163 @@
     tbody.innerHTML = teachers.map(function (t) {
       return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.term_name || '—') + '</td></tr>';
     }).join('');
+  }
+
+  function statusChip(status) {
+    var s = String(status||'pending').toLowerCase();
+    var cls = s === 'approved' ? 'status-approved' : (s === 'rejected' ? 'status-rejected' : 'status-submitted');
+    var label = s === 'approved' ? 'Approved' : (s === 'rejected' ? 'Rejected' : 'Pending');
+    return '<span class="status '+cls+'">'+esc(label)+'</span>';
+  }
+
+  var academicOptions = { departments: [], classes: [], terms: [], academic_years: [], programmes: [] };
+
+  function fillDatalist(id, values) {
+    var el = $(id); if (!el) return;
+    el.innerHTML = (values || []).map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('');
+  }
+
+  function fillDepartmentSelects() {
+    var depts = academicOptions.departments || [];
+    var hodDept = ($('profileDept') && $('profileDept').textContent) || '';
+    ['reqTeacherDepartment', 'reqStudentDepartment'].forEach(function (id) {
+      var sel = $(id); if (!sel) return;
+      var current = sel.value || (hodDept && hodDept !== '—' ? hodDept : '');
+      sel.innerHTML = '<option value="">Select course / department</option>' +
+        depts.map(function (d) { return '<option value="' + esc(d.name) + '">' + esc(d.name) + (d.code ? ' (' + esc(d.code) + ')' : '') + '</option>'; }).join('');
+      var match = depts.some(function (d) { return d.name === current; });
+      if (match) sel.value = current;
+      else if (hodDept && hodDept !== '—' && depts.some(function (d) { return d.name === hodDept; })) sel.value = hodDept;
+    });
+    fillTeacherSubjects();
+    fillDatalist('hodClassOptions', academicOptions.classes);
+    fillDatalist('hodTermOptions', academicOptions.terms);
+    fillDatalist('hodYearOptions', academicOptions.academic_years);
+  }
+
+  function fillTeacherSubjects() {
+    var sel = $('reqTeacherSubject'); if (!sel) return;
+    var deptName = ($('reqTeacherDepartment') || {}).value || '';
+    var dept = (academicOptions.departments || []).find(function (d) { return d.name === deptName; });
+    var subjects = dept ? (dept.subjects || []) : [];
+    sel.innerHTML = '<option value="">Select subject</option>' +
+      subjects.map(function (s) { return '<option value="' + esc(s.name) + '">' + esc(s.name) + (s.code ? ' (' + esc(s.code) + ')' : '') + '</option>'; }).join('');
+  }
+
+  async function loadAcademicOptions() {
+    try {
+      var res = await invoke('get_academic_options', {});
+      academicOptions = {
+        departments: res.departments || [],
+        classes: res.classes || [],
+        terms: res.terms || [],
+        academic_years: res.academic_years || [],
+        programmes: res.programmes || []
+      };
+      fillDepartmentSelects();
+    } catch (e) { console.error(e); }
+  }
+
+  async function loadTeacherRequests() {
+    var body = $('teacherRequestsRows');
+    try {
+      var res = await invoke('list_teacher_requests', {});
+      var rows = res.requests || [];
+      if (!body) return;
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No teacher requests yet.</td></tr>'; return; }
+      body.innerHTML = rows.map(function(r){
+        var when = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
+        var assignment = [r.department || r.programme, r.class_name, r.subject, r.term_name].filter(Boolean).join(' · ');
+        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(assignment || '—')+'</td><td>'+statusChip(r.status)+'</td><td>'+esc(r.admin_note||'—')+'</td><td>'+esc(when)+'</td></tr>';
+      }).join('');
+    } catch(e) {
+      console.error(e);
+      if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Could not load requests.</td></tr>';
+      setMsg('teacherRequestMessage', e.message || 'Could not load teacher requests.', true);
+    }
+  }
+
+  async function submitTeacherRequest(e) {
+    e.preventDefault();
+    var btn = $('submitTeacherRequestBtn');
+    setMsg('teacherRequestMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invoke('submit_teacher_request', {
+        full_name: ($('reqTeacherName').value || '').trim(),
+        staff_id: ($('reqTeacherStaffId').value || '').trim(),
+        email: ($('reqTeacherEmail').value || '').trim(),
+        phone: ($('reqTeacherPhone').value || '').trim(),
+        department: ($('reqTeacherDepartment').value || '').trim(),
+        programme: ($('reqTeacherDepartment').value || '').trim(),
+        class_name: ($('reqTeacherClass').value || '').trim(),
+        subject: ($('reqTeacherSubject').value || '').trim(),
+        term_name: ($('reqTeacherTerm').value || '').trim(),
+        academic_year: ($('reqTeacherYear').value || '').trim(),
+        notes: ($('reqTeacherNotes').value || '').trim()
+      });
+      $('teacherRequestForm').reset();
+      fillDepartmentSelects();
+      setMsg('teacherRequestMessage', 'Teacher request submitted for admin approval.', false);
+      toast('Teacher request submitted for admin approval.');
+      await loadTeacherRequests();
+    } catch (err) {
+      console.error(err);
+      setMsg('teacherRequestMessage', err.message || 'Could not submit teacher request.', true);
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  async function loadStudentRequests() {
+    var body = $('studentRequestsRows');
+    if (!body) return;
+    try {
+      var res = await invoke('list_student_requests', {});
+      var rows = res.requests || [];
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No student requests yet.</td></tr>'; return; }
+      body.innerHTML = rows.map(function(r){
+        var when = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
+        var course = [r.department || r.programme, r.class_name].filter(Boolean).join(' · ');
+        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(course || '—')+'</td><td>'+statusChip(r.status)+'</td><td>'+esc(r.approved_student_id || '—')+'</td><td>'+esc(r.admin_note||'—')+'</td><td>'+esc(when)+'</td></tr>';
+      }).join('');
+    } catch(e) {
+      console.error(e);
+      body.innerHTML = '<tr><td colspan="6" class="muted">Could not load student requests.</td></tr>';
+      setMsg('studentRequestMessage', e.message || 'Could not load student requests.', true);
+    }
+  }
+
+  async function submitStudentRequest(e) {
+    e.preventDefault();
+    var btn = $('submitStudentRequestBtn');
+    setMsg('studentRequestMessage', '', false);
+    if (btn) btn.disabled = true;
+    try {
+      var dept = ($('reqStudentDepartment').value || '').trim();
+      await invoke('submit_student_request', {
+        full_name: ($('reqStudentName').value || '').trim(),
+        date_of_birth: ($('reqStudentDob').value || '').trim(),
+        gender: ($('reqStudentGender').value || '').trim(),
+        department: dept,
+        programme: dept,
+        class_name: ($('reqStudentClass').value || '').trim(),
+        house: ($('reqStudentHouse').value || '').trim(),
+        phone: ($('reqStudentPhone').value || '').trim(),
+        contact_email: ($('reqStudentEmail').value || '').trim(),
+        hometown: ($('reqStudentHometown').value || '').trim(),
+        guardian_name: ($('reqStudentGuardianName').value || '').trim(),
+        guardian_phone: ($('reqStudentGuardianPhone').value || '').trim(),
+        guardian_email: ($('reqStudentGuardianEmail').value || '').trim(),
+        notes: ($('reqStudentNotes').value || '').trim()
+      });
+      $('studentRequestForm').reset();
+      fillDepartmentSelects();
+      setMsg('studentRequestMessage', 'Student request submitted for admin approval.', false);
+      toast('Student request submitted for admin approval.');
+      await loadStudentRequests();
+    } catch (err) {
+      console.error(err);
+      setMsg('studentRequestMessage', err.message || 'Could not submit student request.', true);
+    } finally { if (btn) btn.disabled = false; }
   }
 
   function renderStudents() {
@@ -280,7 +440,12 @@
     $('sidebarBackdrop').addEventListener('click', closeSidebar);
     document.querySelectorAll('[data-nav]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-nav')); }); });
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
-    $('refreshTeachersBtn').addEventListener('click', loadDashboard);
+    $('refreshTeachersBtn').addEventListener('click', function(){ loadDashboard(); loadTeacherRequests(); loadStudentRequests(); });
+    var teacherRequestForm = $('teacherRequestForm'); if (teacherRequestForm) teacherRequestForm.addEventListener('submit', submitTeacherRequest);
+    var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
+    var teacherDept = $('reqTeacherDepartment'); if (teacherDept) teacherDept.addEventListener('change', fillTeacherSubjects);
+    var studentRequestForm = $('studentRequestForm'); if (studentRequestForm) studentRequestForm.addEventListener('submit', submitStudentRequest);
+    var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
     $('studentSearch').addEventListener('input', renderStudents);
     $('studentClassFilter').addEventListener('change', renderStudents);
     $('resClass').addEventListener('change', function(){ fillResultSubjects(); fillResultTerms(); });

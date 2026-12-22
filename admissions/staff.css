@@ -101,8 +101,9 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .status { display: inline-flex; padding: 5px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .status-submitted { color: #365b86; background: #eaf2fb; }
 .status-under_review { color: var(--warning); background: #fff4d8; }
-.status-accepted, .status-enrolled { color: var(--success); background: #e5f5ec; }
+.status-accepted, .status-enrolled, .status-approved, .status-published { color: var(--success); background: #e5f5ec; }
 .status-rejected { color: var(--danger); background: #fdecea; }
+.status-pending { color: var(--warning); background: #fff4d8; }
 .message { min-height: 18px; margin: 8px 0; color: var(--muted); font-size: 12px; }
 .message.error { color: var(--danger); }
 .application-dialog { width: min(680px, calc(100% - 28px)); max-height: min(85vh, 900px); padding: 22px; border: 1px solid var(--line); border-radius: 16px; color: var(--text); }

@@ -885,7 +885,7 @@ Deno.serve(async (request: Request) => {
     for (const a of (assigns || []) as any[]) { if (a.term_name) termSet.add(String(a.term_name).trim()); }
 
     return jsonResponse({
-      teachers: teachers || [], hods: hods || [], assignments: assigns || [], parents, parent_links: parentLinks,
+      teachers: teachers || [], hods: hods || [], assignments: assigns || [],
       options: {
         classes: [...classesSet].filter(Boolean).sort(),
         programmes: [...programmesSet].filter(Boolean).sort(),
@@ -985,6 +985,7 @@ Deno.serve(async (request: Request) => {
     const termName = optionalText(body.term_name, 120);
     const academicYear = optionalText(body.academic_year, 40);
     const department = optionalText(body.department, 120);
+    const programme = optionalText(body.programme, 160);
     if (!isUuid(teacherUserId) || !className || !subject) return jsonResponse({ error: "Teacher, class, and subject are required." }, 400, headers);
 
     const { data: teacher } = await adminClient.from("teachers").select("user_id,is_active,status,department").eq("user_id", teacherUserId).maybeSingle();
@@ -1008,6 +1009,237 @@ Deno.serve(async (request: Request) => {
 
 
 
+
+  if (body.action === "list_teacher_requests") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    let { data, error } = await adminClient
+      .from("teacher_account_requests")
+      .select("id, requested_by, hod_department, full_name, staff_id, email, phone, department, programme, class_name, subject, term_name, academic_year, notes, status, admin_note, reviewed_by, reviewed_at, approved_teacher_user_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error && /column|schema cache/i.test(error.message)) {
+      const fb = await adminClient
+        .from("teacher_account_requests")
+        .select("id, requested_by, hod_department, full_name, staff_id, email, phone, department, notes, status, admin_note, reviewed_by, reviewed_at, approved_teacher_user_id, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      data = fb.data as any; error = fb.error as any;
+    }
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher requests." }, 500, headers); }
+    return jsonResponse({ requests: data || [] }, 200, headers);
+  }
+
+  if (body.action === "reject_teacher_request") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const requestId = typeof body.request_id === "string" ? body.request_id : "";
+    const adminNote = optionalText(body.admin_note, 500);
+    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
+    const { data: reqRow } = await adminClient.from("teacher_account_requests").select("id,status").eq("id", requestId).maybeSingle();
+    if (!reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
+    if (reqRow.status !== "pending") return jsonResponse({ error: "Only pending requests can be rejected." }, 409, headers);
+    const { error } = await adminClient.from("teacher_account_requests").update({ status: "rejected", admin_note: adminNote || null, reviewed_by: user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", requestId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not reject request." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "approve_teacher_request") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const requestId = typeof body.request_id === "string" ? body.request_id : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const adminNote = optionalText(body.admin_note, 500);
+    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
+    if (password.length < 8) return jsonResponse({ error: "Temporary password must be at least 8 characters." }, 400, headers);
+
+    const { data: reqRow, error: reqErr } = await adminClient.from("teacher_account_requests").select("*").eq("id", requestId).maybeSingle();
+    if (reqErr || !reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
+    if (reqRow.status !== "pending") return jsonResponse({ error: "Only pending requests can be approved." }, 409, headers);
+
+    const fullName = String(reqRow.full_name || "").trim();
+    const email = String(reqRow.email || "").trim().toLowerCase();
+    const staffId = reqRow.staff_id ? String(reqRow.staff_id).trim() : null;
+    const phone = reqRow.phone ? String(reqRow.phone).trim() : null;
+    const department = reqRow.department ? String(reqRow.department).trim() : (reqRow.hod_department ? String(reqRow.hod_department).trim() : null);
+    const programme = reqRow.programme ? String(reqRow.programme).trim() : department;
+    const className = reqRow.class_name ? String(reqRow.class_name).trim() : null;
+    const subject = reqRow.subject ? String(reqRow.subject).trim() : null;
+    const termName = reqRow.term_name ? String(reqRow.term_name).trim() : null;
+    const academicYear = reqRow.academic_year ? String(reqRow.academic_year).trim() : null;
+
+    if (staffId) {
+      const { data: dupStaff } = await adminClient.from("teachers").select("user_id").eq("staff_id", staffId).maybeSingle();
+      if (dupStaff) return jsonResponse({ error: "This staff ID is already in use." }, 409, headers);
+      const { data: dupHodStaff } = await adminClient.from("hods").select("user_id").eq("staff_id", staffId).maybeSingle();
+      if (dupHodStaff) return jsonResponse({ error: "This staff ID is already in use." }, 409, headers);
+    }
+    const { data: dupEmail } = await adminClient.from("teachers").select("user_id").ilike("email", email).maybeSingle();
+    if (dupEmail) return jsonResponse({ error: "A teacher account with this email already exists." }, 409, headers);
+
+    const { data: created, error: cErr } = await adminClient.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName, role: "teacher", department: department || "", phone: phone || "" } });
+    if (cErr || !created?.user) { console.error("approve_teacher_request auth", cErr?.message); return jsonResponse({ error: cErr?.message || "Could not create teacher account." }, 400, headers); }
+
+    const { error: iErr } = await adminClient.from("teachers").upsert({ user_id: created.user.id, full_name: fullName, email, phone, staff_id: staffId, department, is_active: true, status: "active", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (iErr) { console.error(iErr.message); await adminClient.auth.admin.deleteUser(created.user.id); return jsonResponse({ error: "Teacher auth account created but profile save failed: " + iErr.message }, 500, headers); }
+
+    if (className && subject) {
+      const assignPayload: Record<string, unknown> = {
+        teacher_user_id: created.user.id,
+        class_name: className,
+        subject,
+        term_name: termName || null,
+        department: department || null,
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      };
+      if (academicYear) assignPayload.academic_year = academicYear;
+      if (programme) assignPayload.programme = programme;
+      const { error: aErr } = await adminClient.from("teacher_class_assignments").insert(assignPayload);
+      if (aErr) console.error("approve_teacher_request assignment", aErr.message);
+    }
+
+    const { error: upErr } = await adminClient.from("teacher_account_requests").update({ status: "approved", admin_note: adminNote || null, reviewed_by: user.id, reviewed_at: new Date().toISOString(), approved_teacher_user_id: created.user.id, updated_at: new Date().toISOString() }).eq("id", requestId);
+    if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Teacher created but request status update failed: " + upErr.message }, 500, headers); }
+
+    return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
+  }
+
+  if (body.action === "list_student_requests") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const { data, error } = await adminClient
+      .from("student_account_requests")
+      .select("id, requested_by, hod_department, full_name, date_of_birth, gender, phone, contact_email, hometown, guardian_name, guardian_phone, guardian_email, department, programme, class_name, house, notes, status, admin_note, reviewed_by, reviewed_at, approved_student_user_id, approved_student_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load student requests." }, 500, headers); }
+    return jsonResponse({ requests: data || [] }, 200, headers);
+  }
+
+  if (body.action === "reject_student_request") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const requestId = typeof body.request_id === "string" ? body.request_id : "";
+    const adminNote = optionalText(body.admin_note, 500);
+    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
+    const { data: reqRow } = await adminClient.from("student_account_requests").select("id,status").eq("id", requestId).maybeSingle();
+    if (!reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
+    if (reqRow.status !== "pending") return jsonResponse({ error: "Only pending requests can be rejected." }, 409, headers);
+    const { error } = await adminClient.from("student_account_requests").update({ status: "rejected", admin_note: adminNote || null, reviewed_by: user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", requestId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not reject request." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "approve_student_request") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const requestId = typeof body.request_id === "string" ? body.request_id : "";
+    const adminNote = optionalText(body.admin_note, 500);
+    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
+
+    const { data: reqRow, error: reqErr } = await adminClient.from("student_account_requests").select("*").eq("id", requestId).maybeSingle();
+    if (reqErr || !reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
+    if (reqRow.status !== "pending") return jsonResponse({ error: "Only pending requests can be approved." }, 409, headers);
+
+    const fullName = String(reqRow.full_name || "").trim();
+    const programmeChoice = String(reqRow.programme || reqRow.department || reqRow.hod_department || "").trim();
+    const department = String(reqRow.department || reqRow.hod_department || "").trim() || null;
+    const className = reqRow.class_name ? String(reqRow.class_name).trim() : null;
+    const house = reqRow.house ? String(reqRow.house).trim() : null;
+    const admissionYear = new Date().getFullYear();
+    if (!fullName || !programmeChoice) return jsonResponse({ error: "Student name and course/programme are required." }, 400, headers);
+    if (house && !["Axorlu", "Gbordzor", "Wenya", "Tamakloe"].includes(house)) return jsonResponse({ error: "Invalid house selection." }, 400, headers);
+
+    const { data: inserted, error: insertError } = await adminClient.from("admission_applications").insert({
+      applicant_name: fullName,
+      date_of_birth: reqRow.date_of_birth || "2000-01-01",
+      gender: reqRow.gender || null,
+      applicant_phone: reqRow.phone || null,
+      applicant_email: reqRow.contact_email || null,
+      home_address: reqRow.hometown || null,
+      guardian_name: reqRow.guardian_name || null,
+      guardian_phone: reqRow.guardian_phone || null,
+      guardian_email: reqRow.guardian_email || null,
+      previous_school: null,
+      programme_choice: programmeChoice,
+      academic_results: { notes: "HOD student account request" },
+      source: "staff",
+      status: "accepted",
+      house,
+      admission_year: admissionYear,
+      created_by: userResult.user.id,
+      reviewed_by: userResult.user.id,
+    }).select("id").single();
+    if (insertError || !inserted) {
+      console.error("approve_student_request application", insertError?.code);
+      return jsonResponse({ error: "Could not create the student admission record." }, 500, headers);
+    }
+    const applicationId = inserted.id;
+
+    const { data: studentId, error: allocErr } = await adminClient.rpc("allocate_student_id_for_application", {
+      p_actor_user_id: userResult.user.id,
+      p_application_id: applicationId,
+      p_admission_year: admissionYear,
+    });
+    if (allocErr || !studentId) {
+      console.error("approve_student_request allocate", allocErr?.code);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student ID could not be assigned. Please try again." }, 500, headers);
+    }
+
+    const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(10));
+    const temporaryPassword = Array.from(passwordBytes, (b) => passwordAlphabet[b % passwordAlphabet.length]).join("");
+    const loginEmail = `${String(studentId).toLowerCase()}@students.anlo.invalid`;
+    const { data: createdUser, error: createUserError } = await adminClient.auth.admin.createUser({
+      email: loginEmail,
+      password: temporaryPassword,
+      email_confirm: true,
+      app_metadata: { must_change_password: false },
+      user_metadata: { full_name: fullName, role: "student" },
+    });
+    if (createUserError || !createdUser?.user) {
+      console.error("approve_student_request auth", createUserError?.status);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student login could not be created. No record was kept." }, 500, headers);
+    }
+
+    const { error: enrollErr } = await adminClient.rpc("complete_admission_enrollment", {
+      p_actor_user_id: userResult.user.id,
+      p_application_id: applicationId,
+      p_student_user_id: createdUser.user.id,
+      p_house: house || null,
+    });
+    if (enrollErr) {
+      console.error("approve_student_request enrollment", enrollErr.code);
+      await adminClient.auth.admin.deleteUser(createdUser.user.id);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student enrollment failed. No account was created." }, 500, headers);
+    }
+
+    const profileUpdates: Record<string, unknown> = {
+      programme: programmeChoice,
+      department,
+      updated_at: new Date().toISOString(),
+    };
+    if (className) profileUpdates.form = className;
+    const { error: pErr } = await adminClient.from("student_profiles").update(profileUpdates).eq("user_id", createdUser.user.id);
+    if (pErr) console.error("approve_student_request profile update", pErr.message);
+
+    const { error: upErr } = await adminClient.from("student_account_requests").update({
+      status: "approved",
+      admin_note: adminNote || null,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+      approved_student_user_id: createdUser.user.id,
+      approved_student_id: String(studentId),
+      updated_at: new Date().toISOString(),
+    }).eq("id", requestId);
+    if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Student created but request status update failed: " + upErr.message }, 500, headers); }
+
+    return jsonResponse({ ok: true, student_id: String(studentId), temporary_password: temporaryPassword, user_id: createdUser.user.id }, 200, headers);
+  }
   if (body.action === "list_departments") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
@@ -1087,7 +1319,7 @@ Deno.serve(async (request: Request) => {
     const isActive = body.is_active === false ? false : true;
     const password = typeof body.password === "string" ? body.password : "";
     if (!fullName || !email) return jsonResponse({ error: "Full name and email are required." }, 400, headers);
-    if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address." }, 400, headers);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address." }, 400, headers);
     if (password.length < 8) return jsonResponse({ error: "Password must be at least 8 characters." }, 400, headers);
     const { data: dupEmail } = await adminClient.from("parents").select("user_id").ilike("email", email).maybeSingle();
     if (dupEmail) return jsonResponse({ error: "This email address is already assigned to a parent account." }, 409, headers);

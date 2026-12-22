@@ -351,13 +351,7 @@
         detailItem('Student ID', application.student_id) +
       '</div>' +
       (application.status === 'accepted' && !application.student_user_id
-        ? '<div class="id-assignment"><label for="admissionYear">Admission year</label>' +
-          '<input id="admissionYear" type="number" min="2000" max="9999" step="1" value="' +
-          escapeHtml(application.admission_year || new Date().getFullYear()) + '" required>' +
-          '<label for="enrollHouse" style="grid-column:1;">House (optional)</label>' +
-          '<select id="enrollHouse" style="grid-column:1;margin-top:6px;"><option value="">No house assigned</option><option value="Axorlu"' + (application.house === 'Axorlu' ? ' selected' : '') + '>Axorlu (Green)</option><option value="Gbordzor"' + (application.house === 'Gbordzor' ? ' selected' : '') + '>Gbordzor (Blue)</option><option value="Wenya"' + (application.house === 'Wenya' ? ' selected' : '') + '>Wenya (Yellow)</option><option value="Tamakloe"' + (application.house === 'Tamakloe' ? ' selected' : '') + '>Tamakloe (Red)</option></select>' +
-          '<p class="muted" style="grid-column:1/-1;">Enrollment generates the ATI-YYYY-NNNN Student ID, creates the student login, and shows the password once.</p>' +
-          '<button id="enrollStudentButton" class="button button-primary" type="button">Enroll student &amp; create login</button></div>'
+        ? '<div class="id-assignment"><p class="muted" style="margin:0;">Student accounts are now created by the HOD and approved in <strong>Staff management</strong>.</p></div>'
         : '') +
       (application.student_user_id || application.status === 'enrolled'
         ? '<div class="danger-zone"><h3 class="danger-zone-title">Remove enrolled student</h3><p class="muted">Permanently remove this student\'s portal account and related data. This cannot be undone.</p>' + (application.student_user_id ? '<button type="button" class="btn-danger" id="removeStudentFromAppBtn">Remove student</button>' : '<p class="muted" style="margin:0;color:#b91c1c;">No linked student account found for this record, so removal is not available here.</p>') + '</div>'
@@ -398,8 +392,6 @@
         openDocument(button.getAttribute('data-open-document'));
       });
     });
-    var enrollButton = $('enrollStudentButton');
-    if (enrollButton) enrollButton.addEventListener('click', enrollStudent);
     var editBtn = $('editApplicationDetailsBtn');
     if (editBtn) editBtn.addEventListener('click', function () { openEditApplicationForm(application); });
     var viewProfileBtn = $('viewStudentProfileBtn');
@@ -530,37 +522,6 @@
       console.error('Could not update application status', error);
       showToast(error.message || 'Application status could not be updated.');
       buttons.forEach(function (button) { button.disabled = false; });
-    }
-  }
-
-  async function enrollStudent() {
-    if (!activeApplication) return;
-    var yearInput = $('admissionYear');
-    var admissionYear = Number(yearInput.value);
-    if (!Number.isInteger(admissionYear) || admissionYear < 2000 || admissionYear > 9999) {
-      yearInput.focus();
-      showToast('Enter the admission year to enroll the student.');
-      return;
-    }
-    var houseSel = $('enrollHouse');
-    var houseVal = houseSel ? String(houseSel.value || '').trim() : '';
-    var button = $('enrollStudentButton');
-    button.disabled = true;
-    try {
-      var result = await invokeStaffAction('enroll_student', {
-        application_id: activeApplication.id,
-        admission_year: admissionYear,
-        house: houseVal || null
-      });
-      $('applicationDialog').close();
-      await loadApplications();
-      $('credentialStudentId').value = result.student_id;
-      $('credentialTemporaryPassword').value = result.temporary_password;
-      $('enrollmentCredentialsDialog').showModal();
-    } catch (error) {
-      console.error('Could not enroll student', error);
-      showToast(error.message || 'Student enrollment could not be completed.');
-      button.disabled = false;
     }
   }
 
@@ -873,7 +834,9 @@
       loadDepartments();
     } else if (viewId === 'staff') {
       if (title) title.textContent = 'Staff management';
-      if (desc) desc.textContent = 'Create and manage HOD/teacher accounts and assignments.';
+      if (desc) desc.textContent = 'Review HOD teacher requests and manage HOD/teacher accounts and assignments.';
+      loadTeacherRequests();
+      loadStudentRequests();
       loadStaff();
     }
     closeMobileSidebar();
@@ -1021,6 +984,179 @@
   // ---- Staff management (HOD/Teacher accounts) ----
   var staffState = { teachers: [], hods: [], assignments: [], options: { classes:[], programmes:[], departments:[], terms:[] } };
 
+
+  var teacherRequests = [];
+
+  function renderTeacherRequests() {
+    var body = $('teacherRequestRows');
+    if (!body) return;
+    if (!teacherRequests.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No teacher requests yet.</td></tr>'; return; }
+    body.innerHTML = teacherRequests.map(function(r){
+      var status = String(r.status || 'pending').toLowerCase();
+      var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Pending');
+      var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>';
+      var assignment = [r.department || r.programme, r.class_name, r.subject, r.term_name, r.academic_year].filter(Boolean).join(' · ');
+      var actions = status === 'pending'
+        ? '<button class="button button-outline" type="button" data-approve-teacher-request="' + escapeHtml(r.id) + '">Review / approve</button>'
+        : '<span class="muted">—</span>';
+      return '<tr>' +
+        '<td>' + escapeHtml(r.full_name || '') + (r.staff_id ? '<div class="muted" style="font-size:12px;">' + escapeHtml(r.staff_id) + '</div>' : '') + '</td>' +
+        '<td>' + escapeHtml(r.email || '') + '</td>' +
+        '<td>' + escapeHtml(assignment || '—') + '</td>' +
+        '<td>' + escapeHtml(r.hod_department || '—') + '</td>' +
+        '<td>' + pill + '</td>' +
+        '<td>' + actions + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function loadTeacherRequests() {
+    try {
+      var res = await invokeStaffAction('list_teacher_requests', {});
+      teacherRequests = res.requests || [];
+      renderTeacherRequests();
+    } catch (e) {
+      console.error(e);
+      var body = $('teacherRequestRows');
+      if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Could not load teacher requests.</td></tr>';
+      var msg = $('teacherRequestAdminMessage'); if (msg) { msg.textContent = e.message || 'Could not load teacher requests.'; msg.classList.add('error'); }
+    }
+  }
+
+  function openApproveTeacherRequest(requestId) {
+    var req = (teacherRequests || []).find(function(r){ return r.id === requestId; });
+    if (!req) return;
+    $('approveTeacherRequestId').value = req.id;
+    $('approveTeacherRequestPassword').value = '';
+    $('approveTeacherRequestNote').value = '';
+    $('approveTeacherRequestMeta').textContent = (req.full_name || '') + ' (' + (req.email || '') + ')' + (req.department ? ' • ' + req.department : '') + (req.hod_department ? ' • Requested by HOD dept: ' + req.hod_department : '');
+    var panel = $('approveTeacherRequestPanel'); if (panel) panel.hidden = false;
+    var msg = $('approveTeacherRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    panel && panel.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  async function approveTeacherRequest(e) {
+    e.preventDefault();
+    var msg = $('approveTeacherRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    var requestId = $('approveTeacherRequestId').value;
+    var password = $('approveTeacherRequestPassword').value;
+    var note = $('approveTeacherRequestNote').value.trim();
+    if (!requestId) return;
+    try {
+      await invokeStaffAction('approve_teacher_request', { request_id: requestId, password: password, admin_note: note });
+      if (msg) msg.textContent = 'Teacher account created and request approved.';
+      showToast('Teacher account created.');
+      $('approveTeacherRequestPanel').hidden = true;
+      await loadTeacherRequests();
+      await loadStaff();
+    } catch (err) {
+      console.error(err);
+      if (msg) { msg.textContent = err.message || 'Could not approve request.'; msg.classList.add('error'); }
+    }
+  }
+
+  async function rejectTeacherRequest() {
+    var msg = $('approveTeacherRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    var requestId = $('approveTeacherRequestId').value;
+    var note = $('approveTeacherRequestNote').value.trim();
+    if (!requestId) return;
+    try {
+      await invokeStaffAction('reject_teacher_request', { request_id: requestId, admin_note: note });
+      showToast('Teacher request rejected.');
+      $('approveTeacherRequestPanel').hidden = true;
+      await loadTeacherRequests();
+    } catch (err) {
+      console.error(err);
+      if (msg) { msg.textContent = err.message || 'Could not reject request.'; msg.classList.add('error'); }
+    }
+  }
+  var studentRequests = [];
+
+  function renderStudentRequests() {
+    var body = $('studentRequestRows');
+    if (!body) return;
+    if (!studentRequests.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No student requests yet.</td></tr>'; return; }
+    body.innerHTML = studentRequests.map(function(r){
+      var status = String(r.status || 'pending').toLowerCase();
+      var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Pending');
+      var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>';
+      var course = [r.department || r.programme, r.class_name, r.house].filter(Boolean).join(' · ');
+      var actions = status === 'pending'
+        ? '<button class="button button-outline" type="button" data-approve-student-request="' + escapeHtml(r.id) + '">Review / approve</button>'
+        : '<span class="muted">—</span>';
+      return '<tr>' +
+        '<td>' + escapeHtml(r.full_name || '') + '</td>' +
+        '<td>' + escapeHtml(course || '—') + '</td>' +
+        '<td>' + escapeHtml(r.hod_department || '—') + '</td>' +
+        '<td>' + pill + '</td>' +
+        '<td>' + escapeHtml(r.approved_student_id || '—') + '</td>' +
+        '<td>' + actions + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function loadStudentRequests() {
+    try {
+      var res = await invokeStaffAction('list_student_requests', {});
+      studentRequests = res.requests || [];
+      renderStudentRequests();
+    } catch (e) {
+      console.error(e);
+      var body = $('studentRequestRows');
+      if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Could not load student requests.</td></tr>';
+      var msg = $('studentRequestAdminMessage'); if (msg) { msg.textContent = e.message || 'Could not load student requests.'; msg.classList.add('error'); }
+    }
+  }
+
+  function openApproveStudentRequest(requestId) {
+    var req = (studentRequests || []).find(function(r){ return r.id === requestId; });
+    if (!req) return;
+    $('approveStudentRequestId').value = req.id;
+    $('approveStudentRequestNote').value = '';
+    var info = [req.full_name, req.department || req.programme, req.class_name, req.house].filter(Boolean).join(' · ');
+    $('approveStudentRequestMeta').textContent = info + (req.hod_department ? ' • Requested by HOD dept: ' + req.hod_department : '');
+    var panel = $('approveStudentRequestPanel'); if (panel) panel.hidden = false;
+    var msg = $('approveStudentRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    panel && panel.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  async function approveStudentRequest(e) {
+    e.preventDefault();
+    var msg = $('approveStudentRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    var requestId = $('approveStudentRequestId').value;
+    var note = $('approveStudentRequestNote').value.trim();
+    if (!requestId) return;
+    try {
+      var res = await invokeStaffAction('approve_student_request', { request_id: requestId, admin_note: note });
+      $('approveStudentRequestPanel').hidden = true;
+      showToast('Student account created.');
+      await loadStudentRequests();
+      await loadApplications();
+      $('credentialStudentId').value = res.student_id || '';
+      $('credentialTemporaryPassword').value = res.temporary_password || '';
+      var dlg = $('enrollmentCredentialsDialog'); if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    } catch (err) {
+      console.error(err);
+      if (msg) { msg.textContent = err.message || 'Could not approve request.'; msg.classList.add('error'); }
+    }
+  }
+
+  async function rejectStudentRequest() {
+    var msg = $('approveStudentRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
+    var requestId = $('approveStudentRequestId').value;
+    var note = $('approveStudentRequestNote').value.trim();
+    if (!requestId) return;
+    try {
+      await invokeStaffAction('reject_student_request', { request_id: requestId, admin_note: note });
+      showToast('Student request rejected.');
+      $('approveStudentRequestPanel').hidden = true;
+      await loadStudentRequests();
+    } catch (err) {
+      console.error(err);
+      if (msg) { msg.textContent = err.message || 'Could not reject request.'; msg.classList.add('error'); }
+    }
+  }
+
   async function loadStaff() {
     try {
       var res = await invokeStaffAction('list_staff', {});
@@ -1065,14 +1201,8 @@
       else {
         tBody.innerHTML = staffState.teachers.map(function(tch){
           var active = tch.is_active !== false && tch.status !== 'inactive';
-          return '<tr><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.staff_id||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td style="white-space:nowrap;"><button class="button button-outline btn-sm" data-teacher-edit="'+escapeHtml(tch.user_id)+'">Edit</button> <button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+          return '<tr><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.staff_id||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td style="white-space:nowrap;"><button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
         }).join('');
-        tBody.querySelectorAll('[data-teacher-edit]').forEach(function(btn){
-          btn.addEventListener('click', function(){
-            var teacher = staffState.teachers.find(function(x){ return x.user_id === btn.getAttribute('data-teacher-edit'); });
-            if (teacher) openTeacherForm('edit', teacher);
-          });
-        });
         tBody.querySelectorAll('[data-teacher-toggle]').forEach(function(btn){
           btn.addEventListener('click', async function(){
             btn.disabled=true;
@@ -1085,7 +1215,6 @@
       }
     }
     renderAssignments();
-    fillTeacherSelect();
   }
 
   function renderAssignments() {
@@ -1281,19 +1410,29 @@
     if (applicationForm) applicationForm.addEventListener('submit', createApplication);
 
     var hodForm = $('createHodForm'); if (hodForm) hodForm.addEventListener('submit', handleCreateHod);
-    var teacherForm = $('createTeacherForm'); if (teacherForm) teacherForm.addEventListener('submit', handleCreateTeacher);
-    var assignForm = $('assignTeacherForm'); if (assignForm) assignForm.addEventListener('submit', handleAddAssignment);
+
+    var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
+    var approveTeacherRequestForm = $('approveTeacherRequestForm'); if (approveTeacherRequestForm) approveTeacherRequestForm.addEventListener('submit', approveTeacherRequest);
+    var rejectTeacherRequestBtn = $('rejectTeacherRequestBtn'); if (rejectTeacherRequestBtn) rejectTeacherRequestBtn.addEventListener('click', rejectTeacherRequest);
+    var closeApproveTeacherRequestBtn = $('closeApproveTeacherRequestBtn'); if (closeApproveTeacherRequestBtn) closeApproveTeacherRequestBtn.addEventListener('click', function(){ $('approveTeacherRequestPanel').hidden = true; });
+    var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
+    var approveStudentRequestForm = $('approveStudentRequestForm'); if (approveStudentRequestForm) approveStudentRequestForm.addEventListener('submit', approveStudentRequest);
+    var rejectStudentRequestBtn = $('rejectStudentRequestBtn'); if (rejectStudentRequestBtn) rejectStudentRequestBtn.addEventListener('click', rejectStudentRequest);
+    var closeApproveStudentRequestBtn = $('closeApproveStudentRequestBtn'); if (closeApproveStudentRequestBtn) closeApproveStudentRequestBtn.addEventListener('click', function(){ $('approveStudentRequestPanel').hidden = true; });
+    document.addEventListener('click', function (e) {
+      var approveBtn = e.target.closest('[data-approve-teacher-request]');
+      if (approveBtn) { openApproveTeacherRequest(approveBtn.getAttribute('data-approve-teacher-request')); return; }
+      var approveStudentBtn = e.target.closest('[data-approve-student-request]');
+      if (approveStudentBtn) { openApproveStudentRequest(approveStudentBtn.getAttribute('data-approve-student-request')); return; }
+    });
     var createDeptForm = $('createDepartmentForm'); if (createDeptForm) createDeptForm.addEventListener('submit', handleCreateDepartment);
     var addDeptSubjectForm = $('addDepartmentSubjectForm'); if (addDeptSubjectForm) addDeptSubjectForm.addEventListener('submit', handleAddDepartmentSubject);
     var refreshDepartmentsBtn = $('refreshDepartmentsBtn'); if (refreshDepartmentsBtn) refreshDepartmentsBtn.addEventListener('click', loadDepartments);
     var selectedDepartmentSelect = $('selectedDepartmentSelect'); if (selectedDepartmentSelect) selectedDepartmentSelect.addEventListener('change', function(){ departmentState.selectedId = selectedDepartmentSelect.value || ''; });
-    var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
+    var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', function(){ loadTeacherRequests(); loadStudentRequests(); loadStaff(); });
     var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ resetHodForm(); openHodForm('create', null); });
-    var openAddTeacherBtn = $('openAddTeacherBtn'); if (openAddTeacherBtn) openAddTeacherBtn.addEventListener('click', function(){ resetTeacherForm(); openTeacherForm('create', null); });
     var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
-    var closeTeacherPanelBtn = $('closeTeacherPanelBtn'); if (closeTeacherPanelBtn) closeTeacherPanelBtn.addEventListener('click', function(){ resetTeacherForm(); var p=$('createTeacherPanel'); if(p) p.hidden=true; });
     var cancelHodEditBtn = $('cancelHodEditBtn'); if (cancelHodEditBtn) cancelHodEditBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
-    var cancelTeacherEditBtn = $('cancelTeacherEditBtn'); if (cancelTeacherEditBtn) cancelTeacherEditBtn.addEventListener('click', function(){ resetTeacherForm(); var p=$('createTeacherPanel'); if(p) p.hidden=true; });
     var searchInput = $('searchInput');
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');

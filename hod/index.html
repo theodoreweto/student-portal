@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=1">
+  <link rel="stylesheet" href="hod.css?v=202612101400">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="hod.js?v=1" defer></script>
+  <script src="hod.js?v=202612101400" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -98,22 +98,59 @@
             <h2>Quick actions</h2>
             <p class="muted">Common tasks for Heads of Department.</p>
             <div class="quick-actions">
-              <button type="button" class="button button-primary" data-go="results">Review results</button>
-              <button type="button" class="button button-outline" data-go="teachers">View teachers</button>
-              <button type="button" class="button button-outline" data-go="students">View students</button>
+              <button type="button" class="button button-primary" data-go="teachers">Create teacher request</button>
+              <button type="button" class="button button-primary" data-go="students">Create student request</button>
+              <button type="button" class="button button-outline" data-go="results">Review results</button>
             </div>
           </section>
           <section class="card">
             <h2>Department notes</h2>
             <ul class="simple-list">
+              <li>Create teacher and student requests, assign them to a course/class, and submit them for admin approval.</li>
+              <li>Accounts are created only after admin approves your request.</li>
               <li>Review teacher-submitted scores before publishing to students.</li>
-              <li>Confirm class/subject assignments are correct for the term.</li>
-              <li>Coordinate with admissions/admin for student and account changes.</li>
             </ul>
           </section>
         </section>
 
         <section class="view" data-view="teachers" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Create teacher &amp; assign to course</h2><p class="muted">Submit teacher details and their course/class/subject assignment for admin approval. The account is created only after admin approves.</p></div>
+            </div>
+            <form id="teacherRequestForm">
+              <div class="form-grid" style="max-width:900px;">
+                <label>Full name<input id="reqTeacherName" type="text" required></label>
+                <label>Staff ID (optional)<input id="reqTeacherStaffId" type="text"></label>
+                <label>Email<input id="reqTeacherEmail" type="email" required></label>
+                <label>Phone (optional)<input id="reqTeacherPhone" type="tel"></label>
+                <label>Course / department<select id="reqTeacherDepartment" required><option value="">Select course / department</option></select></label>
+                <label>Class / form (optional)<input id="reqTeacherClass" list="hodClassOptions" type="text" placeholder="Select or type class"></label>
+                <label>Subject / course to teach (optional)<select id="reqTeacherSubject"><option value="">Select subject</option></select></label>
+                <label>Term (optional)<input id="reqTeacherTerm" list="hodTermOptions" type="text" placeholder="Select or type term"></label>
+                <label>Academic year (optional)<input id="reqTeacherYear" list="hodYearOptions" type="text" placeholder="e.g. 2026/2027"></label>
+                <label>Notes (optional)<input id="reqTeacherNotes" type="text" placeholder="Additional notes for admin"></label>
+              </div>
+              <div class="form-actions" style="margin-top:10px; justify-content:flex-start;">
+                <button id="submitTeacherRequestBtn" class="button button-primary" type="submit">Submit teacher for admin approval</button>
+              </div>
+              <p id="teacherRequestMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>My teacher requests</h2><p class="muted">Requests you submitted and their approval status.</p></div>
+              <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Course / assignment</th><th>Status</th><th>Admin note</th><th>Submitted</th></tr></thead>
+                <tbody id="teacherRequestsRows"><tr><td colspan="6" class="muted">No requests yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
           <section class="card">
             <div class="card-heading">
               <div><h2>Teachers</h2><p class="muted">Teachers and their class/subject assignments.</p></div>
@@ -161,6 +198,46 @@
         </section>
 
         <section class="view" data-view="students" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Create student &amp; assign to course</h2><p class="muted">Submit student details and their course/class for admin approval. The student login and ID are created after admin approves.</p></div>
+            </div>
+            <form id="studentRequestForm">
+              <div class="form-grid" style="max-width:900px;">
+                <label>Full name<input id="reqStudentName" type="text" required></label>
+                <label>Date of birth<input id="reqStudentDob" type="date"></label>
+                <label>Gender<input id="reqStudentGender" type="text" placeholder="e.g. Male / Female"></label>
+                <label>Course / department<select id="reqStudentDepartment" required><option value="">Select course / department</option></select></label>
+                <label>Class / form (optional)<input id="reqStudentClass" list="hodClassOptions" type="text" placeholder="Select or type class"></label>
+                <label>House (optional)<select id="reqStudentHouse"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select></label>
+                <label>Student phone (optional)<input id="reqStudentPhone" type="tel"></label>
+                <label>Contact email (optional)<input id="reqStudentEmail" type="email"></label>
+                <label>Home town / address (optional)<input id="reqStudentHometown" type="text"></label>
+                <label>Parent / guardian name (optional)<input id="reqStudentGuardianName" type="text"></label>
+                <label>Guardian phone (optional)<input id="reqStudentGuardianPhone" type="tel"></label>
+                <label>Guardian email (optional)<input id="reqStudentGuardianEmail" type="email"></label>
+                <label>Notes (optional)<input id="reqStudentNotes" type="text" placeholder="Additional notes for admin"></label>
+              </div>
+              <div class="form-actions" style="margin-top:10px; justify-content:flex-start;">
+                <button id="submitStudentRequestBtn" class="button button-primary" type="submit">Submit student for admin approval</button>
+              </div>
+              <p id="studentRequestMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>My student requests</h2><p class="muted">Students you submitted and their approval status.</p></div>
+              <button id="refreshStudentRequestsBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Course / class</th><th>Status</th><th>Student ID</th><th>Admin note</th><th>Submitted</th></tr></thead>
+                <tbody id="studentRequestsRows"><tr><td colspan="6" class="muted">No student requests yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
           <section class="card">
             <div class="card-heading">
               <div><h2>Students</h2><p class="muted">Students in your department / assigned classes (read-only).</p></div>
