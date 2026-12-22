@@ -300,6 +300,11 @@
     $('sidebarToggle').addEventListener('click', function(){ $('sidebar').classList.contains('is-open') ? closeSidebar() : openSidebar(); });
     $('sidebarBackdrop').addEventListener('click', closeSidebar);
     document.querySelectorAll('[data-nav]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-nav')); }); });
+    document.querySelectorAll('[data-sidebar-group]').forEach(function (group) {
+      var toggle = group.querySelector('.sidebar-group-toggle');
+      if (toggle) toggle.addEventListener('click', function () { var key = group.getAttribute('data-sidebar-group'); collapsedSidebarGroups[key] = !collapsedSidebarGroups[key]; applySidebarGroups(); saveSidebarGroups(); });
+    });
+    applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
     $('refreshClassesBtn').addEventListener('click', loadDashboard);
     $('studentSearch').addEventListener('input', renderStudents);

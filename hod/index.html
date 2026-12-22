@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612221430">
+  <link rel="stylesheet" href="hod.css?v=202612221530">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
-  <script src="hod.js?v=202612101600" defer></script>
+  <script src="hod.js?v=202612221530" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,37 +48,65 @@
   <div class="admin-sidebar-backdrop" id="sidebarBackdrop" hidden></div>
   <div class="admin-layout" id="dashboardPanel" hidden>
     <aside class="admin-sidebar" id="sidebar" aria-label="HOD navigation">
-      <div class="sidebar-title">HOD portal</div>
-      <p class="sidebar-subtitle" id="sidebarDept">Department workspace</p>
-      <nav class="sidebar-nav">
-        <button type="button" class="sidebar-link active" data-nav="overview">
-          <span class="sidebar-link-label">Overview</span>
-          <span class="sidebar-link-hint">Department summary</span>
-        </button>
-        <button type="button" class="sidebar-link" data-nav="teachers">
-          <span class="sidebar-link-label">Teachers</span>
-          <span class="sidebar-link-hint">Teachers & assignments</span>
-        </button>
-        <button type="button" class="sidebar-link" data-nav="results">
-          <span class="sidebar-link-label">Results review</span>
-          <span class="sidebar-link-hint">Approve &amp; submit to admin</span>
-        </button>
-        <button type="button" class="sidebar-link" data-nav="students">
-          <span class="sidebar-link-label">Students</span>
-          <span class="sidebar-link-hint">Student records</span>
-        </button>
-        <button type="button" class="sidebar-link" data-nav="profile">
-          <span class="sidebar-link-label">My profile</span>
-          <span class="sidebar-link-hint">Account details</span>
-        </button>
-        <button type="button" class="sidebar-link" data-nav="data-manager">
-          <span class="sidebar-link-label">Data &amp; recycle bin</span>
-          <span class="sidebar-link-hint">Edit, delete, recover</span>
-        </button>
-        <button type="button" class="sidebar-link" data-nav="notifications">
-          <span class="sidebar-link-label">Notifications</span>
-          <span class="sidebar-link-hint">Requests &amp; result decisions</span>
-        </button>
+      <div class="sidebar-head">
+        <div class="sidebar-title">HOD Portal</div>
+        <p class="sidebar-subtitle" id="sidebarDept">Department workspace</p>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main menu">
+        <div class="sidebar-group" data-sidebar-group="overview">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="hodGroupOverview">
+            <span class="sidebar-group-label">Overview</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="hodGroupOverview">
+            <button type="button" class="sidebar-link active" data-nav="overview" aria-current="page" title="Department summary">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>
+              <span class="sidebar-link-label">Overview</span>
+            </button>
+            <button type="button" class="sidebar-link" data-nav="notifications" title="Requests &amp; result decisions">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+              <span class="sidebar-link-label">Notifications</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-sidebar-group="department">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="hodGroupDepartment">
+            <span class="sidebar-group-label">Department</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="hodGroupDepartment">
+            <button type="button" class="sidebar-link" data-nav="teachers" title="Teachers &amp; assignments">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span class="sidebar-link-label">Teachers</span>
+            </button>
+            <button type="button" class="sidebar-link" data-nav="results" title="Approve &amp; submit results to admin">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span class="sidebar-link-label">Results Review</span>
+            </button>
+            <button type="button" class="sidebar-link" data-nav="students" title="Student records">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              <span class="sidebar-link-label">Students</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-group" data-sidebar-group="account">
+          <button type="button" class="sidebar-group-toggle" aria-expanded="true" aria-controls="hodGroupAccount">
+            <span class="sidebar-group-label">Account &amp; system</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="sidebar-group-items" id="hodGroupAccount">
+            <button type="button" class="sidebar-link" data-nav="profile" title="Account details">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span class="sidebar-link-label">My Profile</span>
+            </button>
+            <button type="button" class="sidebar-link" data-nav="data-manager" title="Edit, delete &amp; recover records">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <span class="sidebar-link-label">Data &amp; Recycle Bin</span>
+            </button>
+          </div>
+        </div>
       </nav>
       <div class="sidebar-foot">
         <p class="sidebar-foot-text" id="sidebarUserEmail" style="margin-bottom:10px;"></p>

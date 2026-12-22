@@ -41,9 +41,29 @@
   function openSidebar() { $('sidebar').classList.add('is-open'); $('sidebarBackdrop').hidden = false; }
   function closeSidebar() { $('sidebar').classList.remove('is-open'); $('sidebarBackdrop').hidden = true; }
 
+  var SIDEBAR_STATE_KEY = 'atiHodSidebarGroups';
+  var collapsedSidebarGroups = {};
+  try { collapsedSidebarGroups = JSON.parse(localStorage.getItem(SIDEBAR_STATE_KEY) || '{}') || {}; } catch (e) { collapsedSidebarGroups = {}; }
+  function saveSidebarGroups() { try { localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(collapsedSidebarGroups)); } catch (e) {} }
+  function applySidebarGroups() {
+    document.querySelectorAll('[data-sidebar-group]').forEach(function (group) {
+      var key = group.getAttribute('data-sidebar-group'); var collapsed = !!collapsedSidebarGroups[key];
+      group.classList.toggle('is-collapsed', collapsed);
+      var toggle = group.querySelector('.sidebar-group-toggle'); if (toggle) toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  }
+  function ensureSidebarGroupVisible(view) {
+    var link = document.querySelector('[data-nav="' + view + '"]'); var group = link && link.closest('[data-sidebar-group]');
+    if (group && collapsedSidebarGroups[group.getAttribute('data-sidebar-group')]) { collapsedSidebarGroups[group.getAttribute('data-sidebar-group')] = false; applySidebarGroups(); saveSidebarGroups(); }
+  }
+
   function setView(view) {
+    ensureSidebarGroupVisible(view);
     document.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== view; });
-    document.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-nav') === view); });
+    document.querySelectorAll('[data-nav]').forEach(function (b) {
+      var active = b.getAttribute('data-nav') === view; b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
     var titles = {
       overview: ['Overview', 'Your department at a glance.'],
       teachers: ['Teachers', 'Teachers and their class/subject assignments.'],
@@ -505,6 +525,11 @@
     $('sidebarToggle').addEventListener('click', function(){ $('sidebar').classList.contains('is-open') ? closeSidebar() : openSidebar(); });
     $('sidebarBackdrop').addEventListener('click', closeSidebar);
     document.querySelectorAll('[data-nav]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-nav')); }); });
+    document.querySelectorAll('[data-sidebar-group]').forEach(function (group) {
+      var toggle = group.querySelector('.sidebar-group-toggle');
+      if (toggle) toggle.addEventListener('click', function () { var key = group.getAttribute('data-sidebar-group'); collapsedSidebarGroups[key] = !collapsedSidebarGroups[key]; applySidebarGroups(); saveSidebarGroups(); });
+    });
+    applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
     $('refreshTeachersBtn').addEventListener('click', function(){ loadDashboard(); loadTeacherRequests(); loadStudentRequests(); });
     var teacherRequestForm = $('teacherRequestForm'); if (teacherRequestForm) teacherRequestForm.addEventListener('submit', submitTeacherRequest);
