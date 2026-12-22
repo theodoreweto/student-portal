@@ -838,6 +838,18 @@
       loadTeacherRequests();
       loadStudentRequests();
       loadStaff();
+    } else if (viewId === 'data-manager') {
+      if (title) title.textContent = 'Data & recycle bin';
+      if (desc) desc.textContent = 'Edit or delete any record in your access, then recover or permanently delete items from the recycle bin.';
+      if (window.ATI_DATA_MANAGER) {
+        if (!window.__atiDataManager) {
+          window.__atiDataManager = window.ATI_DATA_MANAGER.mount({
+            container: $('atiDataManager'), client: client, onToast: showToast
+          });
+        } else {
+          window.__atiDataManager.refresh();
+        }
+      }
     }
     closeMobileSidebar();
   }

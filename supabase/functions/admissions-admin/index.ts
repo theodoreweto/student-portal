@@ -800,6 +800,8 @@ Deno.serve(async (request: Request) => {
     if (!isUuid(userId)) {
       return jsonResponse({ error: "A valid student account ID is required." }, 400, headers);
     }
+    const { data: profileRow } = await adminClient
+      .from("student_profiles").select("*").eq("user_id", userId).maybeSingle();
     const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
       ban_duration: "876000h",
     });
@@ -818,6 +820,19 @@ Deno.serve(async (request: Request) => {
     if (profileError) {
       console.error("Could not mark student as removed", profileError.code);
       return jsonResponse({ error: "Student could not be removed. Please try again." }, 500, headers);
+    }
+    if (profileRow) {
+      await adminClient.from("recycle_bin_items").upsert({
+        entity_type: "student_profiles",
+        entity_id: userId,
+        display_label: String(profileRow.full_name || profileRow.student_id || userId),
+        scope_department: profileRow.department || profileRow.programme || null,
+        deleted_by: userResult.user.id,
+        deleted_by_role: "admin",
+        deleted_by_name: "Admin",
+        snapshot: profileRow,
+        deleted_at: new Date().toISOString(),
+      }, { onConflict: "entity_type,entity_id" });
     }
     return jsonResponse({ removed: true }, 200, headers);
   }
@@ -1515,6 +1530,8 @@ Deno.serve(async (request: Request) => {
       console.error("Could not restore student profile", profileError?.code);
       return jsonResponse({ error: "Student could not be restored. Please try again." }, 500, headers);
     }
+    await adminClient.from("recycle_bin_items").delete()
+      .eq("entity_type", "student_profiles").eq("entity_id", userId);
     return jsonResponse({ restored: true, student: restored }, 200, headers);
   }
 
@@ -1571,6 +1588,8 @@ Deno.serve(async (request: Request) => {
       console.error("Could not permanently delete student", error.status);
       return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
     }
+    await adminClient.from("recycle_bin_items").delete()
+      .eq("entity_type", "student_profiles").eq("entity_id", userId);
     return jsonResponse({ deleted: true }, 200, headers);
   }
 
@@ -1622,6 +1641,8 @@ Deno.serve(async (request: Request) => {
     }
     if (appRow.student_user_id && isUuid(appRow.student_user_id)) {
       const userId = appRow.student_user_id;
+      const { data: profileRow } = await adminClient
+        .from("student_profiles").select("*").eq("user_id", userId).maybeSingle();
       const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
         ban_duration: "876000h",
       });
@@ -1669,6 +1690,19 @@ Deno.serve(async (request: Request) => {
           console.error("Could not delete linked admission application", deleteAppError.code);
           return jsonResponse({ error: "Student removed but applications could not be cleared. Please refresh." }, 500, headers);
         }
+      }
+      if (profileRow) {
+        await adminClient.from("recycle_bin_items").upsert({
+          entity_type: "student_profiles",
+          entity_id: userId,
+          display_label: String(profileRow.full_name || profileRow.student_id || userId),
+          scope_department: profileRow.department || profileRow.programme || null,
+          deleted_by: userResult.user.id,
+          deleted_by_role: "admin",
+          deleted_by_name: "Admin",
+          snapshot: profileRow,
+          deleted_at: new Date().toISOString(),
+        }, { onConflict: "entity_type,entity_id" });
       }
       return jsonResponse({ deleted: true }, 200, headers);
     }

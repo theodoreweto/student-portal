@@ -8,10 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612101400">
+  <link rel="stylesheet" href="hod.css?v=202612101500">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101500">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="hod.js?v=202612101400" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612101500" defer></script>
+  <script src="hod.js?v=202612101500" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -68,6 +70,10 @@
         <button type="button" class="sidebar-link" data-nav="profile">
           <span class="sidebar-link-label">My profile</span>
           <span class="sidebar-link-hint">Account details</span>
+        </button>
+        <button type="button" class="sidebar-link" data-nav="data-manager">
+          <span class="sidebar-link-label">Data &amp; recycle bin</span>
+          <span class="sidebar-link-hint">Edit, delete, recover</span>
         </button>
       </nav>
       <div class="sidebar-foot">
@@ -253,6 +259,10 @@
               </table>
             </div>
           </section>
+        </section>
+
+        <section class="view" data-view="data-manager" hidden>
+          <div id="atiDataManager"></div>
         </section>
 
         <section class="view" data-view="profile" hidden>

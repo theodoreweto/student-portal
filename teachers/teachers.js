@@ -58,10 +58,22 @@
       classes: ['My classes', 'Classes and subjects assigned to you.'],
       scores: ['Enter scores', 'Record assessment scores for your students.'],
       students: ['Students', 'View students in your assigned classes.'],
-      profile: ['My profile', 'Your teacher account details.']
+      profile: ['My profile', 'Your teacher account details.'],
+      'data-manager': ['Data & recycle bin', 'Edit or delete records in your workspace, then recover or permanently delete items from the recycle bin.']
     };
     var t = titles[view] || titles.overview;
     $('viewTitle').textContent = t[0]; $('viewDesc').textContent = t[1];
+    if (view === 'data-manager') {
+      if (window.ATI_DATA_MANAGER) {
+        if (!window.__atiDataManager) {
+          window.__atiDataManager = window.ATI_DATA_MANAGER.mount({
+            container: $('atiDataManager'), client: client, onToast: toast
+          });
+        } else {
+          window.__atiDataManager.refresh();
+        }
+      }
+    }
     closeSidebar();
   }
 

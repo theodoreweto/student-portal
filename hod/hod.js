@@ -49,12 +49,24 @@
       teachers: ['Teachers', 'Teachers and their class/subject assignments.'],
       results: ['Results review', 'Review and publish submitted scores.'],
       students: ['Students', 'Active student records.'],
-      profile: ['My profile', 'Your HOD account details.']
+      profile: ['My profile', 'Your HOD account details.'],
+      'data-manager': ['Data & recycle bin', 'Edit or delete records in your department, then recover or permanently delete items from the recycle bin.']
     };
     var t = titles[view] || titles.overview;
     $('viewTitle').textContent = t[0]; $('viewDesc').textContent = t[1];
     if (view === 'teachers') loadTeacherRequests();
     if (view === 'students') loadStudentRequests();
+    if (view === 'data-manager') {
+      if (window.ATI_DATA_MANAGER) {
+        if (!window.__atiDataManager) {
+          window.__atiDataManager = window.ATI_DATA_MANAGER.mount({
+            container: $('atiDataManager'), client: client, onToast: toast
+          });
+        } else {
+          window.__atiDataManager.refresh();
+        }
+      }
+    }
     closeSidebar();
   }
 

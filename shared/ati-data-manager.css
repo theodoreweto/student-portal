@@ -1,0 +1,65 @@
+/* Shared record editor + recycle bin UI for admin, HOD, and teacher portals */
+.ati-dm { display: flex; flex-direction: column; gap: 14px; }
+.ati-dm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ati-dm-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ati-dm-tab {
+  border: 1px solid #d6dee8; background: #fff; color: #334155;
+  border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.ati-dm-tab.active { background: #172b4d; border-color: #172b4d; color: #fff; }
+.ati-dm-count {
+  display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  background: rgba(23, 43, 77, .12); font-size: 12px; color: inherit;
+}
+.ati-dm-tab.active .ati-dm-count { background: rgba(255,255,255,.22); }
+.ati-dm-hint { margin: 0; font-size: 13px; color: #64748b; }
+.ati-dm-message { min-height: 0; margin: 0; }
+.ati-dm-message:empty { display: none; }
+.ati-dm-card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+  padding: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.ati-dm-card h2 { margin: 0 0 4px; font-size: 17px; }
+.ati-dm-card .ati-dm-sub { margin: 0 0 14px; font-size: 13px; color: #64748b; }
+.ati-dm-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.ati-dm-controls label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: #475569; min-width: 180px; }
+.ati-dm-controls input, .ati-dm-controls select {
+  padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 14px; background: #fff; color: #0f172a;
+}
+.ati-dm-table-wrap { overflow-x: auto; }
+.ati-dm table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ati-dm th, .ati-dm td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+.ati-dm th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; background: #f8fafc; }
+.ati-dm td.ati-dm-muted, .ati-dm .ati-dm-muted { color: #64748b; }
+.ati-dm-actions { display: flex; gap: 6px; flex-wrap: wrap; white-space: nowrap; }
+.ati-dm-btn {
+  border: 1px solid #cbd5e1; background: #fff; color: #1e293b; border-radius: 7px;
+  padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.ati-dm-btn:hover { background: #f1f5f9; }
+.ati-dm-btn.danger { border-color: #fecaca; color: #b91c1c; }
+.ati-dm-btn.danger:hover { background: #fef2f2; }
+.ati-dm-btn.restore { border-color: #bbf7d0; color: #15803d; }
+.ati-dm-btn.restore:hover { background: #f0fdf4; }
+.ati-dm-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ati-dm-type { display: inline-block; padding: 2px 7px; border-radius: 6px; background: #eef2ff; color: #3730a3; font-size: 11px; font-weight: 700; }
+.ati-dm-dialog {
+  border: none; border-radius: 14px; padding: 0; width: min(620px, 94vw); max-height: 88vh;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, .28); color: #0f172a;
+}
+.ati-dm-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+.ati-dm-dialog-inner { padding: 18px 20px; overflow-y: auto; max-height: 88vh; }
+.ati-dm-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.ati-dm-dialog-head h2 { margin: 0; font-size: 18px; }
+.ati-dm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 12px; }
+.ati-dm-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: #475569; }
+.ati-dm-grid input, .ati-dm-grid select, .ati-dm-grid textarea {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1;
+  border-radius: 8px; font: inherit; font-size: 14px; background: #fff; color: #0f172a;
+}
+.ati-dm-grid textarea { min-height: 76px; resize: vertical; }
+.ati-dm-grid .ati-dm-check { flex-direction: row; align-items: center; gap: 8px; padding-top: 20px; }
+.ati-dm-grid .ati-dm-check input { width: auto; }
+.ati-dm-full { grid-column: 1 / -1; }
+.ati-dm-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.ati-dm-error { color: #b91c1c; font-size: 13px; margin: 8px 0 0; }
