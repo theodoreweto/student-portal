@@ -867,6 +867,10 @@
       if (desc) desc.textContent = 'Record full application details. You can enroll from Applications after acceptance.';
       var first = document.querySelector('#applicationForm input[name="applicant_name"]');
       if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 50);
+    } else if (viewId === 'departments') {
+      if (title) title.textContent = 'Departments / programmes';
+      if (desc) desc.textContent = 'Create departments and add subjects/courses for each department.';
+      loadDepartments();
     } else if (viewId === 'staff') {
       if (title) title.textContent = 'Staff management';
       if (desc) desc.textContent = 'Create and manage HOD/teacher accounts and assignments.';
@@ -896,6 +900,122 @@
     } finally {
       button.disabled = false;
     }
+  }
+
+  // ---- Departments / programmes management ----
+  var departmentState = { departments: [], selectedId: '' };
+
+  async function loadDepartments() {
+    try {
+      var res = await invokeStaffAction('list_departments', {});
+      departmentState.departments = res.departments || [];
+      renderDepartments();
+      setMessage('departmentMessage', '', false);
+    } catch (e) { console.error(e); setMessage('departmentMessage', e.message || 'Could not load departments.', true); }
+  }
+
+  function renderDepartments() {
+    var list = $('departmentsList');
+    var sel = $('selectedDepartmentSelect');
+    var depts = departmentState.departments || [];
+    if (sel) {
+      var prev = sel.value || departmentState.selectedId || '';
+      sel.innerHTML = '<option value="">Select a department</option>' + depts.map(function(d){
+        return '<option value="'+escapeHtml(d.id)+'">'+escapeHtml(d.name)+(d.is_active===false?' (Inactive)':'')+'</option>';
+      }).join('');
+      if (prev && depts.some(function(d){ return d.id === prev; })) sel.value = prev;
+      departmentState.selectedId = sel.value || '';
+    }
+    if (!list) return;
+    if (!depts.length) { list.innerHTML = '<p class="muted">No departments/programmes created yet.</p>'; return; }
+    list.innerHTML = depts.map(function(d){
+      var subjects = d.subjects || [];
+      var active = d.is_active !== false;
+      var subjHtml = subjects.length ? '<ul style="margin:8px 0 0;padding-left:18px;">' + subjects.map(function(s){
+        var sActive = s.is_active !== false;
+        return '<li style="margin:4px 0;">'+escapeHtml(s.subject_name)+' <span class="muted">(' + escapeHtml(s.subject_type||'core') + ')</span> '
+          + (sActive ? '' : '<span class="muted">[inactive]</span> ')
+          + '<button type="button" class="button button-outline btn-sm" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'" style="padding:2px 6px;min-height:0;">'+(sActive?'Disable':'Enable')+'</button></li>';
+      }).join('') + '</ul>' : '<p class="muted" style="margin:8px 0 0;">No subjects/courses added yet.</p>';
+      return '<div class="card" style="padding:14px;margin-top:10px;border:1px solid #e5e7eb;box-shadow:none;">'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">'
+        + '<div><div style="font-weight:700;color:#172b4d;">'+escapeHtml(d.name) + (d.code ? ' <span class="muted">('+escapeHtml(d.code)+')</span>' : '') + '</div>'
+        + (d.description ? '<div class="muted" style="margin-top:4px;">'+escapeHtml(d.description)+'</div>' : '')
+        + '<div class="muted" style="margin-top:4px;">'+subjects.length+' subject(s)/course(s)</div></div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
+        + '<button type="button" class="button button-outline btn-sm" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
+        + '<button type="button" class="button button-outline btn-sm" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
+        + '</div></div>'
+        + subjHtml + '</div>';
+    }).join('');
+
+    list.querySelectorAll('[data-open-dept]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var id = btn.getAttribute('data-open-dept');
+        departmentState.selectedId = id;
+        if ($('selectedDepartmentSelect')) $('selectedDepartmentSelect').value = id;
+        var form = $('addDepartmentSubjectForm'); if (form) form.scrollIntoView({behavior:'smooth', block:'start'});
+      });
+    });
+    list.querySelectorAll('[data-dept-toggle]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        btn.disabled = true;
+        try { await invokeStaffAction('set_department_status', { department_id: btn.getAttribute('data-dept-toggle'), is_active: btn.getAttribute('data-dept-active') !== '1' }); await loadDepartments(); showToast('Department updated.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not update department.'); btn.disabled=false; }
+      });
+    });
+    list.querySelectorAll('[data-subject-toggle]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        btn.disabled = true;
+        try { await invokeStaffAction('set_department_subject_status', { subject_id: btn.getAttribute('data-subject-toggle'), is_active: btn.getAttribute('data-subject-active') !== '1' }); await loadDepartments(); showToast('Subject updated.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not update subject.'); btn.disabled=false; }
+      });
+    });
+  }
+
+  async function handleCreateDepartment(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('departmentMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      var created = await invokeStaffAction('create_department', {
+        name: $('departmentName').value.trim(),
+        code: $('departmentCode').value.trim(),
+        description: $('departmentDescription').value.trim()
+      });
+      e.target.reset();
+      setMessage('departmentMessage','Department created. Select it to add subjects/courses.',false);
+      showToast('Department created.');
+      await loadDepartments();
+      if (created && created.id) {
+        departmentState.selectedId = created.id;
+        if ($('selectedDepartmentSelect')) $('selectedDepartmentSelect').value = created.id;
+      }
+    } catch(err){ console.error(err); setMessage('departmentMessage', err.message || 'Could not create department.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function handleAddDepartmentSubject(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMessage('departmentSubjectMessage','',false);
+    var departmentId = $('selectedDepartmentSelect') ? $('selectedDepartmentSelect').value : '';
+    if (!departmentId) { setMessage('departmentSubjectMessage','Select a department first.', true); return; }
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('add_department_subject', {
+        department_id: departmentId,
+        subject_name: $('departmentSubjectName').value.trim(),
+        subject_code: $('departmentSubjectCode').value.trim(),
+        subject_type: $('departmentSubjectType').value
+      });
+      $('departmentSubjectName').value=''; $('departmentSubjectCode').value=''; $('departmentSubjectType').value='core';
+      setMessage('departmentSubjectMessage','Subject added to department.',false);
+      showToast('Subject added.');
+      await loadDepartments();
+    } catch(err){ console.error(err); setMessage('departmentSubjectMessage', err.message || 'Could not add subject.', true); }
+    finally { if (btn) btn.disabled = false; }
   }
 
   // ---- Staff management (HOD/Teacher accounts) ----
@@ -1248,6 +1368,10 @@
     var assignForm = $('assignTeacherForm'); if (assignForm) assignForm.addEventListener('submit', handleAddAssignment);
     var parentForm = $('createParentForm'); if (parentForm) parentForm.addEventListener('submit', handleCreateParent);
     var linkParentForm = $('linkParentStudentForm'); if (linkParentForm) linkParentForm.addEventListener('submit', handleLinkParentStudent);
+    var createDeptForm = $('createDepartmentForm'); if (createDeptForm) createDeptForm.addEventListener('submit', handleCreateDepartment);
+    var addDeptSubjectForm = $('addDepartmentSubjectForm'); if (addDeptSubjectForm) addDeptSubjectForm.addEventListener('submit', handleAddDepartmentSubject);
+    var refreshDepartmentsBtn = $('refreshDepartmentsBtn'); if (refreshDepartmentsBtn) refreshDepartmentsBtn.addEventListener('click', loadDepartments);
+    var selectedDepartmentSelect = $('selectedDepartmentSelect'); if (selectedDepartmentSelect) selectedDepartmentSelect.addEventListener('change', function(){ departmentState.selectedId = selectedDepartmentSelect.value || ''; });
     var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
     var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ resetHodForm(); openHodForm('create', null); });
     var openAddTeacherBtn = $('openAddTeacherBtn'); if (openAddTeacherBtn) openAddTeacherBtn.addEventListener('click', function(){ resetTeacherForm(); openTeacherForm('create', null); });

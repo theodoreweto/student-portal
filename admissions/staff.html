@@ -61,6 +61,10 @@
           <span class="sidebar-link-label">New application</span>
           <span class="sidebar-link-hint">Record details</span>
         </button>
+        <button type="button" class="sidebar-link" data-admin-nav="departments">
+          <span class="sidebar-link-label">Departments</span>
+          <span class="sidebar-link-hint">Programmes &amp; subjects</span>
+        </button>
         <button type="button" class="sidebar-link" data-admin-nav="staff">
           <span class="sidebar-link-label">Staff management</span>
           <span class="sidebar-link-hint">Create HODs & teachers</span>
@@ -177,6 +181,54 @@
                 <button id="saveApplicationButton" class="button button-primary" type="submit">Save application</button>
               </div>
             </form>
+          </section>
+        </section>
+
+        <!-- DEPARTMENTS / PROGRAMMES VIEW -->
+        <section class="admin-view" id="adminViewDepartments" data-admin-view="departments" hidden>
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Departments / programmes</h2>
+                <p class="muted">Create departments (programmes) and add the subjects/courses offered under each department.</p>
+              </div>
+              <button id="refreshDepartmentsBtn" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <form id="createDepartmentForm" style="margin-top:12px;">
+              <div class="detail-grid">
+                <label>Department / programme name<input id="departmentName" type="text" placeholder="e.g. Mechanical Engineering Technology" required></label>
+                <label>Code (optional)<input id="departmentCode" type="text" placeholder="e.g. MET"></label>
+                <label>Description (optional)<input id="departmentDescription" type="text" placeholder="Short description"></label>
+              </div>
+              <div style="margin-top:10px;"><button class="button button-primary" type="submit">Create department</button></div>
+              <p id="departmentMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <div>
+                <h2>Department subjects / courses</h2>
+                <p class="muted">Select a department, then add subjects like Mathematics, English Language, Integrated Science, Social Studies, and electives.</p>
+              </div>
+            </div>
+            <div class="detail-grid">
+              <label>Selected department<select id="selectedDepartmentSelect"><option value="">Select a department</option></select></label>
+            </div>
+            <form id="addDepartmentSubjectForm" style="margin-top:10px;">
+              <div class="detail-grid">
+                <label>Subject / course name<input id="departmentSubjectName" type="text" placeholder="e.g. Mathematics" required></label>
+                <label>Subject code (optional)<input id="departmentSubjectCode" type="text" placeholder="e.g. MATH"></label>
+                <label>Type<select id="departmentSubjectType"><option value="core">Core</option><option value="elective">Elective</option></select></label>
+              </div>
+              <div style="margin-top:10px;"><button class="button button-primary" type="submit">Add subject to department</button></div>
+              <p id="departmentSubjectMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header"><div><h2>All departments</h2><p class="muted">Click a department to manage its subjects.</p></div></div>
+            <div id="departmentsList" class="muted">No departments yet.</div>
           </section>
         </section>
 

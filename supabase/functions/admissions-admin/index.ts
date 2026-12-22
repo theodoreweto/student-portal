@@ -874,6 +874,10 @@ Deno.serve(async (request: Request) => {
     }
     for (const h of (hods || []) as any[]) { if (h.department) deptsSet.add(String(h.department).trim()); }
     for (const t of (teachers || []) as any[]) { if (t.department) deptsSet.add(String(t.department).trim()); }
+    try {
+      const { data: deptRows } = await adminClient.from("departments").select("name,is_active").order("name");
+      for (const d of (deptRows || []) as any[]) { if (d.name && d.is_active !== false) deptsSet.add(String(d.name).trim()); }
+    } catch (_) {}
 
     const { data: terms } = await adminClient.from("academic_terms").select("name").limit(500);
     const termSet = new Set<string>();
@@ -1003,6 +1007,77 @@ Deno.serve(async (request: Request) => {
   }
 
 
+
+  if (body.action === "list_departments") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const { data: depts, error } = await adminClient.from("departments").select("id,name,code,description,is_active,created_at,updated_at").order("name");
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load departments." }, 500, headers); }
+    const { data: subjects } = await adminClient.from("department_subjects").select("id,department_id,subject_name,subject_code,subject_type,is_active,created_at").order("subject_name");
+    const byDept = {};
+    for (const s of (subjects || [])) {
+      const k = s.department_id;
+      if (!byDept[k]) byDept[k] = [];
+      byDept[k].push(s);
+    }
+    const departments = (depts || []).map((d) => ({ ...d, subjects: byDept[d.id] || [] }));
+    return jsonResponse({ departments }, 200, headers);
+  }
+
+  if (body.action === "create_department") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const name = optionalText(body.name, 160);
+    const code = optionalText(body.code, 40);
+    const description = optionalText(body.description, 500);
+    if (!name) return jsonResponse({ error: "Department/programme name is required." }, 400, headers);
+    const { data: dup } = await adminClient.from("departments").select("id").ilike("name", name).maybeSingle();
+    if (dup) return jsonResponse({ error: "This department/programme already exists." }, 409, headers);
+    const { data, error } = await adminClient.from("departments").insert({ name, code: code || null, description: description || null, is_active: true }).select("id").single();
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not create department." }, 500, headers); }
+    return jsonResponse({ ok: true, id: data.id }, 200, headers);
+  }
+
+  if (body.action === "set_department_status") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.department_id === "string" ? body.department_id : "";
+    const isActive = Boolean(body.is_active);
+    if (!isUuid(id)) return jsonResponse({ error: "Valid department ID is required." }, 400, headers);
+    const { error } = await adminClient.from("departments").update({ is_active: isActive, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update department." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "add_department_subject") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const departmentId = typeof body.department_id === "string" ? body.department_id : "";
+    const subjectName = optionalText(body.subject_name, 160);
+    const subjectCode = optionalText(body.subject_code, 40);
+    const subjectType = (optionalText(body.subject_type, 20) || "core").toLowerCase();
+    if (!isUuid(departmentId)) return jsonResponse({ error: "Select a valid department." }, 400, headers);
+    if (!subjectName) return jsonResponse({ error: "Subject/course name is required." }, 400, headers);
+    if (!['core','elective'].includes(subjectType)) return jsonResponse({ error: "Subject type must be core or elective." }, 400, headers);
+    const { data: dept } = await adminClient.from("departments").select("id,name").eq("id", departmentId).maybeSingle();
+    if (!dept) return jsonResponse({ error: "Department was not found." }, 404, headers);
+    const { data: dup } = await adminClient.from("department_subjects").select("id").eq("department_id", departmentId).ilike("subject_name", subjectName).maybeSingle();
+    if (dup) return jsonResponse({ error: "This subject is already added to the selected department." }, 409, headers);
+    const { error } = await adminClient.from("department_subjects").insert({ department_id: departmentId, subject_name: subjectName, subject_code: subjectCode || null, subject_type: subjectType, is_active: true });
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not add subject." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "set_department_subject_status") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.subject_id === "string" ? body.subject_id : "";
+    const isActive = Boolean(body.is_active);
+    if (!isUuid(id)) return jsonResponse({ error: "Valid subject ID is required." }, 400, headers);
+    const { error } = await adminClient.from("department_subjects").update({ is_active: isActive, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update subject." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
   if (body.action === "create_parent_account") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
