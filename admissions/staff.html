@@ -187,7 +187,11 @@
                 <h2>Staff accounts</h2>
                 <p class="muted">Create and manage HOD and teacher accounts. Teachers can be assigned classes/subjects.</p>
               </div>
-              <button id="refreshStaffBtn" class="button button-outline" type="button">Refresh</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="openAddHodBtn" class="button button-primary" type="button">Add HOD</button>
+                <button id="openAddTeacherBtn" class="button button-primary" type="button">Add teacher</button>
+                <button id="refreshStaffBtn" class="button button-outline" type="button">Refresh</button>
+              </div>
             </div>
 
             <div class="table-wrap" style="margin-bottom:18px;">
@@ -208,8 +212,8 @@
             <p id="staffMessage" class="message" role="status"></p>
           </section>
 
-          <section class="card" style="margin-top:14px;">
-            <h2>Create HOD account</h2>
+          <section class="card" id="createHodPanel" style="margin-top:14px;" hidden>
+            <div class="card-header"><div><h2>Create HOD account</h2><p class="muted" style="margin:4px 0 0;">Fill in the HOD details and save.</p></div><button id="closeHodPanelBtn" class="button button-outline" type="button">Close</button></div>
             <form id="createHodForm">
               <div class="detail-grid">
                 <label>Full name<input id="hodFullName" type="text" required></label>
@@ -228,8 +232,8 @@
             </form>
           </section>
 
-          <section class="card" style="margin-top:14px;">
-            <h2>Create teacher account</h2>
+          <section class="card" id="createTeacherPanel" style="margin-top:14px;" hidden>
+            <div class="card-header"><div><h2>Create teacher account</h2><p class="muted" style="margin:4px 0 0;">Fill in the teacher details and save.</p></div><button id="closeTeacherPanelBtn" class="button button-outline" type="button">Close</button></div>
             <form id="createTeacherForm">
               <div class="detail-grid">
                 <label>Full name<input id="teacherFullName" type="text" required></label>

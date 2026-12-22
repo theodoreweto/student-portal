@@ -1191,6 +1191,10 @@
     var teacherForm = $('createTeacherForm'); if (teacherForm) teacherForm.addEventListener('submit', handleCreateTeacher);
     var assignForm = $('assignTeacherForm'); if (assignForm) assignForm.addEventListener('submit', handleAddAssignment);
     var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
+    var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ var p=$('createHodPanel'); if(p){p.hidden=false; p.scrollIntoView({behavior:'smooth',block:'start'});} var t=$('createTeacherPanel'); if(t) t.hidden=true; });
+    var openAddTeacherBtn = $('openAddTeacherBtn'); if (openAddTeacherBtn) openAddTeacherBtn.addEventListener('click', function(){ var p=$('createTeacherPanel'); if(p){p.hidden=false; p.scrollIntoView({behavior:'smooth',block:'start'});} var h=$('createHodPanel'); if(h) h.hidden=true; });
+    var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', function(){ var p=$('createHodPanel'); if(p) p.hidden=true; });
+    var closeTeacherPanelBtn = $('closeTeacherPanelBtn'); if (closeTeacherPanelBtn) closeTeacherPanelBtn.addEventListener('click', function(){ var p=$('createTeacherPanel'); if(p) p.hidden=true; });
     var searchInput = $('searchInput');
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');
