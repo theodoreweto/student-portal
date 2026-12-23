@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612231800">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
+  <link rel="stylesheet" href="hod.css?v=202612232000">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232000">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
-  <script src="hod.js?v=202612231800" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232000" defer></script>
+  <script src="hod.js?v=202612232000" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -167,16 +167,19 @@
             </div>
             <form id="createClassForm" class="form-grid" style="max-width:980px;">
               <input type="hidden" id="classId">
-              <label>Class name<input id="className" type="text" placeholder="e.g. E1, Form 1A, Level 100" required maxlength="80"></label>
-              <label>Academic year (optional)<input id="classAcademicYear" type="text" placeholder="e.g. 2025/2026"></label>
-              <label>Level (optional)<input id="classLevel" type="text" placeholder="e.g. Level 100 / Form 1"></label>
-              <label>Stream/section (optional)<input id="classStream" type="text" placeholder="e.g. A / Science"></label>
+              <label>Programme / Department<input id="classProgramme" type="text" disabled></label>
+              <label>Class name<input id="className" type="text" placeholder="e.g. Science 1" required maxlength="80"></label>
+              <label>Academic level<input id="classLevel" type="text" placeholder="e.g. SHS 1"></label>
+              <label>Academic year<input id="classAcademicYear" type="text" placeholder="e.g. 2026/2027"></label>
+              <label>Class capacity (optional)<input id="classCapacity" type="number" min="0" step="1" placeholder="e.g. 45"></label>
+              <label>Stream (optional)<input id="classStream" type="text" placeholder="Optional"></label>
               <label>Status<select id="classStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></label>
               <div class="form-actions" style="align-self:end;display:flex;gap:8px;flex-wrap:wrap;">
                 <button id="createClassButton" class="button button-primary" type="submit">Save class</button>
                 <button id="cancelClassEditBtn" class="button button-outline" type="button" hidden>Cancel edit</button>
               </div>
             </form>
+            <p class="muted" style="margin-top:8px;font-size:12px;">Use programme-based class names (e.g. Science 1, Science 2, Science 3). Do not create A/B/C divisions.</p>
             <p id="classesMessage" class="message" role="status" aria-live="polite"></p>
           </section>
 

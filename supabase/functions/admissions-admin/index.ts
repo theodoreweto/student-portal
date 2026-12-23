@@ -1096,7 +1096,23 @@ Deno.serve(async (request: Request) => {
       data = fb.data as any; error = fb.error as any;
     }
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher requests." }, 500, headers); }
-    return jsonResponse({ requests: data || [] }, 200, headers);
+
+    // Self-registered teachers awaiting admin approval (no department selected by teacher).
+    let registrations: any[] = [];
+    const { data: regRows, error: regErr } = await adminClient
+      .from("teachers")
+      .select("user_id, full_name, staff_id, email, phone, approval_status, status, is_active, rejected_reason, created_at, updated_at")
+      .in("approval_status", ["pending", "rejected", "suspended"])
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (!regErr) registrations = regRows || [];
+    else {
+      // fallback before migration
+      const fb = await adminClient.from("teachers").select("user_id, full_name, staff_id, email, phone, status, is_active, created_at, updated_at").eq("status", "pending").order("created_at", { ascending: false }).limit(200);
+      registrations = (fb.data || []).map((t:any) => ({ ...t, approval_status: 'pending' }));
+    }
+
+    return jsonResponse({ requests: data || [], registrations }, 200, headers);
   }
 
   if (body.action === "reject_teacher_request") {
@@ -1118,6 +1134,48 @@ Deno.serve(async (request: Request) => {
       body: `The teacher registration request for ${reqRow.full_name || "a teacher"} was rejected. Reason: ${adminNote}`,
       link_view: "teachers", related_entity_type: "teacher_account_requests", related_entity_id: requestId,
     });
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "approve_teacher_registration") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    if (!isUuid(userId)) return jsonResponse({ error: "A valid teacher account ID is required." }, 400, headers);
+    const { data: t } = await adminClient.from("teachers").select("user_id, full_name, email, approval_status, status").eq("user_id", userId).maybeSingle();
+    if (!t) return jsonResponse({ error: "Teacher registration not found." }, 404, headers);
+    const st = String((t as any).approval_status || t.status || "").toLowerCase();
+    if (st === "approved") return jsonResponse({ ok: true, already: true }, 200, headers);
+    const { error } = await adminClient.from("teachers").update({ approval_status: "approved", status: "active", is_active: true, approved_at: new Date().toISOString(), approved_by: userResult.user.id, rejected_reason: null, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not approve teacher registration." }, 500, headers); }
+    await adminClient.from("teacher_self_registrations").update({ status: "approved", reviewed_by: userResult.user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("user_id", userId);
+    await adminClient.from("notifications").insert({ recipient_role: "teacher", recipient_user_id: userId, event_type: "teacher_registration_approved", title: "Teacher account approved", body: "Your teacher account has been approved. You can now sign in and view classes assigned to you.", link_view: "overview", related_entity_type: "teachers", related_entity_id: userId });
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "reject_teacher_registration") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    const reason = optionalText(body.reason || body.admin_note, 500);
+    if (!isUuid(userId)) return jsonResponse({ error: "A valid teacher account ID is required." }, 400, headers);
+    if (!reason) return jsonResponse({ error: "A rejection reason is required." }, 400, headers);
+    const { data: t } = await adminClient.from("teachers").select("user_id, full_name, email").eq("user_id", userId).maybeSingle();
+    if (!t) return jsonResponse({ error: "Teacher registration not found." }, 404, headers);
+    const { error } = await adminClient.from("teachers").update({ approval_status: "rejected", status: "rejected", is_active: false, rejected_reason: reason, approved_by: userResult.user.id, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not reject teacher registration." }, 500, headers); }
+    await adminClient.from("teacher_self_registrations").update({ status: "rejected", admin_note: reason, reviewed_by: userResult.user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("user_id", userId);
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "suspend_teacher_registration") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    if (!isUuid(userId)) return jsonResponse({ error: "A valid teacher account ID is required." }, 400, headers);
+    const { error } = await adminClient.from("teachers").update({ approval_status: "suspended", status: "suspended", is_active: false, suspended_at: new Date().toISOString(), suspended_by: userResult.user.id, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not suspend teacher account." }, 500, headers); }
+    await adminClient.from("teacher_self_registrations").update({ status: "suspended", reviewed_by: userResult.user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("user_id", userId);
     return jsonResponse({ ok: true }, 200, headers);
   }
 

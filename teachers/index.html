@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612221530">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101500">
+  <link rel="stylesheet" href="teachers.css?v=202612232000">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232000">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612101500" defer></script>
-  <script src="teachers.js?v=202612221530" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232000" defer></script>
+  <script src="teachers.js?v=202612232000" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -30,19 +30,71 @@
   <section id="loginPanel" class="login-panel">
     <div class="eyebrow">Teacher access</div>
     <h1>Teacher portal</h1>
-    <p class="muted">Sign in with your authorized teacher account to manage classes, scores, and student records.</p>
-    <form id="loginForm">
-      <label for="teacherEmail">Email</label>
-      <input id="teacherEmail" type="email" autocomplete="username" required>
-      <label for="teacherPassword">Password</label>
-      <div class="password-wrap">
-        <input id="teacherPassword" type="password" autocomplete="current-password" required>
-        <button type="button" class="password-toggle" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
-      </div>
-      <p id="loginError" class="message error" role="alert"></p>
-      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
-    </form>
-    <p class="security-note">Access is limited to accounts authorized by the school.</p>
+    <p class="muted">Sign in with your approved teacher account, or create an account and wait for administrator approval.</p>
+
+    <div id="teacherAuthLogin" class="teacher-auth-panel">
+      <form id="loginForm">
+        <label for="teacherEmail">Email</label>
+        <input id="teacherEmail" type="email" autocomplete="username" required>
+        <label for="teacherPassword">Password</label>
+        <div class="password-wrap">
+          <input id="teacherPassword" type="password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <p id="loginError" class="message error" role="alert"></p>
+        <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+      </form>
+      <p class="muted" style="margin-top:12px;">No account? <button type="button" class="button button-outline btn-sm" id="showTeacherRegisterBtn">Create Account</button></p>
+      <p class="muted" style="margin-top:8px;">Forgot password? <button type="button" class="button button-outline btn-sm" id="showTeacherForgotBtn">Reset Password</button></p>
+      <p class="security-note">Access is limited to accounts approved by the school administrator.</p>
+    </div>
+
+    <div id="teacherAuthRegister" class="teacher-auth-panel" hidden>
+      <h2 style="margin:0 0 6px;font-size:20px;">Create teacher account</h2>
+      <p class="muted" style="margin:0 0 12px;">Register once. You will not select departments or classes here. After registration, an administrator must approve your account.</p>
+      <form id="teacherRegisterForm">
+        <label for="regTeacherName">Full Name</label>
+        <input id="regTeacherName" type="text" autocomplete="name" required>
+        <label for="regTeacherStaffId">Staff ID (optional)</label>
+        <input id="regTeacherStaffId" type="text">
+        <label for="regTeacherEmail">Email Address</label>
+        <input id="regTeacherEmail" type="email" autocomplete="email" required>
+        <label for="regTeacherPhone">Phone Number</label>
+        <input id="regTeacherPhone" type="tel" autocomplete="tel">
+        <label for="regTeacherPassword">Password</label>
+        <div class="password-wrap">
+          <input id="regTeacherPassword" type="password" autocomplete="new-password" minlength="8" required>
+          <button type="button" class="password-toggle" data-toggle-password="regTeacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <label for="regTeacherConfirmPassword">Confirm Password</label>
+        <div class="password-wrap">
+          <input id="regTeacherConfirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+          <button type="button" class="password-toggle" data-toggle-password="regTeacherConfirmPassword" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <p id="teacherRegisterMessage" class="message" role="status"></p>
+        <button id="teacherRegisterBtn" class="button button-primary" type="submit">Create Account</button>
+      </form>
+      <p class="muted" style="margin-top:12px;">Already have an account? <button type="button" class="button button-outline btn-sm" id="showTeacherLoginBtn">Back to Login</button></p>
+    </div>
+
+    <div id="teacherForgotPanel" class="teacher-auth-panel" hidden>
+      <h2 style="margin:0 0 8px;font-size:20px;">Reset password</h2>
+      <p class="muted" style="margin:0 0 12px;">Enter your registered email address. We will send a password reset link if an account exists.</p>
+      <form id="teacherForgotForm">
+        <label for="forgotTeacherEmail">Email Address</label>
+        <input id="forgotTeacherEmail" type="email" autocomplete="email" required>
+        <p id="teacherForgotMessage" class="message" role="status"></p>
+        <button id="teacherForgotBtn" class="button button-primary" type="submit">Send reset link</button>
+      </form>
+      <p class="muted" style="margin-top:12px;"><button type="button" class="button button-outline btn-sm" id="showTeacherLoginFromForgotBtn">Back to Login</button></p>
+    </div>
+
+    <div id="teacherPendingPanel" class="teacher-auth-panel" hidden>
+      <h2 style="margin:0 0 8px;font-size:20px;">Registration submitted</h2>
+      <p id="teacherPendingMessage" class="message" style="color:#166534;">Your account has been created successfully and is awaiting administrator approval.</p>
+      <p class="muted" id="teacherPendingDetail">You will be able to sign in after an administrator approves your account.</p>
+      <button type="button" class="button button-outline" id="teacherPendingBackBtn">Back to Login</button>
+    </div>
   </section>
 
   <div class="admin-sidebar-backdrop" id="sidebarBackdrop" hidden></div>

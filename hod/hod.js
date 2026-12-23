@@ -208,6 +208,7 @@
     var form = $('createClassForm'); if (form) form.reset();
     if ($('classId')) $('classId').value = '';
     if ($('classStatus')) $('classStatus').value = 'active';
+    if ($('classProgramme')) $('classProgramme').value = ($('profileDept') && $('profileDept').textContent !== '—' ? $('profileDept').textContent : '') || '';
     var cancel = $('cancelClassEditBtn'); if (cancel) cancel.hidden = true;
     var btn = $('createClassButton'); if (btn) btn.textContent = 'Save class';
   }
@@ -216,14 +217,26 @@
     e.preventDefault();
     var btn = $('createClassButton');
     setMsg('classesMessage', '', false);
+    var name = (($('className') || {}).value || '').trim();
+    var capacityRaw = (($('classCapacity') || {}).value || '').trim();
+    var capacity = capacityRaw === '' ? null : Number(capacityRaw);
+    if (/\b[ABC]\b/i.test(name) || /\s[ABC]$/i.test(name)) {
+      setMsg('classesMessage', 'Do not create A/B/C divisions. Use programme class names like Science 1, Science 2, Science 3.', true);
+      return;
+    }
+    if (capacity != null && (!Number.isInteger(capacity) || capacity < 0)) {
+      setMsg('classesMessage', 'Class capacity must be a whole number.', true);
+      return;
+    }
     if (btn) btn.disabled = true;
     try {
       var id = (($('classId') || {}).value || '').trim();
       var payload = {
-        name: (($('className') || {}).value || '').trim(),
+        name: name,
         academic_year: (($('classAcademicYear') || {}).value || '').trim() || null,
         level: (($('classLevel') || {}).value || '').trim() || null,
         stream: (($('classStream') || {}).value || '').trim() || null,
+        capacity: capacity,
         status: (($('classStatus') || {}).value || 'active').trim()
       };
       if (id) { payload.class_id = id; await invoke('update_class', payload); toast('Class updated.'); setMsg('classesMessage', 'Class updated.', false); }
@@ -690,6 +703,7 @@
           if ($('className')) $('className').value = c.name || '';
           if ($('classAcademicYear')) $('classAcademicYear').value = c.academic_year || '';
           if ($('classLevel')) $('classLevel').value = c.level || '';
+          if ($('classCapacity')) $('classCapacity').value = c.capacity == null ? '' : c.capacity;
           if ($('classStream')) $('classStream').value = c.stream || '';
           if ($('classStatus')) $('classStatus').value = c.status || (c.is_active === false ? 'inactive' : 'active');
           if ($('cancelClassEditBtn')) $('cancelClassEditBtn').hidden = false;

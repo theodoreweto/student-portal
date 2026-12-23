@@ -37,18 +37,6 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405, headers);
   if (!adminClient) return jsonResponse({ error: "Service is not configured." }, 503, headers);
 
-  const authHeader = request.headers.get("Authorization") || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  if (!token) return jsonResponse({ error: "Authentication required." }, 401, headers);
-  const { data: userData, error: userErr } = await adminClient.auth.getUser(token);
-  if (userErr || !userData?.user) return jsonResponse({ error: "Invalid session." }, 401, headers);
-  const user = userData.user;
-
-  const { data: teacher, error: tErr } = await adminClient
-    .from("teachers").select("user_id, full_name, email, phone, is_active, status, department").eq("user_id", user.id).maybeSingle();
-  if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not verify teacher account." }, 500, headers); }
-  if (!teacher || !teacher.is_active || teacher.status === "inactive") return jsonResponse({ error: "This account is not an active teacher account." }, 403, headers);
-
   let body: Record<string, unknown>;
   try {
     const parsed = await request.json();
@@ -57,6 +45,94 @@ Deno.serve(async (request: Request) => {
   } catch { return jsonResponse({ error: "Invalid JSON." }, 400, headers); }
 
   const action = String(body.action || "");
+
+  // Public self-registration (no teacher session required).
+  if (action === "register_teacher") {
+    const fullName = String(body.full_name || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const phone = String(body.phone || "").trim() || null;
+    const staffId = String(body.staff_id || "").trim() || null;
+    const password = String(body.password || "");
+    if (!fullName) return jsonResponse({ error: "Full name is required." }, 400, headers);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "A valid email address is required." }, 400, headers);
+    if (password.length < 8) return jsonResponse({ error: "Password must be at least 8 characters." }, 400, headers);
+
+    const { data: existingTeacher } = await adminClient.from("teachers").select("user_id, approval_status, status, is_active").ilike("email", email).maybeSingle();
+    if (existingTeacher) {
+      const st = String((existingTeacher as any).approval_status || existingTeacher.status || "").toLowerCase();
+      if (st === "pending") return jsonResponse({ error: "An account with this email is already registered and awaiting administrator approval." }, 409, headers);
+      if (st === "rejected") return jsonResponse({ error: "This email was previously reviewed. Contact the administrator for assistance." }, 409, headers);
+      return jsonResponse({ error: "An account with this email already exists. Please sign in." }, 409, headers);
+    }
+    const { data: existingReg } = await adminClient.from("teacher_self_registrations").select("id,status").ilike("email", email).maybeSingle();
+    if (existingReg && String((existingReg as any).status || "pending") === "pending") {
+      return jsonResponse({ error: "A registration for this email is already pending administrator approval." }, 409, headers);
+    }
+
+    const { data: created, error: cErr } = await adminClient.auth.admin.createUser({
+      email, password, email_confirm: true,
+      user_metadata: { full_name: fullName, role: "teacher", phone: phone || "" },
+    });
+    if (cErr || !created?.user) {
+      const msg = String(cErr?.message || "").toLowerCase();
+      if (msg.includes("already") || msg.includes("exists") || msg.includes("registered")) {
+        return jsonResponse({ error: "An account with this email already exists." }, 409, headers);
+      }
+      console.error("register_teacher auth", cErr?.message);
+      return jsonResponse({ error: "Could not create account. Please try again." }, 400, headers);
+    }
+
+    let insErr: any = null;
+    ({ error: insErr } = await adminClient.from("teachers").upsert({
+      user_id: created.user.id, full_name: fullName, email, phone, staff_id: staffId,
+      department: null, department_id: null, is_active: false, status: "pending",
+      approval_status: "pending", registration_source: "self", updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" }));
+    if (insErr) {
+      ({ error: insErr } = await adminClient.from("teachers").upsert({
+        user_id: created.user.id, full_name: fullName, email, phone, staff_id: staffId,
+        department: null, is_active: false, status: "inactive", updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" }));
+    }
+    if (insErr) {
+      console.error("register_teacher profile", insErr.message);
+      await adminClient.auth.admin.deleteUser(created.user.id);
+      return jsonResponse({ error: "Could not save teacher registration. Please try again." }, 500, headers);
+    }
+
+    await adminClient.from("teacher_self_registrations").upsert({
+      user_id: created.user.id, full_name: fullName, staff_id: staffId, email, phone,
+      status: "pending", updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" });
+
+    const { data: admins } = await adminClient.from("admissions_staff").select("user_id").eq("is_active", true);
+    const adminIds = (admins || []).map((a: any) => a.user_id).filter(Boolean);
+    if (adminIds.length) {
+      await adminClient.from("notifications").insert(adminIds.map((aid: string) => ({
+        recipient_role: "admin", recipient_user_id: aid, event_type: "teacher_self_registration",
+        title: "New teacher registration pending approval",
+        body: `${fullName} (${email}) registered as a teacher and is awaiting administrator approval.`,
+        link_view: "teacher-approvals", related_entity_type: "teachers", related_entity_id: created.user.id,
+      })));
+    }
+    return jsonResponse({ ok: true, pending: true, message: "Your account has been created successfully and is awaiting administrator approval." }, 200, headers);
+  }
+
+  const authHeader = request.headers.get("Authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!token) return jsonResponse({ error: "Authentication required." }, 401, headers);
+  const { data: userData, error: userErr } = await adminClient.auth.getUser(token);
+  if (userErr || !userData?.user) return jsonResponse({ error: "Invalid session." }, 401, headers);
+  const user = userData.user;
+
+  const { data: teacher, error: tErr } = await adminClient
+    .from("teachers").select("user_id, full_name, email, phone, is_active, status, department, approval_status, rejected_reason").eq("user_id", user.id).maybeSingle();
+  if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not verify teacher account." }, 500, headers); }
+  const approval = String((teacher as any)?.approval_status || "").toLowerCase();
+  if (!teacher) return jsonResponse({ error: "This account is not a teacher account." }, 403, headers);
+  if (approval === "pending" || teacher.status === "pending") return jsonResponse({ error: "Your account is pending administrator approval.", pending: true }, 403, headers);
+  if (approval === "rejected" || teacher.status === "rejected") return jsonResponse({ error: "Your registration was not approved." + ((teacher as any).rejected_reason ? " Reason: " + (teacher as any).rejected_reason : ""), rejected: true }, 403, headers);
+  if (approval === "suspended" || teacher.status === "suspended" || teacher.status === "inactive" || !teacher.is_active) return jsonResponse({ error: "This teacher account is not active. Contact the administrator." }, 403, headers);
 
   if (action === "me") {
     return jsonResponse({ teacher: { ...teacher, email: teacher.email || user.email || "" } }, 200, headers);

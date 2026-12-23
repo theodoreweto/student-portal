@@ -151,7 +151,7 @@ Deno.serve(async (request: Request) => {
     const deptId = hod?.department_id as string | undefined;
     if (!deptId) return [] as any[];
     let q = adminClient.from("department_classes")
-      .select("id, name, academic_year, level, stream, status, is_active, created_at, updated_at")
+      .select("id, name, academic_year, level, stream, capacity, status, is_active, created_at, updated_at")
       .eq("department_id", deptId).order("name", { ascending: true });
     if (!includeInactive) q = q.neq("status", "archived");
     let { data, error } = await q;
@@ -205,16 +205,21 @@ Deno.serve(async (request: Request) => {
     if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const name = String(body.name || "").trim();
     const academicYear = String(body.academic_year || "").trim() || null;
-    const level = String(body.level || "").trim() || null;
+    const level = String(body.level || body.class_level || "").trim() || null;
     const stream = String(body.stream || "").trim() || null;
+    const capacityRaw = body.capacity;
+    const capacity = (capacityRaw === "" || capacityRaw == null) ? null : Number(capacityRaw);
+    if (capacity != null && (!Number.isFinite(capacity) || capacity < 0 || !Number.isInteger(capacity))) return jsonResponse({ error: "Class capacity must be a whole number." }, 400, headers);
+    const status = ["active","inactive","archived"].includes(String(body.status||"active").toLowerCase()) ? String(body.status||"active").toLowerCase() : "active";
     if (!name) return jsonResponse({ error: "Class name is required." }, 400, headers);
     if (name.length > 80) return jsonResponse({ error: "Class name is too long." }, 400, headers);
+    if (/\b[ABC]\b/i.test(name) || /\s[ABC]$/i.test(name)) return jsonResponse({ error: "Do not create A/B/C class divisions. Use programme class names like Science 1, Science 2, Science 3." }, 400, headers);
     const { data: dup } = await adminClient.from("department_classes").select("id,name,academic_year").eq("department_id", hod.department_id);
     const exists = (dup || []).some((c: any) => String(c.name || "").trim().toLowerCase() === name.toLowerCase() && String(c.academic_year || "").trim() === String(academicYear || "").trim());
-    if (exists) return jsonResponse({ error: "This class already exists in your department." }, 409, headers);
-    let { data, error } = await adminClient.from("department_classes").insert({ department_id: hod.department_id, name, academic_year: academicYear, level, stream, status: "active", is_active: true, created_by: user.id, updated_at: new Date().toISOString() }).select("id,name,academic_year,level,stream,status,is_active,created_at").single();
-    if (error && (String(error.message||"").includes("level") || String(error.message||"").includes("stream") || String(error.message||"").includes("status"))) {
-      const fb = await adminClient.from("department_classes").insert({ department_id: hod.department_id, name, academic_year: academicYear, is_active: true, created_by: user.id }).select("id,name,academic_year,is_active,created_at").single();
+    if (exists) return jsonResponse({ error: "This class already exists in your department for the selected academic year." }, 409, headers);
+    let { data, error } = await adminClient.from("department_classes").insert({ department_id: hod.department_id, name, academic_year: academicYear, level, stream, capacity, status, is_active: status === "active", created_by: user.id, updated_at: new Date().toISOString() }).select("id,name,academic_year,level,stream,capacity,status,is_active,created_at").single();
+    if (error && /column|schema cache|capacity|level|stream|status/i.test(String(error.message||""))) {
+      const fb = await adminClient.from("department_classes").insert({ department_id: hod.department_id, name, academic_year: academicYear, is_active: status === "active", created_by: user.id }).select("id,name,academic_year,is_active,created_at").single();
       data = fb.data as any; error = fb.error as any;
     }
     if (error) {
@@ -233,16 +238,20 @@ Deno.serve(async (request: Request) => {
     const academicYear = String(body.academic_year || "").trim() || null;
     const level = String(body.level || "").trim() || null;
     const stream = String(body.stream || "").trim() || null;
+    const capacityRaw = body.capacity;
+    const capacity = (capacityRaw === "" || capacityRaw == null) ? null : Number(capacityRaw);
+    if (capacity != null && (!Number.isFinite(capacity) || capacity < 0 || !Number.isInteger(capacity))) return jsonResponse({ error: "Class capacity must be a whole number." }, 400, headers);
     const status = String(body.status || "active").trim().toLowerCase();
     if (!classId || !name) return jsonResponse({ error: "class_id and class name are required." }, 400, headers);
+    if (/\b[ABC]\b/i.test(name) || /\s[ABC]$/i.test(name)) return jsonResponse({ error: "Do not create A/B/C class divisions. Use programme class names like Science 1, Science 2, Science 3." }, 400, headers);
     const { data: existing } = await adminClient.from("department_classes").select("id,name").eq("id", classId).eq("department_id", hod.department_id).maybeSingle();
     if (!existing) return jsonResponse({ error: "Class not found in your department." }, 404, headers);
     const { data: dup } = await adminClient.from("department_classes").select("id,name,academic_year").eq("department_id", hod.department_id).neq("id", classId);
     const exists = (dup || []).some((c: any) => String(c.name || "").trim().toLowerCase() === name.toLowerCase() && String(c.academic_year || "").trim() === String(academicYear || "").trim());
     if (exists) return jsonResponse({ error: "Another class with this name/year already exists." }, 409, headers);
     const nextStatus = ["active","inactive","archived"].includes(status) ? status : "active";
-    let { data, error } = await adminClient.from("department_classes").update({ name, academic_year: academicYear, level, stream, status: nextStatus, is_active: nextStatus === "active", updated_at: new Date().toISOString(), updated_by: user.id }).eq("id", classId).eq("department_id", hod.department_id).select("id,name,academic_year,level,stream,status,is_active,created_at").single();
-    if (error && (String(error.message||"").includes("status") || String(error.message||"").includes("updated_by") || String(error.message||"").includes("level") || String(error.message||"").includes("stream"))) {
+    let { data, error } = await adminClient.from("department_classes").update({ name, academic_year: academicYear, level, stream, capacity, status: nextStatus, is_active: nextStatus === "active", updated_at: new Date().toISOString(), updated_by: user.id }).eq("id", classId).eq("department_id", hod.department_id).select("id,name,academic_year,level,stream,capacity,status,is_active,created_at").single();
+    if (error && /column|schema cache|status|updated_by|level|stream|capacity/i.test(String(error.message||""))) {
       const fb = await adminClient.from("department_classes").update({ name, academic_year: academicYear, is_active: nextStatus === "active", updated_at: new Date().toISOString() }).eq("id", classId).eq("department_id", hod.department_id).select("id,name,academic_year,is_active,created_at").single();
       data = fb.data as any; error = fb.error as any;
     }

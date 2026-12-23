@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612221500">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
+  <link rel="stylesheet" href="staff.css?v=202612232000">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232000">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
-  <script src="staff.js?v=202612221500" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232000" defer></script>
+  <script src="staff.js?v=202612232000" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -85,7 +85,7 @@
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
               <span class="sidebar-link-label">HOD Management</span>
             </button>
-            <button type="button" class="sidebar-link" data-admin-nav="teacher-approvals" title="HOD-submitted teacher requests">
+            <button type="button" class="sidebar-link" data-admin-nav="teacher-approvals" title="Teacher self-registrations and HOD-submitted requests">
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M16 11h6"/></svg>
               <span class="sidebar-link-label">Teacher Approvals</span>
               <span id="badgeTeacherApprovals" class="sidebar-badge" hidden></span>
@@ -391,7 +391,35 @@
         </section>
 
         <section class="admin-view" id="adminViewTeacherApprovals" data-admin-view="teacher-approvals" hidden>
+          <div class="section-head"><div><div class="eyebrow">Admin · teacher workflow</div><h1>Teacher Approval Requests</h1><p class="muted">Review teacher self-registrations and HOD-submitted teacher requests. Only approved teachers can access protected teacher features.</p></div></div>
+
           <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Teacher self-registrations</h2>
+                <p class="muted" id="teacherSelfRegSummary">Loading…</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="teacherSelfRegStatusFilter" aria-label="Filter teacher registrations">
+                  <option value="">All registrations</option>
+                  <option value="pending" selected>Pending approvals</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+                <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Teacher</th><th>Staff ID</th><th>Email / Phone</th><th>Registration date</th><th>Status</th><th>Review</th></tr></thead>
+                <tbody id="teacherSelfRegRows"><tr><td colspan="6" class="muted">No teacher registrations yet.</td></tr></tbody>
+              </table>
+            </div>
+            <p id="teacherSelfRegMessage" class="message" role="status"></p>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
             <div class="card-header">
               <div>
                 <h2>Teacher account requests (from HODs)</h2>
@@ -404,7 +432,6 @@
                   <option value="approved">Approved requests</option>
                   <option value="rejected">Rejected requests</option>
                 </select>
-                <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
               </div>
             </div>
             <p id="teacherRequestSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>

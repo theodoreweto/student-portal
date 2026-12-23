@@ -1039,6 +1039,61 @@
 
 
   var teacherRequests = [];
+  var teacherSelfRegistrations = [];
+
+  function renderTeacherSelfRegistrations() {
+    var body = $('teacherSelfRegRows');
+    if (!body) return;
+    var counts = { pending: 0, approved: 0, rejected: 0, suspended: 0 };
+    (teacherSelfRegistrations || []).forEach(function (r) {
+      var k = String(r.approval_status || r.status || 'pending').toLowerCase();
+      if (counts[k] != null) counts[k]++;
+    });
+    var summary = $('teacherSelfRegSummary');
+    if (summary) summary.textContent = 'Pending: ' + counts.pending + ' · Approved: ' + counts.approved + ' · Rejected: ' + counts.rejected + ' · Suspended: ' + counts.suspended;
+    var filter = ($('teacherSelfRegStatusFilter') || {}).value || '';
+    var list = filter ? teacherSelfRegistrations.filter(function (r) { return String(r.approval_status || r.status || 'pending').toLowerCase() === filter; }) : teacherSelfRegistrations;
+    if (!list.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No teacher registrations found for this filter.</td></tr>'; return; }
+    body.innerHTML = list.map(function(r){
+      var status = String(r.approval_status || r.status || 'pending').toLowerCase();
+      var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : (status === 'suspended' ? 'Suspended' : 'Pending'));
+      var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'||status==='suspended'?'rejected':'pending')) + '">' + label + '</span>';
+      var who = escapeHtml(r.full_name || '—') + '<div class="muted" style="font-size:12px;">' + escapeHtml(r.email || '') + '</div>';
+      var contact = escapeHtml(r.email || '—') + (r.phone ? '<div class="muted" style="font-size:12px;">' + escapeHtml(r.phone) + '</div>' : '');
+      var when = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
+      var actions = status === 'pending'
+        ? '<button class="button button-primary btn-sm" data-selfreg-approve="'+escapeHtml(r.user_id)+'">Approve</button> <button class="button button-outline btn-sm" data-selfreg-reject="'+escapeHtml(r.user_id)+'">Reject</button>'
+        : (status === 'approved' ? '<button class="button button-outline btn-sm" data-selfreg-suspend="'+escapeHtml(r.user_id)+'">Suspend</button>' : '<span class="muted">—</span>');
+      return '<tr><td>'+who+'</td><td>'+escapeHtml(r.staff_id || '—')+'</td><td>'+contact+'</td><td>'+escapeHtml(when)+'</td><td>'+pill+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+    }).join('');
+    body.querySelectorAll('[data-selfreg-approve]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        if (!window.confirm('Approve this teacher account? The teacher will be able to sign in.')) return;
+        btn.disabled=true;
+        try { await invokeStaffAction('approve_teacher_registration', { user_id: btn.getAttribute('data-selfreg-approve') }); await loadTeacherRequests(); showToast('Teacher approved.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not approve teacher.'); btn.disabled=false; }
+      });
+    });
+    body.querySelectorAll('[data-selfreg-reject]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        var reason = window.prompt('Reason for rejection (required):', '');
+        if (reason === null) return;
+        reason = String(reason || '').trim();
+        if (!reason) { showToast('Rejection reason is required.'); return; }
+        btn.disabled=true;
+        try { await invokeStaffAction('reject_teacher_registration', { user_id: btn.getAttribute('data-selfreg-reject'), reason: reason }); await loadTeacherRequests(); showToast('Teacher registration rejected.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not reject teacher.'); btn.disabled=false; }
+      });
+    });
+    body.querySelectorAll('[data-selfreg-suspend]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        if (!window.confirm('Suspend this teacher account? They will lose access to protected teacher features.')) return;
+        btn.disabled=true;
+        try { await invokeStaffAction('suspend_teacher_registration', { user_id: btn.getAttribute('data-selfreg-suspend') }); await loadTeacherRequests(); showToast('Teacher suspended.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not suspend teacher.'); btn.disabled=false; }
+      });
+    });
+  }
 
   function renderTeacherRequests() {
     var body = $('teacherRequestRows');
@@ -1071,15 +1126,24 @@
   }
 
   async function loadTeacherRequests() {
+    var body = $('teacherRequestRows');
+    var body2 = $('teacherSelfRegRows');
+    if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
+    if (body2) body2.innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
     try {
       var res = await invokeStaffAction('list_teacher_requests', {});
       teacherRequests = res.requests || [];
+      teacherSelfRegistrations = res.registrations || [];
       renderTeacherRequests();
+      renderTeacherSelfRegistrations();
     } catch (e) {
       console.error(e);
-      var body = $('teacherRequestRows');
       if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Could not load teacher requests.</td></tr>';
-      var msg = $('teacherRequestAdminMessage'); if (msg) { msg.textContent = e.message || 'Could not load teacher requests.'; msg.classList.add('error'); }
+      if (body2) body2.innerHTML = '<tr><td colspan="6" class="muted">Could not load registrations.</td></tr>';
+      var summary = $('teacherRequestSummary');
+      if (summary) summary.textContent = 'Could not load teacher requests.';
+      var s2 = $('teacherSelfRegSummary');
+      if (s2) s2.textContent = 'Could not load registrations.';
     }
   }
 
@@ -1926,6 +1990,7 @@
     var confirmSubmissionDecisionBtn = $('confirmSubmissionDecisionBtn'); if (confirmSubmissionDecisionBtn) confirmSubmissionDecisionBtn.addEventListener('click', confirmSubmissionDecision);
 
     var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
+    var teacherSelfRegStatusFilter = $('teacherSelfRegStatusFilter'); if (teacherSelfRegStatusFilter) teacherSelfRegStatusFilter.addEventListener('change', renderTeacherSelfRegistrations);
     var approveTeacherRequestForm = $('approveTeacherRequestForm'); if (approveTeacherRequestForm) approveTeacherRequestForm.addEventListener('submit', approveTeacherRequest);
     var rejectTeacherRequestBtn = $('rejectTeacherRequestBtn'); if (rejectTeacherRequestBtn) rejectTeacherRequestBtn.addEventListener('click', rejectTeacherRequest);
     var closeApproveTeacherRequestBtn = $('closeApproveTeacherRequestBtn'); if (closeApproveTeacherRequestBtn) closeApproveTeacherRequestBtn.addEventListener('click', function(){ $('approveTeacherRequestPanel').hidden = true; });

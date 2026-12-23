@@ -296,6 +296,52 @@
   document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', login);
+    function showAuthPanel(which) {
+      ['teacherAuthLogin', 'teacherAuthRegister', 'teacherForgotPanel', 'teacherPendingPanel'].forEach(function (id) {
+        var el = $(id); if (el) el.hidden = (id !== which);
+      });
+      setMsg('loginError','',false); setMsg('teacherRegisterMessage','',false); setMsg('teacherForgotMessage','',false);
+    }
+    var showReg = $('showTeacherRegisterBtn'); if (showReg) showReg.addEventListener('click', function(){ showAuthPanel('teacherAuthRegister'); });
+    var showLogin = $('showTeacherLoginBtn'); if (showLogin) showLogin.addEventListener('click', function(){ showAuthPanel('teacherAuthLogin'); });
+    var pendingBack = $('teacherPendingBackBtn'); if (pendingBack) pendingBack.addEventListener('click', function(){ showAuthPanel('teacherAuthLogin'); });
+    var showForgot = $('showTeacherForgotBtn'); if (showForgot) showForgot.addEventListener('click', function(){ showAuthPanel('teacherForgotPanel'); });
+    var showLoginFromForgot = $('showTeacherLoginFromForgotBtn'); if (showLoginFromForgot) showLoginFromForgot.addEventListener('click', function(){ showAuthPanel('teacherAuthLogin'); });
+    var forgotForm = $('teacherForgotForm'); if (forgotForm) forgotForm.addEventListener('submit', async function(ev){
+      ev.preventDefault(); setMsg('teacherForgotMessage','',false);
+      var btn = $('teacherForgotBtn'); if (btn) btn.disabled = true;
+      try {
+        var email = ($('forgotTeacherEmail').value || '').trim();
+        var redirectTo = window.location.origin + window.location.pathname;
+        var { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+        if (error) throw error;
+        setMsg('teacherForgotMessage', 'If an account exists for that email, a password reset link has been sent.', false);
+      } catch (err) { console.error(err); setMsg('teacherForgotMessage', err.message || 'Could not send reset link.', true); }
+      finally { if (btn) btn.disabled = false; }
+    });
+    var regForm = $('teacherRegisterForm'); if (regForm) regForm.addEventListener('submit', async function(ev){
+      ev.preventDefault(); setMsg('teacherRegisterMessage','',false);
+      var btn = $('teacherRegisterBtn');
+      var fullName = ($('regTeacherName').value || '').trim();
+      var staffId = ($('regTeacherStaffId').value || '').trim();
+      var email = ($('regTeacherEmail').value || '').trim();
+      var phone = ($('regTeacherPhone').value || '').trim();
+      var password = $('regTeacherPassword').value || '';
+      var confirm = $('regTeacherConfirmPassword').value || '';
+      if (password.length < 8) { setMsg('teacherRegisterMessage','Password must be at least 8 characters.', true); return; }
+      if (password !== confirm) { setMsg('teacherRegisterMessage','Passwords do not match.', true); return; }
+      if (btn) btn.disabled = true;
+      try {
+        var res = await client.functions.invoke('teachers-admin', { body: { action: 'register_teacher', full_name: fullName, staff_id: staffId || null, email: email, phone: phone || null, password: password } });
+        if (res.error) { var detail = res.data && res.data.error; if (!detail && res.error.context && typeof res.error.context.json === 'function') { try { var b = await res.error.context.json(); detail = b && b.error; } catch(_){ } } throw new Error(detail || res.error.message || 'Registration failed.'); }
+        if (res.data && res.data.error) throw new Error(res.data.error);
+        try { await client.auth.signOut({ scope: 'local' }); } catch(_){ }
+        regForm.reset();
+        var pm = $('teacherPendingMessage'); if (pm) pm.textContent = (res.data && res.data.message) || 'Your account has been created successfully and is awaiting administrator approval.';
+        $('teacherAuthLogin').hidden=true; $('teacherAuthRegister').hidden=true; $('teacherPendingPanel').hidden=false;
+      } catch (err) { console.error(err); setMsg('teacherRegisterMessage', err.message || 'Registration failed.', true); }
+      finally { if (btn) btn.disabled = false; }
+    });
     $('logoutButton').addEventListener('click', logout);
     $('sidebarToggle').addEventListener('click', function(){ $('sidebar').classList.contains('is-open') ? closeSidebar() : openSidebar(); });
     $('sidebarBackdrop').addEventListener('click', closeSidebar);
