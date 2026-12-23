@@ -98,9 +98,9 @@ label{display:block;font-size:11px;font-weight:700;letter-spacing:0.07em;text-tr
 
 .password-wrap{position:relative;display:block}
 .password-wrap input{padding-right:76px;margin-bottom:16px}
-.password-toggle{position:absolute;right:10px;top:calc(50% - 8px);transform:translateY(-50%);width:34px;height:34px;padding:0;border:0;background:transparent;color:#6a5f86;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;line-height:1}
-.password-toggle:hover{color:#34215f;background:#f5f3f8}
-.password-toggle:focus-visible{outline:2px solid rgba(91,63,166,.28);outline-offset:1px}
+.password-toggle{position:absolute;right:10px;top:calc(50% - 8px);transform:translateY(-50%);width:34px;height:34px;padding:0;border:0;background:none;color:#6a5f86;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;line-height:1;box-shadow:none}
+.password-toggle:hover{color:#34215f;background:none}
+.password-toggle:focus-visible{outline:2px solid rgba(91,63,166,.28);outline-offset:2px}
 .password-toggle svg{display:block;pointer-events:none}
 
 .login-card

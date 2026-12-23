@@ -39,7 +39,7 @@ input, select { width: 100%; margin-top: 7px; padding: 11px 12px; color: var(--t
 input:focus, select:focus { border-color: #52749a; box-shadow: 0 0 0 3px rgba(82, 116, 154, .14); }
 .password-wrap { position: relative; }
 .password-wrap input { padding-right: 72px; }
-.password-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin-top: 0; width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: #6a5f86; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; } .password-toggle:hover{color:#34215f;background:#f5f3f8;} .password-toggle svg{display:block;pointer-events:none;}
+.password-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin-top: 0; width: 34px; height: 34px; padding: 0; border: 0; background: none; color: #6a5f86; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; box-shadow: none; } .password-toggle:hover{color:#34215f;background:none;} .password-toggle:focus-visible{outline:2px solid rgba(91,63,166,.28);outline-offset:2px;} .password-toggle svg{display:block;pointer-events:none;}
 .button { min-height: 40px; padding: 9px 15px; border: 1px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 700; }
 .button:disabled { cursor: wait; opacity: .6; }
 .button-primary { background: var(--navy); color: #fff; }
