@@ -949,7 +949,8 @@
         var sActive = s.is_active !== false;
         return '<li style="margin:4px 0;">'+escapeHtml(s.subject_name)+' <span class="muted">(' + escapeHtml(s.subject_type||'core') + ')</span> '
           + (sActive ? '' : '<span class="muted">[inactive]</span> ')
-          + '<button type="button" class="button button-outline btn-sm" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'" style="padding:2px 6px;min-height:0;">'+(sActive?'Disable':'Enable')+'</button></li>';
+          + '<button type="button" class="button button-outline btn-sm" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'" style="padding:2px 6px;min-height:0;">'+(sActive?'Disable':'Enable')+'</button> '
+          + '<button type="button" class="button button-outline btn-sm" data-subject-delete="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'" style="padding:2px 6px;min-height:0;">Delete</button></li>';
       }).join('') + '</ul>' : '<p class="muted" style="margin:8px 0 0;">No subjects/courses added yet.</p>';
       return '<div class="card" style="padding:14px;margin-top:10px;border:1px solid #e5e7eb;box-shadow:none;">'
         + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">'
@@ -959,6 +960,7 @@
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
         + '<button type="button" class="button button-outline btn-sm" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
         + '<button type="button" class="button button-outline btn-sm" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
+        + '<button type="button" class="button button-outline btn-sm" data-dept-delete="'+escapeHtml(d.id)+'" data-dept-name="'+escapeHtml(d.name)+'">Delete</button>'
         + '</div></div>'
         + subjHtml + '</div>';
     }).join('');
@@ -983,6 +985,24 @@
         btn.disabled = true;
         try { await invokeStaffAction('set_department_subject_status', { subject_id: btn.getAttribute('data-subject-toggle'), is_active: btn.getAttribute('data-subject-active') !== '1' }); await loadDepartments(); showToast('Subject updated.'); }
         catch(e){ console.error(e); showToast(e.message || 'Could not update subject.'); btn.disabled=false; }
+      });
+    });
+    list.querySelectorAll('[data-dept-delete]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        var name = btn.getAttribute('data-dept-name') || 'this department';
+        if (!window.confirm('Delete department "' + name + '"? This permanently removes the department and is blocked while subjects, classes, HODs, students, or records still reference it.')) return;
+        btn.disabled = true;
+        try { await invokeStaffAction('delete_department', { department_id: btn.getAttribute('data-dept-delete') }); await loadDepartments(); showToast('Department deleted.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not delete department.'); btn.disabled=false; }
+      });
+    });
+    list.querySelectorAll('[data-subject-delete]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        var name = btn.getAttribute('data-subject-name') || 'this subject';
+        if (!window.confirm('Delete subject "' + name + '"? This permanently removes the subject and is blocked while teacher assignments, scores, or submissions reference it.')) return;
+        btn.disabled = true;
+        try { await invokeStaffAction('delete_department_subject', { subject_id: btn.getAttribute('data-subject-delete') }); await loadDepartments(); showToast('Subject deleted.'); }
+        catch(e){ console.error(e); showToast(e.message || 'Could not delete subject.'); btn.disabled=false; }
       });
     });
   }

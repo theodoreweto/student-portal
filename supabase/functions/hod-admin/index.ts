@@ -45,9 +45,22 @@ Deno.serve(async (request: Request) => {
   const user = userData.user;
 
   const { data: hod, error: hErr } = await adminClient
-    .from("hods").select("user_id, full_name, email, department, is_active, staff_id").eq("user_id", user.id).maybeSingle();
+    .from("hods").select("user_id, full_name, email, department, department_id, is_active, staff_id, deleted_at").eq("user_id", user.id).maybeSingle();
   if (hErr) { console.error(hErr.message); return jsonResponse({ error: "Could not verify HOD account." }, 500, headers); }
-  if (!hod || !hod.is_active) return jsonResponse({ error: "This account is not an active HOD account." }, 403, headers);
+  if (!hod || !hod.is_active || hod.deleted_at) return jsonResponse({ error: "This account is not an active HOD account." }, 403, headers);
+  const dept = String(hod.department || "").trim();
+
+  // Resolve the HOD's department ID from the link column, falling back to the department name
+  // for HOD accounts created before department_id was stored.
+  let hodDeptId: string | null = (hod as any).department_id || null;
+  if (!hodDeptId && dept) {
+    const { data: deptRow } = await adminClient.from("departments").select("id").ilike("name", dept).maybeSingle();
+    if (deptRow?.id) {
+      hodDeptId = deptRow.id;
+      (hod as any).department_id = hodDeptId;
+      await adminClient.from("hods").update({ department_id: hodDeptId }).eq("user_id", user.id);
+    }
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -57,7 +70,6 @@ Deno.serve(async (request: Request) => {
   } catch { return jsonResponse({ error: "Invalid JSON." }, 400, headers); }
 
   const action = String(body.action || "");
-  const dept = String(hod.department || "").trim();
 
   async function notify(payload: {
     recipient_role: string;
@@ -91,6 +103,20 @@ Deno.serve(async (request: Request) => {
     return notify({ recipient_role: "admin", ...payload });
   }
 
+  async function getApprovedTeacherMap(ids: string[]) {
+    const map: Record<string, any> = {};
+    if (!ids.length) return map;
+    const { data } = await adminClient
+      .from("teachers")
+      .select("user_id, full_name, email, phone, staff_id, department, department_id, is_active, approval_status, status")
+      .in("user_id", ids);
+    for (const t of (data || []) as any[]) {
+      const approval = String(t.approval_status || t.status || "approved").toLowerCase();
+      if (t.is_active !== false && (approval === "approved" || approval === "active" || !approval)) map[t.user_id] = t;
+    }
+    return map;
+  }
+
   async function getDeptAssignments() {
     let q = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, is_active");
     if (dept) q = q.eq("department", dept);
@@ -116,21 +142,19 @@ Deno.serve(async (request: Request) => {
         rows = (a2 || []).filter((a: any) => a.is_active !== false);
       }
     }
-    return rows;
+    // Only approved, active teachers may be surfaced to HODs.
+    const approvedMap = await getApprovedTeacherMap([...new Set(rows.map((a: any) => a.teacher_user_id).filter(Boolean))] as string[]);
+    return rows.filter((a: any) => !!approvedMap[a.teacher_user_id]);
   }
 
   async function getDeptTeacherIds(assignments: any[]) {
     const ids = new Set<string>();
     for (const a of assignments) if (a.teacher_user_id) ids.add(a.teacher_user_id);
-    if (dept) {
-      const { data: tRows } = await adminClient.from("teachers").select("user_id").eq("department", dept);
-      for (const t of (tRows || [])) ids.add(t.user_id);
-    }
-    return [...ids];
+    const approvedMap = await getApprovedTeacherMap([...ids]);
+    return Object.keys(approvedMap);
   }
 
   async function getDeptStudents(assignments: any[]) {
-    const dept = hodDept();
     const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
     let q = adminClient.from("student_profiles").select("user_id, full_name, student_id, form, department, programme, deleted_at")
       .is("deleted_at", null).order("full_name", { ascending: true });
@@ -148,7 +172,7 @@ Deno.serve(async (request: Request) => {
   }
 
   async function listDeptClasses(includeInactive = false) {
-    const deptId = hod?.department_id as string | undefined;
+    const deptId = hodDeptId as string | undefined;
     if (!deptId) return [] as any[];
     let q = adminClient.from("department_classes")
       .select("id, name, academic_year, level, stream, capacity, status, is_active, created_at, updated_at")
@@ -194,7 +218,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (action === "list_classes") {
-    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const classes = await listDeptClasses(true);
     const enriched = [];
     for (const c of classes) enriched.push({ ...c, usage: await classUsage(c.name) });
@@ -202,7 +226,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (action === "create_class") {
-    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const name = String(body.name || "").trim();
     const academicYear = String(body.academic_year || "").trim() || null;
     const level = String(body.level || body.class_level || "").trim() || null;
@@ -232,7 +256,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (action === "update_class") {
-    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const classId = String(body.class_id || "").trim();
     const name = String(body.name || "").trim();
     const academicYear = String(body.academic_year || "").trim() || null;
@@ -260,7 +284,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (action === "set_class_status") {
-    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const classId = String(body.class_id || "").trim();
     const status = String(body.status || "").trim().toLowerCase();
     if (!classId || !["active","inactive","archived"].includes(status)) return jsonResponse({ error: "class_id and valid status are required." }, 400, headers);
@@ -279,14 +303,10 @@ Deno.serve(async (request: Request) => {
     try {
       const assignments = await getDeptAssignments();
       const teacherIds = await getDeptTeacherIds(assignments);
-      let teacherMap: Record<string, any> = {};
-      if (teacherIds.length) {
-        const { data: tRows } = await adminClient.from("teachers").select("user_id, full_name, email, department, is_active, staff_id").in("user_id", teacherIds);
-        for (const t of (tRows || [])) teacherMap[t.user_id] = t;
-      }
+      const teacherMap = await getApprovedTeacherMap(teacherIds);
       const teachers = assignments.map((a: any) => {
         const t = teacherMap[a.teacher_user_id] || {};
-        return { teacher_user_id: a.teacher_user_id, full_name: t.full_name || "Unknown teacher", email: t.email || "", class_name: a.class_name, subject: a.subject, term_name: a.term_name || "" };
+        return { assignment_id: a.id, teacher_user_id: a.teacher_user_id, full_name: t.full_name || "Unknown teacher", email: t.email || "", class_name: a.class_name, subject: a.subject, term_name: a.term_name || "" };
       });
       const students = await getDeptStudents(assignments);
       const deptClasses = await listDeptClasses();
@@ -311,6 +331,7 @@ Deno.serve(async (request: Request) => {
       }
       return jsonResponse({
         department: dept,
+        hod: { user_id: hod.user_id, full_name: hod.full_name, email: hod.email || user.email || "", department: hod.department, department_id: hodDeptId },
         teachers_count: teacherIds.length,
         assignments_count: assignments.length,
         students_count: students.length,
@@ -574,124 +595,102 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ departments, classes, terms, academic_years: academicYears, programmes }, 200, headers);
   }
 
-  if (action === "submit_teacher_request") {
-    const fullName = String(body.full_name || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
-    const staffId = String(body.staff_id || "").trim() || null;
-    const phone = String(body.phone || "").trim() || null;
-    const department = String(body.department || hod.department || "").trim() || null;
-    const programme = String(body.programme || department || "").trim() || null;
-    const className = String(body.class_name || "").trim() || null;
-    const subject = String(body.subject || "").trim() || null;
+  if (["submit_teacher_request", "resubmit_teacher_request", "list_teacher_requests"].includes(action)) {
+    return jsonResponse({ error: "HOD accounts cannot create teacher accounts. Teachers register themselves and are approved by an administrator; HODs can only view approved teachers and assign them to subjects." }, 403, headers);
+  }
+
+  if (action === "list_approved_teachers") {
+    const { data, error } = await adminClient
+      .from("teachers")
+      .select("user_id, full_name, email, phone, staff_id, department, approval_status, status, is_active")
+      .order("full_name", { ascending: true })
+      .limit(500);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load approved teachers." }, 500, headers); }
+    const approved = (data || []).filter((t: any) => {
+      const st = String(t.approval_status || t.status || "approved").toLowerCase();
+      return t.is_active !== false && (st === "approved" || st === "active" || !st);
+    });
+    return jsonResponse({ teachers: approved }, 200, headers);
+  }
+
+  if (action === "assign_teacher_subject") {
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const teacherUserId = String(body.teacher_user_id || "").trim();
+    const className = String(body.class_name || "").trim();
+    const subject = String(body.subject || "").trim();
     const termName = String(body.term_name || "").trim() || null;
     const academicYear = String(body.academic_year || "").trim() || null;
-    const notes = String(body.notes || "").trim() || null;
-    if (!fullName) return jsonResponse({ error: "Teacher full name is required." }, 400, headers);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "A valid teacher email is required." }, 400, headers);
-    if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
-    if (department && department.toLowerCase() !== dept.toLowerCase()) {
-      return jsonResponse({ error: "You can only submit teacher requests for your assigned department." }, 403, headers);
+    if (!isUuid(teacherUserId)) return jsonResponse({ error: "Select an approved teacher." }, 400, headers);
+    if (!className || !subject) return jsonResponse({ error: "Class and subject are required." }, 400, headers);
+    const { data: cls } = await adminClient.from("department_classes")
+      .select("id, name, level, academic_year, status, is_active")
+      .eq("department_id", hodDeptId).ilike("name", className).eq("status", "active").maybeSingle();
+    if (!cls) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
+    const deptRow = await adminClient.from("departments").select("id, name").eq("id", hodDeptId).maybeSingle();
+    if (!deptRow.data) return jsonResponse({ error: "Your assigned department could not be found." }, 403, headers);
+    const department = deptRow.data.name;
+    const { data: teacher, error: tErr } = await adminClient
+      .from("teachers").select("user_id, full_name, email, department, is_active, approval_status, status")
+      .eq("user_id", teacherUserId).maybeSingle();
+    if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not verify teacher." }, 500, headers); }
+    const approval = String(teacher?.approval_status || teacher?.status || "").toLowerCase();
+    if (!teacher || teacher.is_active === false || !["approved", "active"].includes(approval)) {
+      return jsonResponse({ error: "Only approved, active teachers can be assigned. Pending, rejected, and suspended teachers cannot be assigned." }, 403, headers);
     }
-    if (!department && !dept) return jsonResponse({ error: "Select the course/department for this teacher." }, 400, headers);
-    if (className && !(await activeClassNameAllowed(className))) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
-    if (className && !subject) return jsonResponse({ error: "Select a subject for the class assignment." }, 400, headers);
-
-    // Prevent obvious duplicates
-    const { data: existingTeacher } = await adminClient.from("teachers").select("user_id").ilike("email", email).maybeSingle();
-    if (existingTeacher) return jsonResponse({ error: "A teacher account with this email already exists." }, 409, headers);
-    const { data: existingPending } = await adminClient.from("teacher_account_requests").select("id,status").ilike("email", email).eq("status", "pending").maybeSingle();
-    if (existingPending) return jsonResponse({ error: "A pending request already exists for this email." }, 409, headers);
-    if (staffId) {
-      const { data: dupStaff } = await adminClient.from("teachers").select("user_id").eq("staff_id", staffId).maybeSingle();
-      if (dupStaff) return jsonResponse({ error: "This staff ID is already used by a teacher." }, 409, headers);
-      const { data: dupHod } = await adminClient.from("hods").select("user_id").eq("staff_id", staffId).maybeSingle();
-      if (dupHod) return jsonResponse({ error: "This staff ID is already used by an HOD." }, 409, headers);
+    const { data: deptSubjects } = await adminClient
+      .from("department_subjects").select("subject_name").eq("department_id", hodDeptId).eq("is_active", true);
+    if ((deptSubjects || []).length) {
+      const allowed = (deptSubjects || []).some((s: any) => String(s.subject_name || "").trim().toLowerCase() === subject.toLowerCase());
+      if (!allowed) return jsonResponse({ error: "Select an active subject for your department." }, 400, headers);
     }
-
+    if (termName) {
+      const { data: terms } = await adminClient.from("academic_terms").select("id").ilike("name", termName).limit(1);
+      if (!terms?.length) return jsonResponse({ error: "Select a valid academic term." }, 400, headers);
+    }
+    const { data: dup } = await adminClient.from("teacher_class_assignments")
+      .select("id").eq("teacher_user_id", teacherUserId).ilike("class_name", className)
+      .ilike("subject", subject).eq("is_active", true)
+      .or(termName ? `term_name.ilike.${termName}` : "term_name.is.null").maybeSingle();
+    if (dup) return jsonResponse({ error: "This teacher is already assigned to this class, subject, and term." }, 409, headers);
     const payload: Record<string, unknown> = {
-      requested_by: user.id,
-      hod_department: hod.department || null,
-      full_name: fullName,
-      staff_id: staffId,
-      email,
-      phone,
-      department: department || dept || null,
-      notes,
-      status: "pending",
+      teacher_user_id: teacherUserId,
+      class_name: className,
+      subject,
+      term_name: termName,
+      department,
+      academic_year: academicYear || cls?.academic_year || null,
+      programme: department,
+      is_active: true,
       updated_at: new Date().toISOString(),
     };
-    const extended: Record<string, unknown> = { ...payload, programme, class_name: className, subject, term_name: termName, academic_year: academicYear };
-    let { error } = await adminClient.from("teacher_account_requests").insert(extended);
-    if (error && /column|schema cache/i.test(error.message)) {
-      ({ error } = await adminClient.from("teacher_account_requests").insert(payload));
-    }
-    if (error) { console.error(error.message); return jsonResponse({ error: "Could not submit teacher request. " + error.message }, 500, headers); }
-    await notifyAdmins({
-      event_type: "teacher_request_created",
-      title: "New teacher registration request",
-      body: `${hod.full_name || dept} (${dept}) submitted a teacher registration request for ${fullName} (${email}).`,
-      link_view: "teacher-approvals", related_entity_type: "teacher_account_requests",
+    const { error: iErr } = await adminClient.from("teacher_class_assignments").insert(payload);
+    if (iErr) { console.error(iErr.message); return jsonResponse({ error: "Could not assign teacher. " + iErr.message }, 500, headers); }
+    await notify({
+      recipient_role: "teacher", recipient_user_id: teacherUserId,
+      event_type: "teacher_assigned",
+      title: "New class/subject assignment",
+      body: `${hod.full_name || department} assigned you to teach ${subject} in ${className}${termName ? " (" + termName + ")" : ""}.`,
+      link_view: "scores", related_entity_type: "teacher_class_assignments",
     });
     return jsonResponse({ ok: true }, 200, headers);
   }
 
-  if (action === "resubmit_teacher_request") {
-    const requestId = String(body.request_id || "").trim();
-    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
-    const { data: req } = await adminClient.from("teacher_account_requests").select("*").eq("id", requestId).maybeSingle();
-    if (!req || req.requested_by !== user.id) return jsonResponse({ error: "Request not found." }, 404, headers);
-    if (req.status !== "rejected") return jsonResponse({ error: "Only rejected requests can be resubmitted." }, 409, headers);
-    if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
-    const fullName = String(body.full_name || req.full_name || "").trim();
-    const email = String(body.email || req.email || "").trim().toLowerCase();
-    const department = String(body.department || req.department || dept).trim();
-    if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "A valid teacher name and email are required." }, 400, headers);
-    if (department.toLowerCase() !== dept.toLowerCase()) return jsonResponse({ error: "You can only submit teacher requests for your assigned department." }, 403, headers);
-    const { data: dupPending } = await adminClient.from("teacher_account_requests").select("id").ilike("email", email).eq("status", "pending").neq("id", requestId).maybeSingle();
-    if (dupPending) return jsonResponse({ error: "A pending request already exists for this email." }, 409, headers);
-    const patch: Record<string, unknown> = {
-      full_name: fullName, email,
-      staff_id: body.staff_id !== undefined ? (String(body.staff_id || "").trim() || null) : req.staff_id,
-      phone: body.phone !== undefined ? (String(body.phone || "").trim() || null) : req.phone,
-      department,
-      programme: body.programme !== undefined ? (String(body.programme || "").trim() || department) : (req.programme || department),
-      class_name: body.class_name !== undefined ? (String(body.class_name || "").trim() || null) : req.class_name,
-      subject: body.subject !== undefined ? (String(body.subject || "").trim() || null) : req.subject,
-      term_name: body.term_name !== undefined ? (String(body.term_name || "").trim() || null) : req.term_name,
-      academic_year: body.academic_year !== undefined ? (String(body.academic_year || "").trim() || null) : req.academic_year,
-      notes: body.notes !== undefined ? (String(body.notes || "").trim() || null) : req.notes,
-      status: "pending", admin_note: null, reviewed_by: null, reviewed_at: null,
-      revision: Number(req.revision || 1) + 1, updated_at: new Date().toISOString(),
-    };
-    const { error } = await adminClient.from("teacher_account_requests").update(patch).eq("id", requestId);
-    if (error) { console.error(error.message); return jsonResponse({ error: "Could not resubmit teacher request." }, 500, headers); }
-    await notifyAdmins({
-      event_type: "teacher_request_created",
-      title: "Corrected teacher registration request",
-      body: `${hod.full_name || dept} (${dept}) resubmitted the teacher registration request for ${fullName} (${email}).`,
-      link_view: "teacher-approvals", related_entity_type: "teacher_account_requests", related_entity_id: requestId,
-    });
-    return jsonResponse({ ok: true }, 200, headers);
-  }
-
-  if (action === "list_teacher_requests") {
-    let { data, error } = await adminClient
-      .from("teacher_account_requests")
-      .select("id, full_name, staff_id, email, phone, department, programme, class_name, subject, term_name, academic_year, notes, status, admin_note, revision, created_at, reviewed_at")
-      .eq("requested_by", user.id)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error && /column|schema cache/i.test(error.message)) {
-      const fb = await adminClient
-        .from("teacher_account_requests")
-        .select("id, full_name, staff_id, email, phone, department, notes, status, admin_note, created_at, reviewed_at")
-        .eq("requested_by", user.id)
-        .order("created_at", { ascending: false })
-        .limit(100);
-      data = fb.data as any; error = fb.error as any;
+  if (action === "remove_teacher_assignment") {
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const assignmentId = String(body.assignment_id || "").trim();
+    if (!isUuid(assignmentId)) return jsonResponse({ error: "A valid assignment ID is required." }, 400, headers);
+    const { data: assignment } = await adminClient
+      .from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, is_active")
+      .eq("id", assignmentId).maybeSingle();
+    if (!assignment || assignment.is_active === false) return jsonResponse({ error: "Assignment was not found." }, 404, headers);
+    if (String(assignment.department || "").toLowerCase() !== String(hod.department || "").toLowerCase() || !(await activeClassNameAllowed(assignment.class_name))) {
+      return jsonResponse({ error: "You can only remove assignments in your department." }, 403, headers);
     }
-    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher requests." }, 500, headers); }
-    return jsonResponse({ requests: data || [] }, 200, headers);
+    const { error } = await adminClient.from("teacher_class_assignments")
+      .update({ is_active: false, ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("id", assignmentId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not remove assignment." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
   }
 
   if (action === "resubmit_student_request") {

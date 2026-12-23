@@ -1762,6 +1762,81 @@ Deno.serve(async (request: Request) => {
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not update subject." }, 500, headers); }
     return jsonResponse({ ok: true }, 200, headers);
   }
+
+  if (body.action === "delete_department_subject") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.subject_id === "string" ? body.subject_id : "";
+    if (!isUuid(id)) return jsonResponse({ error: "Valid subject ID is required." }, 400, headers);
+    const { data: subject } = await adminClient
+      .from("department_subjects").select("id, department_id, subject_name").eq("id", id).maybeSingle();
+    if (!subject) return jsonResponse({ error: "Subject was not found." }, 404, headers);
+    const subjectName = String(subject.subject_name || "").trim();
+    const usedBy: string[] = [];
+    if (subjectName) {
+      const safeName = subjectName.replace(/[\\%_]/g, "\\$&");
+      const [assign, grades, submissions] = await Promise.all([
+        adminClient.from("teacher_class_assignments").select("id").ilike("subject", safeName).limit(1),
+        adminClient.from("student_grades").select("id").ilike("subject", safeName).limit(1),
+        adminClient.from("result_submissions").select("id").ilike("subject", safeName).limit(1),
+      ]);
+      if (assign.data?.length) usedBy.push("teacher assignments");
+      if (grades.data?.length) usedBy.push("student scores");
+      if (submissions.data?.length) usedBy.push("result submissions");
+    }
+    if (usedBy.length) {
+      return jsonResponse({
+        error: `Cannot delete "${subjectName}" because it is referenced by ${usedBy.join(", ")}. Disable the subject instead or remove those records first.`,
+      }, 409, headers);
+    }
+    const { error } = await adminClient.from("department_subjects").delete().eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not delete subject." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "delete_department") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.department_id === "string" ? body.department_id : "";
+    if (!isUuid(id)) return jsonResponse({ error: "Valid department ID is required." }, 400, headers);
+    const { data: dept } = await adminClient.from("departments").select("id, name").eq("id", id).maybeSingle();
+    if (!dept) return jsonResponse({ error: "Department was not found." }, 404, headers);
+    const safeName = String(dept.name || "").replace(/[\\%_]/g, "\\$&");
+    const [subjects, classes, hodsByLink, hodsByName, teachersByLink, teachersByName, studentsByLink, studentsByName, assignments, studentReqs, teacherReqs, submissions] = await Promise.all([
+      adminClient.from("department_subjects").select("id").eq("department_id", id).limit(1),
+      adminClient.from("department_classes").select("id").eq("department_id", id).limit(1),
+      adminClient.from("hods").select("user_id").eq("department_id", id).limit(1),
+      safeName ? adminClient.from("hods").select("user_id").ilike("department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      adminClient.from("teachers").select("user_id").eq("department_id", id).limit(1),
+      safeName ? adminClient.from("teachers").select("user_id").ilike("department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      adminClient.from("student_profiles").select("user_id").eq("department_id", id).is("deleted_at", null).limit(1),
+      safeName ? adminClient.from("student_profiles").select("user_id").ilike("department", safeName).is("deleted_at", null).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("teacher_class_assignments").select("id").ilike("department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("student_account_requests").select("id").or(`department.ilike.${safeName},hod_department.ilike.${safeName}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("teacher_account_requests").select("id").or(`department.ilike.${safeName},hod_department.ilike.${safeName}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("result_submissions").select("id").or(`hod_department.ilike.${safeName}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const blockers: string[] = [];
+    if (subjects.data?.length) blockers.push("subjects/courses");
+    if (classes.data?.length) blockers.push("department classes");
+    if (hodsByLink.data?.length || hodsByName.data?.length) blockers.push("HOD accounts");
+    if (teachersByLink.data?.length || teachersByName.data?.length) blockers.push("teacher department assignments");
+    if (studentsByLink.data?.length || studentsByName.data?.length) blockers.push("students");
+    if (assignments.data?.length) blockers.push("teacher class assignments");
+    if (studentReqs.data?.length) blockers.push("student requests");
+    if (teacherReqs.data?.length) blockers.push("teacher requests");
+    if (submissions.data?.length) blockers.push("result submissions");
+    if (blockers.length) {
+      return jsonResponse({
+        error: `Cannot delete "${dept.name}" because it still has ${blockers.join(", ")}. Remove or reassign those records first, or deactivate the department instead.`,
+      }, 409, headers);
+    }
+    const { data: submissionByDept } = await adminClient.from("result_submissions").select("id").eq("department_id", id).limit(1);
+    if (submissionByDept?.length) return jsonResponse({ error: `Cannot delete "${dept.name}" because it has result submissions. Deactivate the department instead.` }, 409, headers);
+    const { error } = await adminClient.from("departments").delete().eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not delete department." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
   if (body.action === "create_parent_account") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);

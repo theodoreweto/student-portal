@@ -3,6 +3,7 @@
   var config = window.ATI_ADMISSIONS_SUPABASE_CONFIG || window.ATI_SUPABASE_CONFIG || window.ATI_SUPABASE || {};
   var client = config.url && config.publishableKey && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
   var teachers = [];
+  var approvedTeachers = [];
   var students = [];
   var classes = [];
   var departmentClasses = [];
@@ -78,7 +79,7 @@
     var t = titles[view] || titles.overview;
     $('viewTitle').textContent = t[0]; $('viewDesc').textContent = t[1];
     if (view === 'classes') loadClasses();
-    if (view === 'teachers') loadTeacherRequests();
+    if (view === 'teachers') { loadClasses(); loadApprovedTeachers(); }
     if (view === 'students') loadStudentRequests();
     if (view === 'notifications') loadHodNotifications();
     if (view === 'data-manager') {
@@ -115,8 +116,12 @@
       renderStudents();
       renderClasses();
       fillFilters();
+      fillAssignmentOptions();
       var h = d.hod || {};
       $('userIdentity').textContent = h.full_name || 'HOD';
+      if (h.full_name && $('profileName')) $('profileName').textContent = h.full_name;
+      if (h.department && $('profileDept')) $('profileDept').textContent = h.department;
+      if (h.department && $('sidebarDept')) $('sidebarDept').textContent = h.department + ' department';
       $('profileName').textContent = h.full_name || '—';
       $('profileEmail').textContent = h.email || '—';
       $('profileDept').textContent = h.department || '—';
@@ -142,10 +147,29 @@
 
   function renderTeachers() {
     var tbody = $('teachersRows');
-    if (!teachers.length) { tbody.innerHTML = '<tr><td colspan="5" class="muted">No teachers/assignments found.</td></tr>'; return; }
+    if (!tbody) return;
+    if (!teachers.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No teacher assignments yet.</td></tr>'; return; }
     tbody.innerHTML = teachers.map(function (t) {
-      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.term_name || '—') + '</td></tr>';
+      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.term_name || '—') + '</td><td><button type="button" class="button button-outline btn-sm" data-remove-assignment="' + esc(t.assignment_id || '') + '">Remove</button></td></tr>';
     }).join('');
+  }
+
+  function renderApprovedTeachers() {
+    var body = $('approvedTeachersRows');
+    if (!body) return;
+    if (!approvedTeachers.length) { body.innerHTML = '<tr><td colspan="4" class="muted">No approved teachers yet.</td></tr>'; return; }
+    body.innerHTML = approvedTeachers.map(function (t) {
+      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.staff_id || '—') + '</td><td>' + esc(t.department || 'Any department') + '</td></tr>';
+    }).join('');
+  }
+
+  async function loadApprovedTeachers() {
+    try {
+      var res = await invoke('list_approved_teachers', {});
+      approvedTeachers = res.teachers || [];
+      renderApprovedTeachers();
+      fillAssignmentOptions();
+    } catch (e) { console.error(e); setMsg('assignTeacherMessage', e.message || 'Could not load approved teachers.', true); }
   }
 
   function statusChip(status) {
@@ -253,7 +277,7 @@
   function fillDepartmentSelects() {
     var depts = academicOptions.departments || [];
     var hodDept = ($('profileDept') && $('profileDept').textContent) || '';
-    ['reqTeacherDepartment', 'reqStudentDepartment'].forEach(function (id) {
+    ['reqStudentDepartment'].forEach(function (id) {
       var sel = $(id); if (!sel) return;
       var current = sel.value || (hodDept && hodDept !== '—' ? hodDept : '');
       sel.innerHTML = '<option value="">Select course / department</option>' +
@@ -262,19 +286,38 @@
       if (match) sel.value = current;
       else if (hodDept && hodDept !== '—' && depts.some(function (d) { return d.name === hodDept; })) sel.value = hodDept;
     });
-    fillTeacherSubjects();
+    fillAssignmentOptions();
     fillDatalist('hodClassOptions', classNameOptions());
     fillDatalist('hodTermOptions', academicOptions.terms);
     fillDatalist('hodYearOptions', academicOptions.academic_years);
   }
 
-  function fillTeacherSubjects() {
-    var sel = $('reqTeacherSubject'); if (!sel) return;
-    var deptName = ($('reqTeacherDepartment') || {}).value || '';
-    var dept = (academicOptions.departments || []).find(function (d) { return d.name === deptName; });
-    var subjects = dept ? (dept.subjects || []) : [];
-    sel.innerHTML = '<option value="">Select subject</option>' +
-      subjects.map(function (s) { return '<option value="' + esc(s.name) + '">' + esc(s.name) + (s.code ? ' (' + esc(s.code) + ')' : '') + '</option>'; }).join('');
+  function fillAssignmentOptions() {
+    var hodDept = ($('profileDept') && $('profileDept').textContent) || '';
+    var teacherSel = $('assignTeacherSelect');
+    if (teacherSel) {
+      var prevTeacher = teacherSel.value;
+      teacherSel.innerHTML = '<option value="">Select approved teacher</option>' +
+        approvedTeachers.map(function (t) { return '<option value="' + esc(t.user_id) + '">' + esc(t.full_name || '') + ' (' + esc(t.email || '') + ')</option>'; }).join('');
+      if (prevTeacher && approvedTeachers.some(function (t) { return t.user_id === prevTeacher; })) teacherSel.value = prevTeacher;
+    }
+    var classSel = $('assignTeacherClass');
+    if (classSel) {
+      var prevClass = classSel.value;
+      var activeClasses = (departmentClasses || []).filter(function (c) { return (c.status || (c.is_active === false ? 'inactive' : 'active')) === 'active'; });
+      classSel.innerHTML = '<option value="">Select class</option>' +
+        activeClasses.map(function (c) { return '<option value="' + esc(c.name) + '">' + esc(c.name) + (c.level ? ' · ' + esc(c.level) : '') + (c.academic_year ? ' · ' + esc(c.academic_year) : '') + '</option>'; }).join('');
+      if (prevClass && activeClasses.some(function (c) { return c.name === prevClass; })) classSel.value = prevClass;
+    }
+    var subjSel = $('assignTeacherSubject');
+    if (subjSel) {
+      var prevSubj = subjSel.value;
+      var dept = (academicOptions.departments || []).find(function (d) { return d.name === hodDept; });
+      var subjects = dept ? (dept.subjects || []).filter(function (s) { return s.is_active !== false; }) : [];
+      subjSel.innerHTML = '<option value="">Select subject</option>' +
+        subjects.map(function (s) { return '<option value="' + esc(s.name) + '">' + esc(s.name) + (s.code ? ' (' + esc(s.code) + ')' : '') + '</option>'; }).join('');
+      if (prevSubj && subjects.some(function (s) { return s.name === prevSubj; })) subjSel.value = prevSubj;
+    }
   }
 
   async function loadAcademicOptions() {
@@ -291,75 +334,36 @@
     } catch (e) { console.error(e); }
   }
 
-  async function loadTeacherRequests() {
-    var body = $('teacherRequestsRows');
-    try {
-      var res = await invoke('list_teacher_requests', {});
-      var rows = res.requests || [];
-      if (!body) return;
-      if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No teacher requests yet.</td></tr>'; return; }
-      body.innerHTML = rows.map(function(r){
-        var when = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
-        var assignment = [r.department || r.programme, r.class_name, r.subject, r.term_name].filter(Boolean).join(' · ');
-        var resubmit = r.status === 'rejected'
-          ? ' <button type="button" class="button button-outline btn-sm" data-resubmit-teacher="'+esc(r.id)+'">Correct &amp; resubmit</button>' : '';
-        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(assignment || '—')+'</td><td>'+statusChip(r.status)+'</td><td>'+esc(r.admin_note||'—')+'</td><td>'+esc(when)+resubmit+'</td></tr>';
-      }).join('');
-    } catch(e) {
-      console.error(e);
-      if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Could not load requests.</td></tr>';
-      setMsg('teacherRequestMessage', e.message || 'Could not load teacher requests.', true);
-    }
-  }
-
-  async function submitTeacherRequest(e) {
+  async function submitTeacherAssignment(e) {
     e.preventDefault();
-    var btn = $('submitTeacherRequestBtn');
-    setMsg('teacherRequestMessage','',false);
+    var btn = $('assignTeacherBtn');
+    setMsg('assignTeacherMessage', '', false);
     if (btn) btn.disabled = true;
     try {
-      await invoke('submit_teacher_request', {
-        full_name: ($('reqTeacherName').value || '').trim(),
-        staff_id: ($('reqTeacherStaffId').value || '').trim(),
-        email: ($('reqTeacherEmail').value || '').trim(),
-        phone: ($('reqTeacherPhone').value || '').trim(),
-        department: ($('reqTeacherDepartment').value || '').trim(),
-        programme: ($('reqTeacherDepartment').value || '').trim(),
-        class_name: ($('reqTeacherClass').value || '').trim(),
-        subject: ($('reqTeacherSubject').value || '').trim(),
-        term_name: ($('reqTeacherTerm').value || '').trim(),
-        academic_year: ($('reqTeacherYear').value || '').trim(),
-        notes: ($('reqTeacherNotes').value || '').trim()
+      await invoke('assign_teacher_subject', {
+        teacher_user_id: ($('assignTeacherSelect') || {}).value || '',
+        class_name: ($('assignTeacherClass') || {}).value || '',
+        subject: ($('assignTeacherSubject') || {}).value || '',
+        term_name: (($('assignTeacherTerm') || {}).value || '').trim(),
+        academic_year: (($('assignTeacherYear') || {}).value || '').trim()
       });
-      $('teacherRequestForm').reset();
-      fillDepartmentSelects();
-      setMsg('teacherRequestMessage', 'Teacher request submitted for admin approval.', false);
-      toast('Teacher request submitted for admin approval.');
-      await loadTeacherRequests();
+      setMsg('assignTeacherMessage', 'Teacher assigned to class/subject.', false);
+      toast('Teacher assigned to class/subject.');
+      await loadDashboard();
+      await loadApprovedTeachers();
     } catch (err) {
       console.error(err);
-      setMsg('teacherRequestMessage', err.message || 'Could not submit teacher request.', true);
+      setMsg('assignTeacherMessage', err.message || 'Could not assign teacher.', true);
     } finally { if (btn) btn.disabled = false; }
   }
 
-  async function resubmitTeacherRequest(requestId) {
-    var req = (await invoke('list_teacher_requests', {})).requests || [];
-    var r = req.find(function(x){ return x.id === requestId; });
-    if (!r) return;
-    var correction = window.prompt('Correct the teacher details (full name, email, class, subject, term, year separated by |) or leave blank to resubmit as submitted:', [r.full_name, r.email, r.class_name || '', r.subject || '', r.term_name || '', r.academic_year || ''].join(' | '));
-    if (correction === null) return;
-    var payload = { request_id: requestId };
-    if (correction.trim()) {
-      var parts = correction.split('|').map(function(v){ return v.trim(); });
-      payload.full_name = parts[0]; payload.email = parts[1];
-      payload.class_name = parts[2] || null; payload.subject = parts[3] || null;
-      payload.term_name = parts[4] || null; payload.academic_year = parts[5] || null;
-    }
+  async function removeTeacherAssignment(assignmentId) {
+    if (!window.confirm('Remove this teacher assignment? The teacher will no longer have access to this class/subject.')) return;
     try {
-      await invoke('resubmit_teacher_request', payload);
-      toast('Teacher request resubmitted for admin approval.');
-      await loadTeacherRequests();
-    } catch (err) { toast(err.message || 'Could not resubmit request.'); }
+      await invoke('remove_teacher_assignment', { assignment_id: assignmentId });
+      toast('Teacher assignment removed.');
+      await loadDashboard();
+    } catch (err) { toast(err.message || 'Could not remove assignment.'); }
   }
 
   async function loadStudentRequests() {
@@ -576,6 +580,10 @@
     $('loginPanel').hidden = true; $('dashboardPanel').hidden = false;
     $('userIdentity').textContent = hod.full_name || 'HOD';
     $('userIdentity').hidden = false; $('logoutButton').hidden = false; $('sidebarToggle').hidden = false;
+    $('profileName').textContent = hod.full_name || '—';
+    $('profileDept').textContent = hod.department || '—';
+    $('sidebarDept').textContent = hod.department ? (hod.department + ' department') : 'Department workspace';
+    if ($('classesDeptLabel')) $('classesDeptLabel').textContent = hod.department ? (hod.department + ' department') : 'your department';
     $('profileEmail').textContent = hod.email || '';
     $('sidebarUserEmail').textContent = hod.email || '';
     loadDashboard();
@@ -628,13 +636,16 @@
     });
     applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
-    $('refreshTeachersBtn').addEventListener('click', function(){ loadDashboard(); loadTeacherRequests(); loadStudentRequests(); });
+    $('refreshTeachersBtn').addEventListener('click', function(){ loadDashboard(); loadApprovedTeachers(); loadStudentRequests(); });
+    var assignTeacherForm = $('assignTeacherForm'); if (assignTeacherForm) assignTeacherForm.addEventListener('submit', submitTeacherAssignment);
+    var refreshApprovedTeachersBtn = $('refreshApprovedTeachersBtn'); if (refreshApprovedTeachersBtn) refreshApprovedTeachersBtn.addEventListener('click', loadApprovedTeachers);
+    var teachersRows = $('teachersRows'); if (teachersRows) teachersRows.addEventListener('click', function(e){
+      var btn = e.target.closest('[data-remove-assignment]');
+      if (btn) removeTeacherAssignment(btn.getAttribute('data-remove-assignment'));
+    });
     var createClassForm = $('createClassForm'); if (createClassForm) createClassForm.addEventListener('submit', saveClass);
     var refreshClassesButton = $('refreshClassesButton'); if (refreshClassesButton) refreshClassesButton.addEventListener('click', function(){ loadClasses(); loadDashboard(); });
     var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', resetClassForm);
-    var teacherRequestForm = $('teacherRequestForm'); if (teacherRequestForm) teacherRequestForm.addEventListener('submit', submitTeacherRequest);
-    var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
-    var teacherDept = $('reqTeacherDepartment'); if (teacherDept) teacherDept.addEventListener('change', fillTeacherSubjects);
     var studentRequestForm = $('studentRequestForm'); if (studentRequestForm) studentRequestForm.addEventListener('submit', submitStudentRequest);
     var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
     $('studentSearch').addEventListener('input', renderStudents);
@@ -688,8 +699,6 @@
       if (btn) { e.preventDefault(); openStudentModal(); viewStudentProfile(btn.getAttribute('data-view-student')); }
       if (e.target && e.target.id === 'closeStudentProfileBtn') closeStudentModal();
       if (e.target && e.target.id === 'studentProfileModal') closeStudentModal();
-      var resubmit = e.target.closest && e.target.closest('[data-resubmit-teacher]');
-      if (resubmit) resubmitTeacherRequest(resubmit.getAttribute('data-resubmit-teacher'));
       var rs = e.target.closest && e.target.closest('[data-resubmit-student]');
       if (rs) { resubmitStudentRequest(rs.getAttribute('data-resubmit-student')); return; }
       var readNote = e.target.closest && e.target.closest('[data-hod-read-notification]');

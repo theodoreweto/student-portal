@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612232000">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232000">
+  <link rel="stylesheet" href="hod.css?v=202612232300">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232000" defer></script>
-  <script src="hod.js?v=202612232000" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232300" defer></script>
+  <script src="hod.js?v=202612232300" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -200,51 +200,46 @@
         <section class="view" data-view="teachers" hidden>
           <section class="card">
             <div class="card-heading">
-              <div><h2>Create teacher &amp; assign to course</h2><p class="muted">Submit teacher details and their course/class/subject assignment for admin approval. The account is created only after admin approves.</p></div>
+              <div><h2>Assign approved teachers to subjects</h2><p class="muted">Teachers create their own accounts and are approved by an administrator. HODs cannot create teacher accounts; choose an approved teacher below and assign them to a class and subject in your department.</p></div>
             </div>
-            <form id="teacherRequestForm">
+            <form id="assignTeacherForm">
               <div class="form-grid" style="max-width:900px;">
-                <label>Full name<input id="reqTeacherName" type="text" required></label>
-                <label>Staff ID (optional)<input id="reqTeacherStaffId" type="text"></label>
-                <label>Email<input id="reqTeacherEmail" type="email" required></label>
-                <label>Phone (optional)<input id="reqTeacherPhone" type="tel"></label>
-                <label>Course / department<select id="reqTeacherDepartment" required><option value="">Select course / department</option></select></label>
-                <label>Class / form (optional)<input id="reqTeacherClass" list="hodClassOptions" type="text" placeholder="Select or type class"></label>
-                <label>Subject / course to teach (optional)<select id="reqTeacherSubject"><option value="">Select subject</option></select></label>
-                <label>Term (optional)<input id="reqTeacherTerm" list="hodTermOptions" type="text" placeholder="Select or type term"></label>
-                <label>Academic year (optional)<input id="reqTeacherYear" list="hodYearOptions" type="text" placeholder="e.g. 2026/2027"></label>
-                <label>Notes (optional)<input id="reqTeacherNotes" type="text" placeholder="Additional notes for admin"></label>
+                <label>Approved teacher<select id="assignTeacherSelect" required><option value="">Select approved teacher</option></select></label>
+                <label>Class<select id="assignTeacherClass" required><option value="">Select class</option></select></label>
+                <label>Subject<select id="assignTeacherSubject" required><option value="">Select subject</option></select></label>
+                <label>Term (optional)<input id="assignTeacherTerm" list="hodTermOptions" type="text" placeholder="Select or type term"></label>
+                <label>Academic year (optional)<input id="assignTeacherYear" list="hodYearOptions" type="text" placeholder="e.g. 2026/2027"></label>
               </div>
               <div class="form-actions" style="margin-top:10px; justify-content:flex-start;">
-                <button id="submitTeacherRequestBtn" class="button button-primary" type="submit">Submit teacher for admin approval</button>
+                <button id="assignTeacherBtn" class="button button-primary" type="submit">Assign teacher to subject</button>
               </div>
-              <p id="teacherRequestMessage" class="message" role="status"></p>
+              <p id="assignTeacherMessage" class="message" role="status"></p>
             </form>
           </section>
 
           <section class="card">
             <div class="card-heading">
-              <div><h2>My teacher requests</h2><p class="muted">Requests you submitted and their approval status.</p></div>
-              <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+              <div><h2>Approved teachers</h2><p class="muted">Teacher accounts approved by the administrator and available for assignment.</p></div>
+              <button id="refreshApprovedTeachersBtn" class="button button-outline" type="button">Refresh</button>
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Name</th><th>Email</th><th>Course / assignment</th><th>Status</th><th>Admin note</th><th>Submitted</th></tr></thead>
-                <tbody id="teacherRequestsRows"><tr><td colspan="6" class="muted">No requests yet.</td></tr></tbody>
+                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th></tr></thead>
+                <tbody id="approvedTeachersRows"><tr><td colspan="4" class="muted">No approved teachers yet.</td></tr></tbody>
               </table>
             </div>
           </section>
 
           <section class="card">
             <div class="card-heading">
-              <div><h2>Teachers</h2><p class="muted">Teachers and their class/subject assignments.</p></div>
+              <div><h2>Teacher assignments</h2><p class="muted">Approved teachers and their class/subject assignments in your department.</p></div>
               <button id="refreshTeachersBtn" class="button button-outline" type="button">Refresh</button>
             </div>
             <p id="teachersMessage" class="message" role="status"></p>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Teacher</th><th>Email</th><th>Class</th><th>Subject</th><th>Term</th></tr></thead>
-                <tbody id="teachersRows"><tr><td colspan="5" class="muted">No teachers found.</td></tr></tbody>
+                <thead><tr><th>Teacher</th><th>Email</th><th>Class</th><th>Subject</th><th>Term</th><th>Action</th></tr></thead>
+                <tbody id="teachersRows"><tr><td colspan="6" class="muted">No teachers found.</td></tr></tbody>
               </table>
             </div>
           </section>
