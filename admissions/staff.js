@@ -976,6 +976,7 @@
         +   '</div>'
         +   '<div class="dept-actions">'
         +     '<button type="button" class="dept-action-btn" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
+        +     '<button type="button" class="dept-action-btn" data-edit-dept="'+escapeHtml(d.id)+'">Edit</button>'
         +     '<button type="button" class="dept-action-btn" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
         +     '<button type="button" class="dept-action-btn dept-action-danger" data-dept-delete="'+escapeHtml(d.id)+'" data-dept-name="'+escapeHtml(d.name)+'">Delete</button>'
         +   '</div>'
@@ -993,6 +994,9 @@
         var form = $('addDepartmentSubjectForm'); if (form) form.scrollIntoView({behavior:'smooth', block:'start'});
       });
     });
+    list.querySelectorAll('[data-edit-dept]').forEach(function(btn){
+      btn.addEventListener('click', function(){ openEditDepartmentPanel(btn.getAttribute('data-edit-dept')); });
+    });
     list.querySelectorAll('[data-dept-toggle]').forEach(function(btn){
       btn.addEventListener('click', async function(){
         btn.disabled = true;
@@ -1001,28 +1005,8 @@
       });
     });
     list.querySelectorAll('[data-subject-edit]').forEach(function(btn){
-      btn.addEventListener('click', async function(){
-        var id = btn.getAttribute('data-subject-edit');
-        var currentName = btn.getAttribute('data-subject-name') || '';
-        var currentCode = btn.getAttribute('data-subject-code') || '';
-        var currentType = (btn.getAttribute('data-subject-type') || 'core').toLowerCase();
-        var nextName = window.prompt('Subject/course name:', currentName);
-        if (nextName === null) return;
-        nextName = String(nextName || '').trim();
-        if (!nextName) { showToast('Subject name is required.'); return; }
-        var nextCode = window.prompt('Subject code (optional):', currentCode);
-        if (nextCode === null) return;
-        nextCode = String(nextCode || '').trim();
-        var nextType = window.prompt('Subject type (core or elective):', currentType || 'core');
-        if (nextType === null) return;
-        nextType = String(nextType || '').trim().toLowerCase();
-        if (nextType !== 'core' && nextType !== 'elective') { showToast('Type must be core or elective.'); return; }
-        btn.disabled = true;
-        try {
-          await invokeStaffAction('update_department_subject', { subject_id: id, subject_name: nextName, subject_code: nextCode, subject_type: nextType });
-          await loadDepartments();
-          showToast('Subject updated.');
-        } catch(e){ console.error(e); showToast(e.message || 'Could not update subject.'); btn.disabled=false; }
+      btn.addEventListener('click', function(){
+        openEditSubjectPanel(btn.getAttribute('data-subject-edit'));
       });
     });
     list.querySelectorAll('[data-subject-toggle]').forEach(function(btn){
@@ -1094,6 +1078,87 @@
       showToast('Subject added.');
       await loadDepartments();
     } catch(err){ console.error(err); setMessage('departmentSubjectMessage', err.message || 'Could not add subject.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  function openEditDepartmentPanel(id) {
+    var dept = (departmentState.departments || []).find(function(d){ return d.id === id; });
+    if (!dept) return;
+    $('editDepartmentId').value = dept.id;
+    $('editDepartmentName').value = dept.name || '';
+    $('editDepartmentCode').value = dept.code || '';
+    $('editDepartmentDescription').value = dept.description || '';
+    setMessage('editDepartmentMessage','',false);
+    $('editDepartmentMeta').textContent = 'Editing: ' + (dept.name || 'Department');
+    $('editDepartmentPanel').hidden = false;
+    $('editDepartmentPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function closeEditDepartmentPanel() {
+    $('editDepartmentId').value = '';
+    if ($('editDepartmentForm')) $('editDepartmentForm').reset();
+    setMessage('editDepartmentMessage','',false);
+    $('editDepartmentPanel').hidden = true;
+  }
+  async function handleEditDepartment(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    var id = $('editDepartmentId').value;
+    if (!id) return;
+    setMessage('editDepartmentMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('update_department', {
+        department_id: id,
+        name: $('editDepartmentName').value.trim(),
+        code: $('editDepartmentCode').value.trim(),
+        description: $('editDepartmentDescription').value.trim()
+      });
+      showToast('Department updated.');
+      closeEditDepartmentPanel();
+      await loadDepartments();
+    } catch(err) { console.error(err); setMessage('editDepartmentMessage', err.message || 'Could not update department.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  function openEditSubjectPanel(id) {
+    var subj = null;
+    (departmentState.departments || []).some(function(d){
+      return (d.subjects || []).some(function(s){ if (s.id === id) { subj = s; subj._deptName = d.name; return true; } return false; });
+    });
+    if (!subj) return;
+    $('editSubjectId').value = subj.id;
+    $('editSubjectName').value = subj.subject_name || '';
+    $('editSubjectCode').value = subj.subject_code || '';
+    $('editSubjectType').value = (subj.subject_type || 'core').toLowerCase();
+    setMessage('editSubjectMessage','',false);
+    $('editSubjectMeta').textContent = (subj._deptName ? subj._deptName + ' · ' : '') + (subj.subject_name || 'Subject');
+    $('editSubjectPanel').hidden = false;
+    $('editSubjectPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function closeEditSubjectPanel() {
+    $('editSubjectId').value = '';
+    if ($('editSubjectForm')) $('editSubjectForm').reset();
+    setMessage('editSubjectMessage','',false);
+    $('editSubjectPanel').hidden = true;
+  }
+  async function handleEditSubject(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    var id = $('editSubjectId').value;
+    if (!id) return;
+    setMessage('editSubjectMessage','',false);
+    if (btn) btn.disabled = true;
+    try {
+      await invokeStaffAction('update_department_subject', {
+        subject_id: id,
+        subject_name: $('editSubjectName').value.trim(),
+        subject_code: $('editSubjectCode').value.trim(),
+        subject_type: $('editSubjectType').value
+      });
+      showToast('Subject updated.');
+      closeEditSubjectPanel();
+      await loadDepartments();
+    } catch(err) { console.error(err); setMessage('editSubjectMessage', err.message || 'Could not update subject.', true); }
     finally { if (btn) btn.disabled = false; }
   }
 
@@ -2106,6 +2171,12 @@
     var addDeptSubjectForm = $('addDepartmentSubjectForm'); if (addDeptSubjectForm) addDeptSubjectForm.addEventListener('submit', handleAddDepartmentSubject);
     var refreshDepartmentsBtn = $('refreshDepartmentsBtn'); if (refreshDepartmentsBtn) refreshDepartmentsBtn.addEventListener('click', loadDepartments);
     var selectedDepartmentSelect = $('selectedDepartmentSelect'); if (selectedDepartmentSelect) selectedDepartmentSelect.addEventListener('change', function(){ departmentState.selectedId = selectedDepartmentSelect.value || ''; });
+    var editDeptForm = $('editDepartmentForm'); if (editDeptForm) editDeptForm.addEventListener('submit', handleEditDepartment);
+    var closeEditDeptBtn = $('closeEditDepartmentBtn'); if (closeEditDeptBtn) closeEditDeptBtn.addEventListener('click', closeEditDepartmentPanel);
+    var cancelEditDeptBtn = $('cancelEditDepartmentBtn'); if (cancelEditDeptBtn) cancelEditDeptBtn.addEventListener('click', closeEditDepartmentPanel);
+    var editSubjectForm = $('editSubjectForm'); if (editSubjectForm) editSubjectForm.addEventListener('submit', handleEditSubject);
+    var closeEditSubjectBtn = $('closeEditSubjectBtn'); if (closeEditSubjectBtn) closeEditSubjectBtn.addEventListener('click', closeEditSubjectPanel);
+    var cancelEditSubjectBtn = $('cancelEditSubjectBtn'); if (cancelEditSubjectBtn) cancelEditSubjectBtn.addEventListener('click', closeEditSubjectPanel);
     var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
     var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
     var cancelHodEditBtn = $('cancelHodEditBtn'); if (cancelHodEditBtn) cancelHodEditBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });

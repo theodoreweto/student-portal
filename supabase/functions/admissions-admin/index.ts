@@ -1733,6 +1733,49 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ ok: true }, 200, headers);
   }
 
+  if (body.action === "update_department") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.department_id === "string" ? body.department_id : "";
+    const name = optionalText(body.name, 160);
+    const code = optionalText(body.code, 40);
+    const description = optionalText(body.description, 500);
+    if (!isUuid(id)) return jsonResponse({ error: "Valid department ID is required." }, 400, headers);
+    if (!name) return jsonResponse({ error: "Department/programme name is required." }, 400, headers);
+    const { data: dept } = await adminClient.from("departments").select("id, name").eq("id", id).maybeSingle();
+    if (!dept) return jsonResponse({ error: "Department was not found." }, 404, headers);
+    const oldName = String(dept.name || "").trim();
+    const nameChanged = oldName.toLowerCase() !== name.toLowerCase();
+    if (nameChanged) {
+      const { data: dup } = await adminClient.from("departments").select("id").ilike("name", name).neq("id", id).maybeSingle();
+      if (dup) return jsonResponse({ error: "Another department/programme with this name already exists." }, 409, headers);
+      const usedBy: string[] = [];
+      const safeOld = oldName.replace(/[\%_]/g, "\$&");
+      const [hods, teachers, students, classes, assignments, studentReqs, teacherReqs, submissions] = await Promise.all([
+        adminClient.from("hods").select("user_id").or(`department_id.eq.${id},department.ilike.${safeOld}`).limit(1),
+        adminClient.from("teachers").select("user_id").or(`department_id.eq.${id},department.ilike.${safeOld}`).limit(1),
+        adminClient.from("student_profiles").select("user_id").or(`department_id.eq.${id},department.ilike.${safeOld}`).is("deleted_at", null).limit(1),
+        adminClient.from("department_classes").select("id").eq("department_id", id).limit(1),
+        safeOld ? adminClient.from("teacher_class_assignments").select("id").ilike("department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("student_account_requests").select("id").or(`department.ilike.${safeOld},hod_department.ilike.${safeOld}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("teacher_account_requests").select("id").or(`department.ilike.${safeOld},hod_department.ilike.${safeOld}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("result_submissions").select("id").ilike("hod_department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
+      ]);
+      if (hods.data?.length) usedBy.push("HOD accounts");
+      if (teachers.data?.length) usedBy.push("teachers");
+      if (students.data?.length) usedBy.push("students");
+      if (classes.data?.length) usedBy.push("department classes");
+      if (assignments.data?.length) usedBy.push("teacher assignments");
+      if (studentReqs.data?.length) usedBy.push("student requests");
+      if (teacherReqs.data?.length) usedBy.push("teacher requests");
+      if (submissions.data?.length) usedBy.push("result submissions");
+      if (usedBy.length) return jsonResponse({ error: `Cannot rename "${oldName}" because it is referenced by ${usedBy.join(", ")}. Update those records first, or create a new department instead.` }, 409, headers);
+    }
+    const { error } = await adminClient.from("departments").update({ name, code: code || null, description: description || null, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update department." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
   if (body.action === "add_department_subject") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);

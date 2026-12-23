@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232440">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232430">
+  <link rel="stylesheet" href="staff.css?v=202612232450">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232450">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232430" defer></script>
-  <script src="staff.js?v=202612232430" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232450" defer></script>
+  <script src="staff.js?v=202612232450" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -383,6 +383,52 @@
               </div>
               <div style="margin-top:10px;"><button class="button button-primary" type="submit">Add subject to department</button></div>
               <p id="departmentSubjectMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" id="editDepartmentPanel" style="margin-top:14px;" hidden>
+            <div class="card-header">
+              <div>
+                <h2>Edit department</h2>
+                <p class="muted" id="editDepartmentMeta" style="margin:4px 0 0;">Update the department details.</p>
+              </div>
+              <button id="closeEditDepartmentBtn" class="button button-outline" type="button">Close</button>
+            </div>
+            <form id="editDepartmentForm">
+              <input type="hidden" id="editDepartmentId">
+              <div class="detail-grid">
+                <label>Department / programme name<input id="editDepartmentName" type="text" required></label>
+                <label>Code (optional)<input id="editDepartmentCode" type="text"></label>
+                <label>Description (optional)<input id="editDepartmentDescription" type="text"></label>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="button button-primary" type="submit">Save department</button>
+                <button class="button button-outline" type="button" id="cancelEditDepartmentBtn">Cancel</button>
+              </div>
+              <p id="editDepartmentMessage" class="message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="card" id="editSubjectPanel" style="margin-top:14px;" hidden>
+            <div class="card-header">
+              <div>
+                <h2>Edit subject / course</h2>
+                <p class="muted" id="editSubjectMeta" style="margin:4px 0 0;">Update the subject details.</p>
+              </div>
+              <button id="closeEditSubjectBtn" class="button button-outline" type="button">Close</button>
+            </div>
+            <form id="editSubjectForm">
+              <input type="hidden" id="editSubjectId">
+              <div class="detail-grid">
+                <label>Subject / course name<input id="editSubjectName" type="text" required></label>
+                <label>Subject code (optional)<input id="editSubjectCode" type="text"></label>
+                <label>Type<select id="editSubjectType"><option value="core">Core</option><option value="elective">Elective</option></select></label>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="button button-primary" type="submit">Save subject</button>
+                <button class="button button-outline" type="button" id="cancelEditSubjectBtn">Cancel</button>
+              </div>
+              <p id="editSubjectMessage" class="message" role="status"></p>
             </form>
           </section>
 
