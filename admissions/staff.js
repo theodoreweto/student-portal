@@ -1864,7 +1864,7 @@
     host.innerHTML =
       '<section class="card">' +
         '<div class="card-header"><div><h2>Result submissions</h2><p class="muted">Review HOD-approved scores and authorize decisions. Administrator never edits student scores.</p></div>' +
-          '<button type="button" class="button button-outline" data-submissions-refresh>Refresh</button></div>' +
+          '<button type="button" class="button button-outline btn-refresh" data-submissions-refresh><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button></div>' +
         '<div class="admin-filter-bar">' +
           '<label>Department<select data-sub-filter="hod_department"><option value="">All departments</option></select></label>' +
           '<label>Class<select data-sub-filter="class_name"><option value="">All classes</option></select></label>' +

@@ -275,3 +275,10 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .password-toggle:hover{color:#34215f;background:none}
 .password-toggle:focus-visible{outline:2px solid rgba(91,63,166,.28);outline-offset:2px}
 .password-toggle svg{display:block;pointer-events:none}
+
+/* Refresh/reload button - subtle */
+.btn-refresh { gap: 8px; padding: 8px 10px; min-height: 34px; border-color: transparent; background: transparent; color: #5f6f82; font-size: 13px; font-weight: 600; box-shadow: none; }
+.btn-refresh:hover { background: #f3f5f8; border-color: #e3e8ee; color: #243b53; }
+.btn-refresh .btn-refresh-icon { flex: 0 0 auto; color: #6f7f93; }
+.btn-refresh:hover .btn-refresh-icon { color: #4f647d; }
+.btn-refresh:disabled { opacity: .6; }

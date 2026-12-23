@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232530">
+  <link rel="stylesheet" href="staff.css?v=202612232540">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232450">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612232450" defer></script>
-  <script src="staff.js?v=202612232530" defer></script>
+  <script src="staff.js?v=202612232540" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -195,7 +195,7 @@
         <section class="admin-view" id="adminViewDashboard" data-admin-view="dashboard">
           <section class="card">
             <div class="card-header"><div><h2>Live summary</h2><p class="muted">Counts come directly from the database.</p></div>
-              <button id="refreshDashboardBtn" class="button button-outline" type="button">Refresh</button></div>
+              <button id="refreshDashboardBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button></div>
             <div id="adminStatsGrid" class="admin-stats-grid"><p class="muted">Loading statistics…</p></div>
           </section>
           <section class="card" style="margin-top:14px;">
@@ -226,7 +226,7 @@
         <section class="admin-view" id="adminViewApprovalHistory" data-admin-view="approval-history" hidden>
           <section class="card">
             <div class="card-header"><div><h2>Approval history</h2><p class="muted">Complete record of HOD submissions, administrator decisions, and publications.</p></div>
-              <button id="refreshApprovalHistoryBtn" class="button button-outline" type="button">Refresh</button></div>
+              <button id="refreshApprovalHistoryBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button></div>
             <div class="table-wrap"><table>
               <thead><tr><th>Date</th><th>Action</th><th>Department / HOD</th><th>Class · Subject · Term</th><th>Actor</th><th>Comment / reason</th></tr></thead>
               <tbody id="approvalHistoryRows"><tr><td colspan="6" class="muted">No approval records yet.</td></tr></tbody>
@@ -238,7 +238,7 @@
         <section class="admin-view" id="adminViewNotifications" data-admin-view="notifications" hidden>
           <section class="card">
             <div class="card-header"><div><h2>Notifications</h2><p class="muted">Teacher requests, HOD result submissions, and workflow decisions.</p></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="markAllNotificationsBtn" class="button button-outline" type="button">Mark all read</button><button id="refreshNotificationsBtn" class="button button-outline" type="button">Refresh</button></div></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="markAllNotificationsBtn" class="button button-outline" type="button">Mark all read</button><button id="refreshNotificationsBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button></div></div>
             <p id="notificationsMessage" class="message" role="status"></p>
             <div id="adminNotificationsList" class="muted">No notifications yet.</div>
           </section>
@@ -304,7 +304,7 @@
               </label>
               <div class="toolbar-actions">
                 <button id="clearFiltersButton" class="button button-outline" type="button">Clear filters</button>
-                <button id="refreshButton" class="button button-outline" type="button">Refresh</button>
+                <button id="refreshButton" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
               </div>
             </div>
             <p class="muted toolbar-hint">Tip: use Search + filters, then open <strong>Review</strong> for details. Destructive actions always ask for confirmation.</p>
@@ -322,7 +322,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>Deleted students</h2><p class="muted">Students removed from the portal (soft-deleted). Restore gives access again with the <strong>same password</strong> they had before. Permanently deleting removes their account, portal data, and linked admission records/files.</p></div>
-              <button id="refreshDeletedStudentsButton" class="button button-outline" type="button">Refresh</button>
+              <button id="refreshDeletedStudentsButton" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
             </div>
             <div class="toolbar toolbar-deleted">
               <label class="search-field">Search deleted students
@@ -352,7 +352,7 @@
                 <h2>Departments / programmes</h2>
                 <p class="muted">Create departments (programmes) and add the subjects/courses offered under each department.</p>
               </div>
-              <button id="refreshDepartmentsBtn" class="button button-outline" type="button">Refresh</button>
+              <button id="refreshDepartmentsBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
             </div>
             <form id="createDepartmentForm" style="margin-top:12px;">
               <div class="detail-grid">
@@ -411,7 +411,7 @@
                   <option value="rejected">Rejected</option>
                   <option value="suspended">Suspended</option>
                 </select>
-                <button id="refreshTeacherRequestsBtn" class="button button-outline" type="button">Refresh</button>
+                <button id="refreshTeacherRequestsBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
               </div>
             </div>
             <div class="table-wrap">
@@ -495,7 +495,7 @@
                   <option value="approved">Approved</option>
                   <option value="rejected">Rejected</option>
                 </select>
-                <button id="refreshStudentRequestsBtn" class="button button-outline" type="button">Refresh</button>
+                <button id="refreshStudentRequestsBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
               </div>
             </div>
             <p id="studentRequestSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>
@@ -532,7 +532,7 @@
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button id="openAddHodBtn" class="button button-primary" type="button">Add HOD</button>
-                <button id="refreshStaffBtn" class="button button-outline" type="button">Refresh</button>
+                <button id="refreshStaffBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
               </div>
             </div>
 
@@ -581,7 +581,7 @@
                   <option value="active">Active teachers</option>
                   <option value="inactive">Inactive teachers</option>
                 </select>
-                <button id="refreshTeachersListBtn" class="button button-outline" type="button">Refresh</button>
+                <button id="refreshTeachersListBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
               </div></div>
             <p id="teacherAccountSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>
             <div class="table-wrap"><table>
