@@ -214,6 +214,7 @@
       if ($('ovDeptClasses')) $('ovDeptClasses').textContent = String(departmentClasses.filter(function(c){return (c.status||'active')!=='archived';}).length || 0);
       renderClasses();
       fillFilters();
+      fillAssignmentOptions();
       fillDatalist('hodClassOptions', classNameOptions());
     } catch (e) {
       console.error(e);
