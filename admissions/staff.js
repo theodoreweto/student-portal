@@ -1294,11 +1294,24 @@
     var hodBody = $('hodRows');
     var tBody = $('teacherRows');
     if (hodBody) {
-      if (!staffState.hods.length) { hodBody.innerHTML = '<tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr>'; }
+      var hods = (staffState.hods || []).slice().sort(function(a,b){
+        var ad = a.deleted_at ? 1 : 0, bd = b.deleted_at ? 1 : 0;
+        if (ad !== bd) return ad - bd;
+        return String(a.full_name||'').localeCompare(String(b.full_name||''));
+      });
+      if (!hods.length) { hodBody.innerHTML = '<tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr>'; }
       else {
-        hodBody.innerHTML = staffState.hods.map(function(h){
-          var active = h.is_active !== false && h.status !== 'inactive';
-          return '<tr><td>'+escapeHtml(h.full_name)+'</td><td>'+escapeHtml(h.email||'—')+'</td><td>'+escapeHtml(h.staff_id||'—')+'</td><td>'+escapeHtml(h.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td style="white-space:nowrap;"><button class="button button-outline btn-sm" data-hod-edit="'+escapeHtml(h.user_id)+'">Edit</button> <button class="button button-outline btn-sm" data-hod-toggle="'+escapeHtml(h.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+        hodBody.innerHTML = hods.map(function(h){
+          var deleted = !!h.deleted_at;
+          var active = !deleted && h.is_active !== false && h.status !== 'inactive';
+          var status = deleted ? '<span class="badge rejected">Deleted</span>' : (active ? '<span class="badge approved">Active</span>' : '<span class="badge rejected">Inactive</span>');
+          var actions = deleted
+            ? '<button class="button button-outline btn-sm" data-hod-restore="'+escapeHtml(h.user_id)+'">Restore</button>'
+            : '<button class="button button-outline btn-sm" data-hod-edit="'+escapeHtml(h.user_id)+'">Edit</button> ' +
+              '<button class="button button-outline btn-sm" data-hod-toggle="'+escapeHtml(h.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button> ' +
+              '<button class="button button-outline btn-sm danger" data-hod-delete="'+escapeHtml(h.user_id)+'">Delete</button>';
+          var name = escapeHtml(h.full_name) + (deleted && h.deleted_at ? '<div class="muted" style="font-size:11px;">Deleted '+escapeHtml(new Date(h.deleted_at).toLocaleString())+'</div>' : '');
+          return '<tr'+(deleted?' style="opacity:.72;"':'')+'><td>'+name+'</td><td>'+escapeHtml(h.email||'—')+'</td><td>'+escapeHtml(h.staff_id||'—')+'</td><td>'+escapeHtml(h.department||'—')+'</td><td>'+status+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
         }).join('');
         hodBody.querySelectorAll('[data-hod-edit]').forEach(function(btn){
           btn.addEventListener('click', function(){
@@ -1313,6 +1326,27 @@
               await invokeStaffAction('set_hod_status', { user_id: btn.getAttribute('data-hod-toggle'), is_active: btn.getAttribute('data-active') !== '1' });
               await loadStaff(); showToast('HOD status updated.');
             } catch(e){ console.error(e); showToast(e.message || 'Could not update HOD.'); btn.disabled=false; }
+          });
+        });
+        hodBody.querySelectorAll('[data-hod-delete]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            var hod = staffState.hods.find(function(x){ return x.user_id === btn.getAttribute('data-hod-delete'); });
+            var label = hod ? (hod.full_name || 'this HOD') : 'this HOD';
+            if (!window.confirm('Delete HOD account for ' + label + '? You can restore it later from this list.')) return;
+            btn.disabled=true;
+            try {
+              await invokeStaffAction('delete_hod_account', { user_id: btn.getAttribute('data-hod-delete') });
+              await loadStaff(); showToast('HOD account deleted. You can restore it from this list.');
+            } catch(e){ console.error(e); showToast(e.message || 'Could not delete HOD.'); btn.disabled=false; }
+          });
+        });
+        hodBody.querySelectorAll('[data-hod-restore]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            btn.disabled=true;
+            try {
+              await invokeStaffAction('restore_hod_account', { user_id: btn.getAttribute('data-hod-restore') });
+              await loadStaff(); showToast('HOD account restored.');
+            } catch(e){ console.error(e); showToast(e.message || 'Could not restore HOD.'); btn.disabled=false; }
           });
         });
       }

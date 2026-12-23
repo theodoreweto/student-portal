@@ -914,7 +914,8 @@ Deno.serve(async (request: Request) => {
     const { data: teachers, error: tErr } = await adminClient.from("teachers").select("user_id, full_name, email, phone, is_active, staff_id, department, department_id, status, created_at").order("full_name");
     if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not load teachers." }, 500, headers); }
     let hods = null; let hErr = null;
-    ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, phone, department, department_id, is_active, staff_id, created_at").order("full_name"));
+    ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, phone, department, department_id, is_active, staff_id, created_at, deleted_at, deleted_by").order("full_name"));
+    if (hErr) ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, phone, department, department_id, is_active, staff_id, created_at, deleted_at").order("full_name"));
     if (hErr) ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, department, department_id, is_active, staff_id, created_at").order("full_name"));
     if (hErr) { console.error(hErr.message); return jsonResponse({ error: "Could not load HODs." }, 500, headers); }
     let assigns = null; let aErr = null;
@@ -1878,14 +1879,45 @@ Deno.serve(async (request: Request) => {
     const userId = typeof body.user_id === "string" ? body.user_id : "";
     const isActive = Boolean(body.is_active);
     if (!isUuid(userId)) return jsonResponse({ error: "Valid user ID is required." }, 400, headers);
-    const { data: hod } = await adminClient.from("hods").select("user_id, department").eq("user_id", userId).maybeSingle();
+    const { data: hod } = await adminClient.from("hods").select("user_id, department, deleted_at").eq("user_id", userId).maybeSingle();
     if (!hod) return jsonResponse({ error: "HOD account was not found." }, 404, headers);
+    if (hod.deleted_at) return jsonResponse({ error: "Restore this HOD before changing status." }, 409, headers);
     if (isActive && hod.department) {
       const { data: dup } = await adminClient.from("hods").select("user_id").eq("is_active", true).ilike("department", hod.department).neq("user_id", userId).maybeSingle();
       if (dup) return jsonResponse({ error: "Another active HOD is already assigned to this department." }, 409, headers);
     }
     const { error } = await adminClient.from("hods").update({ is_active: isActive, updated_at: new Date().toISOString() }).eq("user_id", userId);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not update HOD status." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "delete_hod_account") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    if (!isUuid(userId)) return jsonResponse({ error: "A valid HOD account ID is required." }, 400, headers);
+    const { data: hod } = await adminClient.from("hods").select("user_id, full_name, deleted_at").eq("user_id", userId).maybeSingle();
+    if (!hod) return jsonResponse({ error: "HOD account was not found." }, 404, headers);
+    if (hod.deleted_at) return jsonResponse({ ok: true, already_deleted: true }, 200, headers);
+    const { error } = await adminClient.from("hods").update({ is_active: false, deleted_at: new Date().toISOString(), deleted_by: userResult.user.id, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not delete HOD account." }, 500, headers); }
+    try { await adminClient.auth.admin.updateUserById(userId, { ban_duration: "876000h" }); } catch (_) {}
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
+  if (body.action === "restore_hod_account") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const userId = typeof body.user_id === "string" ? body.user_id : "";
+    if (!isUuid(userId)) return jsonResponse({ error: "A valid HOD account ID is required." }, 400, headers);
+    const { data: hod } = await adminClient.from("hods").select("user_id, department, deleted_at").eq("user_id", userId).maybeSingle();
+    if (!hod) return jsonResponse({ error: "HOD account was not found." }, 404, headers);
+    if (!hod.deleted_at) return jsonResponse({ ok: true, already_active: true }, 200, headers);
+    const { data: dup } = hod.department ? await adminClient.from("hods").select("user_id").eq("is_active", true).is("deleted_at", null).ilike("department", hod.department).neq("user_id", userId).maybeSingle() : { data: null as any };
+    if (dup) return jsonResponse({ error: "Another active HOD is already assigned to this department. Deactivate that assignment before restoring." }, 409, headers);
+    const { error } = await adminClient.from("hods").update({ is_active: true, deleted_at: null, deleted_by: null, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not restore HOD account." }, 500, headers); }
+    try { await adminClient.auth.admin.updateUserById(userId, { ban_duration: "none" }); } catch (_) {}
     return jsonResponse({ ok: true }, 200, headers);
   }
 
@@ -1902,6 +1934,9 @@ Deno.serve(async (request: Request) => {
     const isActive = body.is_active === false ? false : true;
     if (!fullName || !email || !department) return jsonResponse({ error: "Full name, email, and department are required." }, 400, headers);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address." }, 400, headers);
+    const { data: existingHod } = await adminClient.from("hods").select("user_id, deleted_at").eq("user_id", userId).maybeSingle();
+    if (!existingHod) return jsonResponse({ error: "HOD account was not found." }, 404, headers);
+    if (existingHod.deleted_at) return jsonResponse({ error: "Restore this HOD account before editing it." }, 409, headers);
     if (staffId) {
       const { data: dupStaff } = await adminClient.from("hods").select("user_id").eq("staff_id", staffId).neq("user_id", userId).maybeSingle();
       if (dupStaff) return jsonResponse({ error: "This staff identification number is already in use." }, 409, headers);
@@ -1911,7 +1946,7 @@ Deno.serve(async (request: Request) => {
     const { data: dupEmail } = await adminClient.from("hods").select("user_id").ilike("email", email).neq("user_id", userId).maybeSingle();
     if (dupEmail) return jsonResponse({ error: "This email address is already assigned to an HOD account." }, 409, headers);
     if (isActive) {
-      const { data: dupDept } = await adminClient.from("hods").select("user_id").eq("is_active", true).ilike("department", department).neq("user_id", userId).maybeSingle();
+      const { data: dupDept } = await adminClient.from("hods").select("user_id").eq("is_active", true).is("deleted_at", null).ilike("department", department).neq("user_id", userId).maybeSingle();
       if (dupDept) return jsonResponse({ error: "Another active HOD is already assigned to this department." }, 409, headers);
     }
     const departmentId = await lookupDepartmentId(department);
