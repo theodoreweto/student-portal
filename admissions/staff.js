@@ -947,32 +947,42 @@
       var active = d.is_active !== false;
       var subjHtml = subjects.length ? '<div class="subject-list">' + subjects.map(function(s){
         var sActive = s.is_active !== false;
-        var typeLabel = (s.subject_type || 'core').toLowerCase() === 'elective' ? 'Elective' : 'Core';
-        return '<div class="subject-row">'
+        var type = (s.subject_type || 'core').toLowerCase();
+        var typeLabel = type === 'elective' ? 'Elective' : 'Core';
+        return '<div class="subject-row' + (sActive ? '' : ' is-inactive') + '">'
           + '<div class="subject-main">'
-          +   '<div class="subject-name">' + escapeHtml(s.subject_name) + (s.subject_code ? ' <span class="subject-code">' + escapeHtml(s.subject_code) + '</span>' : '') + '</div>'
-          +   '<div class="subject-meta"><span class="subject-pill ' + (typeLabel==='Core'?'subject-pill-core':'subject-pill-elective') + '">' + escapeHtml(typeLabel) + '</span>'
-          +   (sActive ? '<span class="subject-pill subject-pill-active">Active</span>' : '<span class="subject-pill subject-pill-inactive">Inactive</span>') + '</div>'
+          +   '<div class="subject-name-line">'
+          +     '<span class="subject-name">' + escapeHtml(s.subject_name) + '</span>'
+          +     (s.subject_code ? '<span class="subject-code">' + escapeHtml(s.subject_code) + '</span>' : '')
+          +   '</div>'
+          +   '<div class="subject-meta">'
+          +     '<span class="subject-kind subject-kind-' + (type==='elective'?'elective':'core') + '">' + escapeHtml(typeLabel) + '</span>'
+          +     '<span class="subject-state' + (sActive ? '' : ' is-off') + '">' + (sActive ? 'Active' : 'Inactive') + '</span>'
+          +   '</div>'
           + '</div>'
           + '<div class="subject-actions">'
-          +   '<button type="button" class="button button-outline btn-sm" data-subject-edit="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'" data-subject-code="'+escapeHtml(s.subject_code||'')+'" data-subject-type="'+escapeHtml(s.subject_type||'core')+'">Edit</button>'
-          +   '<button type="button" class="button button-outline btn-sm" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'">'+(sActive?'Disable':'Enable')+'</button>'
-          +   '<button type="button" class="button button-outline btn-sm button-danger-soft" data-subject-delete="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'">Delete</button>'
-          + '</div></div>';
-      }).join('') + '</div>' : '<p class="muted" style="margin:10px 0 0;">No subjects/courses added yet.</p>';
-      return '<div class="card dept-card">'
+          +   '<button type="button" class="subject-action-btn" data-subject-edit="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'" data-subject-code="'+escapeHtml(s.subject_code||'')+'" data-subject-type="'+escapeHtml(s.subject_type||'core')+'">Edit</button>'
+          +   '<button type="button" class="subject-action-btn" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'">'+(sActive?'Disable':'Enable')+'</button>'
+          +   '<button type="button" class="subject-action-btn subject-action-danger" data-subject-delete="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'">Delete</button>'
+          + '</div>'
+          + '</div>';
+      }).join('') + '</div>' : '<p class="muted subject-empty">No subjects/courses added yet.</p>';
+      return '<section class="dept-card' + (active ? '' : ' is-inactive') + '">'
         + '<div class="dept-card-head">'
-        +   '<div class="dept-card-main"><div class="dept-name">'+escapeHtml(d.name) + (d.code ? ' <span class="muted">('+escapeHtml(d.code)+')</span>' : '') + '</div>'
-        +     (d.description ? '<div class="muted dept-desc">'+escapeHtml(d.description)+'</div>' : '')
-        +     '<div class="dept-meta"><span class="subject-pill ' + (active ? 'subject-pill-active' : 'subject-pill-inactive') + '">' + (active ? 'Active' : 'Inactive') + '</span><span class="muted">'+subjects.length+' subject(s)/course(s)</span></div>'
+        +   '<div class="dept-card-main">'
+        +     '<div class="dept-name-row"><h3 class="dept-name">'+escapeHtml(d.name)+'</h3>' + (d.code ? '<span class="dept-code">'+escapeHtml(d.code)+'</span>' : '') + '</div>'
+        +     (d.description ? '<p class="dept-desc">'+escapeHtml(d.description)+'</p>' : '')
+        +     '<div class="dept-meta"><span class="dept-state' + (active ? '' : ' is-off') + '">' + (active ? 'Active' : 'Inactive') + '</span><span class="dept-count">'+subjects.length+' subject' + (subjects.length===1?'':'s') + '</span></div>'
         +   '</div>'
         +   '<div class="dept-actions">'
-        +     '<button type="button" class="button button-outline btn-sm" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
-        +     '<button type="button" class="button button-outline btn-sm" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
-        +     '<button type="button" class="button button-outline btn-sm button-danger-soft" data-dept-delete="'+escapeHtml(d.id)+'" data-dept-name="'+escapeHtml(d.name)+'">Delete</button>'
+        +     '<button type="button" class="dept-action-btn" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
+        +     '<button type="button" class="dept-action-btn" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
+        +     '<button type="button" class="dept-action-btn dept-action-danger" data-dept-delete="'+escapeHtml(d.id)+'" data-dept-name="'+escapeHtml(d.name)+'">Delete</button>'
         +   '</div>'
         + '</div>'
-        + subjHtml + '</div>';
+        + '<div class="dept-subjects-head"><span>Subjects / courses</span></div>'
+        + subjHtml
+        + '</section>';
     }).join('');
 
     list.querySelectorAll('[data-open-dept]').forEach(function(btn){
