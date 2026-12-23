@@ -945,23 +945,33 @@
     list.innerHTML = depts.map(function(d){
       var subjects = d.subjects || [];
       var active = d.is_active !== false;
-      var subjHtml = subjects.length ? '<ul style="margin:8px 0 0;padding-left:18px;">' + subjects.map(function(s){
+      var subjHtml = subjects.length ? '<div class="subject-list">' + subjects.map(function(s){
         var sActive = s.is_active !== false;
-        return '<li style="margin:4px 0;">'+escapeHtml(s.subject_name)+' <span class="muted">(' + escapeHtml(s.subject_type||'core') + ')</span> '
-          + (sActive ? '' : '<span class="muted">[inactive]</span> ')
-          + '<button type="button" class="button button-outline btn-sm" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'" style="padding:2px 6px;min-height:0;">'+(sActive?'Disable':'Enable')+'</button> '
-          + '<button type="button" class="button button-outline btn-sm" data-subject-delete="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'" style="padding:2px 6px;min-height:0;">Delete</button></li>';
-      }).join('') + '</ul>' : '<p class="muted" style="margin:8px 0 0;">No subjects/courses added yet.</p>';
-      return '<div class="card" style="padding:14px;margin-top:10px;border:1px solid #e5e7eb;box-shadow:none;">'
-        + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">'
-        + '<div><div style="font-weight:700;color:#172b4d;">'+escapeHtml(d.name) + (d.code ? ' <span class="muted">('+escapeHtml(d.code)+')</span>' : '') + '</div>'
-        + (d.description ? '<div class="muted" style="margin-top:4px;">'+escapeHtml(d.description)+'</div>' : '')
-        + '<div class="muted" style="margin-top:4px;">'+subjects.length+' subject(s)/course(s)</div></div>'
-        + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
-        + '<button type="button" class="button button-outline btn-sm" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
-        + '<button type="button" class="button button-outline btn-sm" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
-        + '<button type="button" class="button button-outline btn-sm" data-dept-delete="'+escapeHtml(d.id)+'" data-dept-name="'+escapeHtml(d.name)+'">Delete</button>'
-        + '</div></div>'
+        var typeLabel = (s.subject_type || 'core').toLowerCase() === 'elective' ? 'Elective' : 'Core';
+        return '<div class="subject-row">'
+          + '<div class="subject-main">'
+          +   '<div class="subject-name">' + escapeHtml(s.subject_name) + (s.subject_code ? ' <span class="subject-code">' + escapeHtml(s.subject_code) + '</span>' : '') + '</div>'
+          +   '<div class="subject-meta"><span class="subject-pill ' + (typeLabel==='Core'?'subject-pill-core':'subject-pill-elective') + '">' + escapeHtml(typeLabel) + '</span>'
+          +   (sActive ? '<span class="subject-pill subject-pill-active">Active</span>' : '<span class="subject-pill subject-pill-inactive">Inactive</span>') + '</div>'
+          + '</div>'
+          + '<div class="subject-actions">'
+          +   '<button type="button" class="button button-outline btn-sm" data-subject-edit="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'" data-subject-code="'+escapeHtml(s.subject_code||'')+'" data-subject-type="'+escapeHtml(s.subject_type||'core')+'">Edit</button>'
+          +   '<button type="button" class="button button-outline btn-sm" data-subject-toggle="'+escapeHtml(s.id)+'" data-subject-active="'+(sActive?'1':'0')+'">'+(sActive?'Disable':'Enable')+'</button>'
+          +   '<button type="button" class="button button-outline btn-sm button-danger-soft" data-subject-delete="'+escapeHtml(s.id)+'" data-subject-name="'+escapeHtml(s.subject_name)+'">Delete</button>'
+          + '</div></div>';
+      }).join('') + '</div>' : '<p class="muted" style="margin:10px 0 0;">No subjects/courses added yet.</p>';
+      return '<div class="card dept-card">'
+        + '<div class="dept-card-head">'
+        +   '<div class="dept-card-main"><div class="dept-name">'+escapeHtml(d.name) + (d.code ? ' <span class="muted">('+escapeHtml(d.code)+')</span>' : '') + '</div>'
+        +     (d.description ? '<div class="muted dept-desc">'+escapeHtml(d.description)+'</div>' : '')
+        +     '<div class="dept-meta"><span class="subject-pill ' + (active ? 'subject-pill-active' : 'subject-pill-inactive') + '">' + (active ? 'Active' : 'Inactive') + '</span><span class="muted">'+subjects.length+' subject(s)/course(s)</span></div>'
+        +   '</div>'
+        +   '<div class="dept-actions">'
+        +     '<button type="button" class="button button-outline btn-sm" data-open-dept="'+escapeHtml(d.id)+'">Manage subjects</button>'
+        +     '<button type="button" class="button button-outline btn-sm" data-dept-toggle="'+escapeHtml(d.id)+'" data-dept-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button>'
+        +     '<button type="button" class="button button-outline btn-sm button-danger-soft" data-dept-delete="'+escapeHtml(d.id)+'" data-dept-name="'+escapeHtml(d.name)+'">Delete</button>'
+        +   '</div>'
+        + '</div>'
         + subjHtml + '</div>';
     }).join('');
 
@@ -978,6 +988,31 @@
         btn.disabled = true;
         try { await invokeStaffAction('set_department_status', { department_id: btn.getAttribute('data-dept-toggle'), is_active: btn.getAttribute('data-dept-active') !== '1' }); await loadDepartments(); showToast('Department updated.'); }
         catch(e){ console.error(e); showToast(e.message || 'Could not update department.'); btn.disabled=false; }
+      });
+    });
+    list.querySelectorAll('[data-subject-edit]').forEach(function(btn){
+      btn.addEventListener('click', async function(){
+        var id = btn.getAttribute('data-subject-edit');
+        var currentName = btn.getAttribute('data-subject-name') || '';
+        var currentCode = btn.getAttribute('data-subject-code') || '';
+        var currentType = (btn.getAttribute('data-subject-type') || 'core').toLowerCase();
+        var nextName = window.prompt('Subject/course name:', currentName);
+        if (nextName === null) return;
+        nextName = String(nextName || '').trim();
+        if (!nextName) { showToast('Subject name is required.'); return; }
+        var nextCode = window.prompt('Subject code (optional):', currentCode);
+        if (nextCode === null) return;
+        nextCode = String(nextCode || '').trim();
+        var nextType = window.prompt('Subject type (core or elective):', currentType || 'core');
+        if (nextType === null) return;
+        nextType = String(nextType || '').trim().toLowerCase();
+        if (nextType !== 'core' && nextType !== 'elective') { showToast('Type must be core or elective.'); return; }
+        btn.disabled = true;
+        try {
+          await invokeStaffAction('update_department_subject', { subject_id: id, subject_name: nextName, subject_code: nextCode, subject_type: nextType });
+          await loadDepartments();
+          showToast('Subject updated.');
+        } catch(e){ console.error(e); showToast(e.message || 'Could not update subject.'); btn.disabled=false; }
       });
     });
     list.querySelectorAll('[data-subject-toggle]').forEach(function(btn){

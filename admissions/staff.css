@@ -270,3 +270,31 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;line-height:1}
 .password-toggle:hover{background:#f7f9fc}
 .password-toggle:focus-visible{outline:2px solid rgba(43,108,176,.3);outline-offset:1px}
+
+/* Department/subject management layout */
+.dept-card { padding: 16px; margin-top: 12px; border: 1px solid #e5e7eb; box-shadow: none; }
+.dept-card-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.dept-card-main { min-width: 220px; flex: 1; }
+.dept-name { font-weight: 700; color: #172b4d; font-size: 15px; }
+.dept-desc { margin-top: 4px; }
+.dept-meta { margin-top: 8px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dept-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; }
+.subject-list { margin-top: 14px; border-top: 1px solid #edf1f5; }
+.subject-row { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid #edf1f5; flex-wrap: wrap; }
+.subject-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.subject-main { min-width: 220px; flex: 1; }
+.subject-name { font-weight: 600; color: #243b53; font-size: 14px; }
+.subject-code { color: #6b7c93; font-weight: 600; font-size: 12px; margin-left: 4px; }
+.subject-meta { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.subject-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.subject-pill { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .01em; }
+.subject-pill-core { background: #eef2ff; color: #4338ca; }
+.subject-pill-elective { background: #ecfeff; color: #0e7490; }
+.subject-pill-active { background: #e8f5ee; color: #16794b; }
+.subject-pill-inactive { background: #f3f4f6; color: #6b7280; }
+.button-danger-soft { color: #b42318; border-color: #f2d6d3; background: #fff; }
+.button-danger-soft:hover { background: #fef3f2; border-color: #e8b9b5; }
+@media (max-width: 700px) {
+  .dept-actions, .subject-actions { width: 100%; justify-content: flex-start; }
+  .subject-row { align-items: flex-start; }
+}

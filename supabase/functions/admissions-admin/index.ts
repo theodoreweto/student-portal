@@ -1763,6 +1763,40 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ ok: true }, 200, headers);
   }
 
+  if (body.action === "update_department_subject") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const id = typeof body.subject_id === "string" ? body.subject_id : "";
+    const subjectName = optionalText(body.subject_name, 160);
+    const subjectCode = optionalText(body.subject_code, 40);
+    const subjectType = (optionalText(body.subject_type, 20) || "core").toLowerCase();
+    if (!isUuid(id)) return jsonResponse({ error: "Valid subject ID is required." }, 400, headers);
+    if (!subjectName) return jsonResponse({ error: "Subject/course name is required." }, 400, headers);
+    if (!["core", "elective"].includes(subjectType)) return jsonResponse({ error: "Subject type must be core or elective." }, 400, headers);
+    const { data: subject } = await adminClient.from("department_subjects").select("id, department_id, subject_name").eq("id", id).maybeSingle();
+    if (!subject) return jsonResponse({ error: "Subject was not found." }, 404, headers);
+    const oldName = String(subject.subject_name || "").trim();
+    const nameChanged = oldName.toLowerCase() !== subjectName.toLowerCase();
+    if (nameChanged) {
+      const { data: dup } = await adminClient.from("department_subjects").select("id").eq("department_id", subject.department_id).ilike("subject_name", subjectName).neq("id", id).maybeSingle();
+      if (dup) return jsonResponse({ error: "Another subject with this name already exists in the selected department." }, 409, headers);
+      const safeOld = oldName.replace(/[\%_]/g, "\$&");
+      const [assign, grades, submissions] = await Promise.all([
+        adminClient.from("teacher_class_assignments").select("id").ilike("subject", safeOld).limit(1),
+        adminClient.from("student_grades").select("id").ilike("subject", safeOld).limit(1),
+        adminClient.from("result_submissions").select("id").ilike("subject", safeOld).limit(1),
+      ]);
+      const usedBy = [] as string[];
+      if (assign.data?.length) usedBy.push("teacher assignments");
+      if (grades.data?.length) usedBy.push("student scores");
+      if (submissions.data?.length) usedBy.push("result submissions");
+      if (usedBy.length) return jsonResponse({ error: `Cannot rename "${oldName}" because it is referenced by ${usedBy.join(", ")}. Update those records first, or create a new subject instead.` }, 409, headers);
+    }
+    const { error } = await adminClient.from("department_subjects").update({ subject_name: subjectName, subject_code: subjectCode || null, subject_type: subjectType, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update subject." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
   if (body.action === "delete_department_subject") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
