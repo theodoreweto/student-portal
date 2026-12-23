@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612232540">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232410">
+  <link rel="stylesheet" href="hod.css?v=202612232570">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232570">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232410" defer></script>
-  <script src="hod.js?v=202612232540" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232570" defer></script>
+  <script src="hod.js?v=202612232570" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -169,17 +169,15 @@
               </div>
             </div>
             <form id="createClassForm" class="form-grid" style="max-width:980px;">
-              <input type="hidden" id="classId">
-              <label>Programme / Department<input id="classProgramme" type="text" disabled></label>
-              <label>Class name<input id="className" type="text" placeholder="e.g. Science 1" required maxlength="80"></label>
-              <label>Academic level<input id="classLevel" type="text" placeholder="e.g. SHS 1"></label>
-              <label>Academic year<input id="classAcademicYear" type="text" placeholder="e.g. 2026/2027"></label>
-              <label>Class capacity (optional)<input id="classCapacity" type="number" min="0" step="1" placeholder="e.g. 45"></label>
-              <label>Stream (optional)<input id="classStream" type="text" placeholder="Optional"></label>
-              <label>Status<select id="classStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></label>
+              <label>Programme / Department<input id="newClassProgramme" type="text" disabled></label>
+              <label>Class name<input id="newClassName" type="text" placeholder="e.g. Science 1" required maxlength="80"></label>
+              <label>Academic level<input id="newClassLevel" type="text" placeholder="e.g. SHS 1"></label>
+              <label>Academic year<input id="newClassAcademicYear" type="text" placeholder="e.g. 2026/2027"></label>
+              <label>Class capacity (optional)<input id="newClassCapacity" type="number" min="0" step="1" placeholder="e.g. 45"></label>
+              <label>Stream (optional)<input id="newClassStream" type="text" placeholder="Optional"></label>
+              <label>Status<select id="newClassStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></label>
               <div class="form-actions" style="align-self:end;display:flex;gap:8px;flex-wrap:wrap;">
-                <button id="createClassButton" class="button button-primary" type="submit">Save class</button>
-                <button id="cancelClassEditBtn" class="button button-outline" type="button" hidden>Cancel edit</button>
+                <button id="createClassButton" class="button button-primary" type="submit">Create class</button>
               </div>
             </form>
             <p class="muted" style="margin-top:8px;font-size:12px;">Use programme-based class names (e.g. Science 1, Science 2, Science 3). Do not create A/B/C divisions.</p>
@@ -380,6 +378,32 @@
       <div id="studentProfileBody" style="padding:14px;"></div>
     </div>
   </div>
+
+  <dialog id="editClassDialog" class="confirm-dialog edit-record-dialog">
+    <div class="confirm-dialog-body">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div><div class="eyebrow">Class</div><h2 class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Edit class</h2><p class="muted" id="editClassMeta" style="margin:0;">Update the class details.</p></div>
+        <button id="closeEditClassBtn" class="button button-outline" type="button">Close</button>
+      </div>
+      <form id="editClassForm">
+        <input type="hidden" id="classId">
+        <div class="form-grid">
+          <label>Programme / Department<input id="classProgramme" type="text" disabled></label>
+          <label>Class name<input id="className" type="text" required maxlength="80"></label>
+          <label>Academic level<input id="classLevel" type="text" placeholder="e.g. Level 100"></label>
+          <label>Academic year<input id="classAcademicYear" type="text" placeholder="e.g. 2026/2027"></label>
+          <label>Class capacity (optional)<input id="classCapacity" type="number" min="0" step="1"></label>
+          <label>Stream (optional)<input id="classStream" type="text"></label>
+          <label>Status<select id="classStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></label>
+        </div>
+        <p id="editClassMessage" class="message" role="status"></p>
+        <div class="confirm-actions" style="margin-top:14px;">
+          <button id="cancelClassEditBtn" class="button button-outline" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

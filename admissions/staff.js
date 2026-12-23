@@ -1641,13 +1641,12 @@
   }
 
   function openHodForm(mode, hod) {
-    var panel = $('createHodPanel'); if (panel) panel.hidden = false;
-    var tpanel = $('createTeacherPanel'); if (tpanel) tpanel.hidden = true;
+    var panel = $('createHodPanel');
     var editId = $('hodEditUserId'); if (editId) editId.value = (mode === 'edit' && hod) ? (hod.user_id || '') : '';
     var title = $('hodFormTitle'); if (title) title.textContent = mode === 'edit' ? 'Edit HOD account' : 'Create HOD account';
-    var submit = $('hodSubmitBtn'); if (submit) submit.textContent = mode === 'edit' ? 'Save HOD changes' : 'Create HOD account';
+    var submit = $('hodSubmitBtn'); if (submit) submit.textContent = mode === 'edit' ? 'Save changes' : 'Create HOD account';
     var cancel = $('cancelHodEditBtn'); if (cancel) cancel.hidden = mode !== 'edit';
-    var pwd = $('hodPassword'); if (pwd) { pwd.required = mode !== 'edit'; pwd.value = ''; pwd.placeholder = mode === 'edit' ? 'Leave blank to keep current password (not changed here)' : ''; pwd.disabled = mode === 'edit'; }
+    var pwd = $('hodPassword'); if (pwd) { pwd.required = mode !== 'edit'; pwd.value = ''; pwd.placeholder = mode === 'edit' ? 'Leave blank to keep current password' : ''; pwd.disabled = mode === 'edit'; }
     if ($('hodFullName')) $('hodFullName').value = hod && hod.full_name ? hod.full_name : '';
     if ($('hodStaffId')) $('hodStaffId').value = hod && hod.staff_id ? hod.staff_id : '';
     if ($('hodEmail')) $('hodEmail').value = hod && hod.email ? hod.email : '';
@@ -1655,7 +1654,7 @@
     if ($('hodDepartment')) $('hodDepartment').value = hod && hod.department ? hod.department : '';
     if ($('hodStatus')) $('hodStatus').value = hod && hod.is_active === false ? 'inactive' : 'active';
     fillHodDepartmentSelect(hod && hod.department ? hod.department : '');
-    if (panel) panel.scrollIntoView({behavior:'smooth',block:'start'});
+    if (panel && typeof panel.showModal === 'function') panel.showModal(); else if (panel) panel.hidden = false;
   }
   function resetHodForm() {
     var form = $('createHodForm'); if (form) form.reset();
@@ -1664,6 +1663,7 @@
     var submit = $('hodSubmitBtn'); if (submit) submit.textContent = 'Create HOD account';
     var cancel = $('cancelHodEditBtn'); if (cancel) cancel.hidden = true;
     var pwd = $('hodPassword'); if (pwd) { pwd.required = true; pwd.disabled = false; pwd.placeholder = ''; }
+    var panel = $('createHodPanel'); if (panel && panel.open) panel.close();
   }
 
   async function handleCreateHod(e) {
@@ -1694,7 +1694,6 @@
       }
       resetHodForm();
       e.target.reset();
-      var panel=$('createHodPanel'); if(panel) panel.hidden=true;
       await loadStaff();
     } catch(err) { console.error(err); setMessage('createHodMessage', err.message || 'Could not save HOD account.', true); }
     finally { if (btn) btn.disabled = false; }
@@ -1702,7 +1701,6 @@
 
   function openTeacherForm(mode, teacher) {
     var panel = $('createTeacherPanel'); if (panel) panel.hidden = false;
-    var hpanel = $('createHodPanel'); if (hpanel) hpanel.hidden = true;
     var editId = $('teacherEditUserId'); if (editId) editId.value = (mode === 'edit' && teacher) ? (teacher.user_id || '') : '';
     var title = $('teacherFormTitle'); if (title) title.textContent = mode === 'edit' ? 'Edit teacher account' : 'Create teacher account';
     var submit = $('teacherSubmitBtn'); if (submit) submit.textContent = mode === 'edit' ? 'Save teacher changes' : 'Create teacher account';
@@ -2116,6 +2114,10 @@
     } finally { if (btn) btn.disabled = false; }
   }
 
+
+  document.querySelectorAll('dialog.edit-record-dialog').forEach(function (dlg) {
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg && dlg.open) dlg.close(); });
+  });
   document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', signIn);
@@ -2184,8 +2186,8 @@
     var closeEditSubjectBtn = $('closeEditSubjectBtn'); if (closeEditSubjectBtn) closeEditSubjectBtn.addEventListener('click', closeEditSubjectPanel);
     var cancelEditSubjectBtn = $('cancelEditSubjectBtn'); if (cancelEditSubjectBtn) cancelEditSubjectBtn.addEventListener('click', closeEditSubjectPanel);
     var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
-    var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
-    var cancelHodEditBtn = $('cancelHodEditBtn'); if (cancelHodEditBtn) cancelHodEditBtn.addEventListener('click', function(){ resetHodForm(); var p=$('createHodPanel'); if(p) p.hidden=true; });
+    var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', resetHodForm);
+    var cancelHodEditBtn = $('cancelHodEditBtn'); if (cancelHodEditBtn) cancelHodEditBtn.addEventListener('click', resetHodForm);
     var searchInput = $('searchInput');
     if (searchInput) searchInput.addEventListener('input', renderApplications);
     var statusFilter = $('statusFilter');

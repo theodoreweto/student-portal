@@ -234,7 +234,6 @@
     if ($('classId')) $('classId').value = '';
     if ($('classStatus')) $('classStatus').value = 'active';
     if ($('classProgramme')) $('classProgramme').value = ($('profileDept') && $('profileDept').textContent !== '—' ? $('profileDept').textContent : '') || '';
-    var cancel = $('cancelClassEditBtn'); if (cancel) cancel.hidden = true;
     var btn = $('createClassButton'); if (btn) btn.textContent = 'Save class';
   }
 
@@ -242,8 +241,8 @@
     e.preventDefault();
     var btn = $('createClassButton');
     setMsg('classesMessage', '', false);
-    var name = (($('className') || {}).value || '').trim();
-    var capacityRaw = (($('classCapacity') || {}).value || '').trim();
+    var name = (($('newClassName') || {}).value || '').trim();
+    var capacityRaw = (($('newClassCapacity') || {}).value || '').trim();
     var capacity = capacityRaw === '' ? null : Number(capacityRaw);
     if (/\b[ABC]\b/i.test(name) || /\s[ABC]$/i.test(name)) {
       setMsg('classesMessage', 'Do not create A/B/C divisions. Use programme class names like Science 1, Science 2, Science 3.', true);
@@ -255,17 +254,15 @@
     }
     if (btn) btn.disabled = true;
     try {
-      var id = (($('classId') || {}).value || '').trim();
-      var payload = {
+      await invoke('create_class', {
         name: name,
-        academic_year: (($('classAcademicYear') || {}).value || '').trim() || null,
-        level: (($('classLevel') || {}).value || '').trim() || null,
-        stream: (($('classStream') || {}).value || '').trim() || null,
+        academic_year: (($('newClassAcademicYear') || {}).value || '').trim() || null,
+        level: (($('newClassLevel') || {}).value || '').trim() || null,
+        stream: (($('newClassStream') || {}).value || '').trim() || null,
         capacity: capacity,
-        status: (($('classStatus') || {}).value || 'active').trim()
-      };
-      if (id) { payload.class_id = id; await invoke('update_class', payload); toast('Class updated.'); setMsg('classesMessage', 'Class updated.', false); }
-      else { await invoke('create_class', payload); toast('Class created.'); setMsg('classesMessage', 'Class created.', false); }
+        status: (($('newClassStatus') || {}).value || 'active').trim()
+      });
+      toast('Class created.'); setMsg('classesMessage', 'Class created.', false);
       resetClassForm();
       await loadClasses();
       await loadDashboard();
@@ -275,6 +272,28 @@
     } finally { if (btn) btn.disabled = false; }
   }
 
+
+  async function handleEditClass(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    var id = (($('classId') || {}).value || '').trim();
+    var name = (($('className') || {}).value || '').trim();
+    if (!id) return;
+    setMsg('editClassMessage', '', false);
+    var capacityRaw = (($('classCapacity') || {}).value || '').trim();
+    var capacity = capacityRaw === '' ? null : Number(capacityRaw);
+    if (/\b[ABC]\b/i.test(name) || /\s[ABC]$/i.test(name)) { setMsg('editClassMessage', 'Do not create A/B/C divisions. Use programme class names like Science 1, Science 2, Science 3.', true); return; }
+    if (capacity != null && (!Number.isInteger(capacity) || capacity < 0)) { setMsg('editClassMessage', 'Class capacity must be a whole number.', true); return; }
+    if (btn) btn.disabled = true;
+    try {
+      await invoke('update_class', { class_id: id, name: name, academic_year: (($('classAcademicYear') || {}).value || '').trim() || null, level: (($('classLevel') || {}).value || '').trim() || null, stream: (($('classStream') || {}).value || '').trim() || null, capacity: capacity, status: (($('classStatus') || {}).value || 'active').trim() });
+      toast('Class updated.');
+      closeEditClassDialog();
+      await loadClasses();
+      await loadDashboard();
+    } catch (err) { console.error(err); setMsg('editClassMessage', err.message || 'Could not save class.', true); }
+    finally { if (btn) btn.disabled = false; }
+  }
   function fillDepartmentSelects() {
     var depts = academicOptions.departments || [];
     var hodDept = ($('profileDept') && $('profileDept').textContent) || '';
@@ -624,6 +643,10 @@
   function openStudentModal() { var m=$('studentProfileModal'); if(!m) return; m.hidden=false; m.style.display='flex'; }
   function closeStudentModal() { var m=$('studentProfileModal'); if(!m) return; m.hidden=true; m.style.display='none'; }
 
+
+  document.querySelectorAll('dialog.edit-record-dialog').forEach(function (dlg) {
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg && dlg.open) dlg.close(); });
+  });
   document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', login);
@@ -646,7 +669,9 @@
     });
     var createClassForm = $('createClassForm'); if (createClassForm) createClassForm.addEventListener('submit', saveClass);
     var refreshClassesButton = $('refreshClassesButton'); if (refreshClassesButton) refreshClassesButton.addEventListener('click', function(){ loadClasses(); loadDashboard(); });
-    var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', resetClassForm);
+    var editClassForm = $('editClassForm'); if (editClassForm) editClassForm.addEventListener('submit', handleEditClass);
+    var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', closeEditClassDialog);
+    var closeEditClassBtn = $('closeEditClassBtn'); if (closeEditClassBtn) closeEditClassBtn.addEventListener('click', closeEditClassDialog);
     var studentRequestForm = $('studentRequestForm'); if (studentRequestForm) studentRequestForm.addEventListener('submit', submitStudentRequest);
     var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
     $('studentSearch').addEventListener('input', renderStudents);
@@ -708,19 +733,7 @@
       if (editClass) {
         var id = editClass.getAttribute('data-edit-class');
         var c = (departmentClasses || []).find(function(x){ return x.id === id; });
-        if (c) {
-          if ($('classId')) $('classId').value = c.id || '';
-          if ($('className')) $('className').value = c.name || '';
-          if ($('classAcademicYear')) $('classAcademicYear').value = c.academic_year || '';
-          if ($('classLevel')) $('classLevel').value = c.level || '';
-          if ($('classCapacity')) $('classCapacity').value = c.capacity == null ? '' : c.capacity;
-          if ($('classStream')) $('classStream').value = c.stream || '';
-          if ($('classStatus')) $('classStatus').value = c.status || (c.is_active === false ? 'inactive' : 'active');
-          if ($('cancelClassEditBtn')) $('cancelClassEditBtn').hidden = false;
-          if ($('createClassButton')) $('createClassButton').textContent = 'Update class';
-          setMsg('classesMessage', 'Editing "' + (c.name||'') + '". Save to apply changes.', false);
-          var form = $('createClassForm'); if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        if (c) openEditClassDialog(c);
         return;
       }
       var statusBtn = e.target.closest && e.target.closest('[data-class-status]');

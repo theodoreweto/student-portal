@@ -1,5 +1,8 @@
 // Wrapped in DOMContentLoaded to guarantee the HTML is fully loaded before running
 document.addEventListener('DOMContentLoaded', function() {
+  var editDlg = document.getElementById('profileEditDialog');
+  if (editDlg) editDlg.addEventListener('click', function (ev) { if (ev.target === editDlg && editDlg.open) editDlg.close(); });
+
 (function () {
 'use strict';
 
@@ -399,7 +402,7 @@ function enhancePasswordInputs(root) {
                   'announcements',
                   'assignments': 'assignments', 'notifications':
                   'notifications', 'search': 'search',
-                  'profile': 'profile', 'profile-edit': 'profile',
+                  'profile': 'profile',
                   'settings': 'settings'
                   };
 
@@ -482,12 +485,11 @@ function enhancePasswordInputs(root) {
                       '</div>' +
                     '</section>';
                   var editBtn = $('dashEditProfileBtn');
-                  if (editBtn) editBtn.addEventListener('click', function(){ switchView('profile-edit'); });
+                  if (editBtn) editBtn.addEventListener('click', openProfileEditDialog);
                   var avatarTrigger = $('sdAvatarEditTrigger');
                   if (avatarTrigger) {
-                    var openEdit = function(){ switchView('profile-edit'); };
-                    avatarTrigger.addEventListener('click', openEdit);
-                    avatarTrigger.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openEdit(); } });
+                    avatarTrigger.addEventListener('click', openProfileEditDialog);
+                    avatarTrigger.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openProfileEditDialog(); } });
                   }
 }
                     function renderTimetable() {
@@ -841,36 +843,36 @@ function enhancePasswordInputs(root) {
                             });
                             }
 
-function renderProfileEdit() {
-  var el = $('view-profile-edit');
-  if (!el) return;
+function openProfileEditDialog() {
   var p = data.profile || {};
+  var content = $('profileEditDialogContent');
+  var dlg = $('profileEditDialog');
+  if (!content || !dlg) return;
   var avatarSrc = p.avatar ? esc(p.avatar) : '';
-  el.innerHTML =
-    '<div class="page-head"><h1>Edit profile</h1><p>Update your photo and phone numbers.</p></div>' +
-    '<div class="card profile-edit-card">' +
-      '<div class="profile-edit-fields">' +
-        '<div class="pm-field"><label class="pm-label">Profile photo</label>' +
-          '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">' +
-            (p.avatar ? '<img id="profileEditAvatarPreview" src="' + avatarSrc + '" alt="Profile photo" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--line);">' : '<div id="profileEditAvatarPreview" style="width:80px;height:80px;border-radius:50%;background:#eef0f6;display:flex;align-items:center;justify-content:center;font-weight:700;color:#5b4e9c;font-size:24px;">' + esc(p.initials || 'S') + '</div>') +
-            '<div><input id="profileEditAvatarInput" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:240px;"><p class="muted" style="font-size:12px;margin-top:4px;">JPG, PNG, or WebP, max 2 MB.</p></div>' +
-          '</div></div>' +
-        '<div class="pm-field"><label class="pm-label" for="profileEditStudentPhone">Student phone number</label>' +
-          '<input class="pm-input" id="profileEditStudentPhone" type="tel" value="' + esc(p.studentPhone || p.phone || '') + '" placeholder="e.g. +233 24 000 0000"></div>' +
-        '<div class="pm-field"><label class="pm-label" for="profileEditGuardianPhone">Guardian phone number</label>' +
-          '<input class="pm-input" id="profileEditGuardianPhone" type="tel" value="' + esc(p.guardianPhone || '') + '" placeholder="e.g. +233 24 000 0000"></div>' +
-      '</div>' +
-      '<div class="pm-readonly"><p class="pm-readonly-title">School-managed information</p><p class="pm-readonly-text">Your full name, admission date, course, Student ID, current level, gender, home town or region, completion year, and date of birth cannot be changed here. Contact the school office to request a correction.</p></div>' +
-      '<div class="profile-edit-actions">' +
-        '<button type="button" class="btn-ghost profile-cancel-btn" id="profileEditCancel">Cancel</button>' +
-        '<button type="button" class="btn-primary profile-save-btn" id="profileEditSave">Save changes</button>' +
-      '</div>' +
+  content.innerHTML =
+    '<div class="profile-edit-fields">' +
+      '<div class="pm-field"><label class="pm-label">Profile photo</label>' +
+        '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">' +
+          (p.avatar ? '<img id="profileEditAvatarPreview" src="' + avatarSrc + '" alt="Profile photo" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--line);">' : '<div id="profileEditAvatarPreview" style="width:72px;height:72px;border-radius:50%;background:#eef0f6;display:flex;align-items:center;justify-content:center;font-weight:700;color:#5b4e9c;font-size:22px;">' + esc(p.initials || 'S') + '</div>') +
+          '<div><input id="profileEditAvatarInput" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:240px;"><p class="muted" style="font-size:12px;margin-top:4px;">JPG, PNG, or WebP, max 2 MB.</p></div>' +
+        '</div></div>' +
+      '<div class="pm-field"><label class="pm-label" for="profileEditStudentPhone">Student phone number</label>' +
+        '<input class="pm-input" id="profileEditStudentPhone" type="tel" value="' + esc(p.studentPhone || p.phone || '') + '" placeholder="e.g. +233 24 000 0000"></div>' +
+      '<div class="pm-field"><label class="pm-label" for="profileEditGuardianPhone">Guardian phone number</label>' +
+        '<input class="pm-input" id="profileEditGuardianPhone" type="tel" value="' + esc(p.guardianPhone || '') + '" placeholder="e.g. +233 24 000 0000"></div>' +
+    '</div>' +
+    '<div class="pm-readonly" style="margin-top:10px;"><p class="pm-readonly-title">School-managed information</p><p class="pm-readonly-text">Name, admission date, course, ID, level, gender, home town, completion year, and date of birth are managed by the school office.</p></div>' +
+    '<div class="profile-edit-actions" style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end;">' +
+      '<button type="button" class="btn-ghost profile-cancel-btn" id="profileEditCancel">Cancel</button>' +
+      '<button type="button" class="btn-primary profile-save-btn" id="profileEditSave">Save changes</button>' +
     '</div>';
-
+  var close = function(){ if (dlg.open) dlg.close(); };
+  var closeBtn = $('profileEditClose');
+  if (closeBtn) closeBtn.onclick = close;
   var cancelBtn = $('profileEditCancel');
-  if (cancelBtn) cancelBtn.addEventListener('click', goBack);
+  if (cancelBtn) cancelBtn.onclick = close;
   var saveBtn = $('profileEditSave');
-  if (saveBtn) saveBtn.addEventListener('click', async function() {
+  if (saveBtn) saveBtn.onclick = async function() {
     var studentPhone = $('profileEditStudentPhone').value.trim();
     var guardianPhone = $('profileEditGuardianPhone').value.trim();
     var fileInput = $('profileEditAvatarInput');
@@ -880,239 +882,22 @@ function renderProfileEdit() {
       if (file) {
         if (backend && backend.uploadAvatar) {
           var up = await backend.uploadAvatar(file);
-          if (up && up.publicUrl) {
-            await backend.updateAvatarUrl(up.publicUrl);
-            data.profile.avatar = up.publicUrl;
-          }
-        } else {
-          toast('Avatar upload is not available.');
-        }
+          if (up && up.publicUrl) { await backend.updateAvatarUrl(up.publicUrl); data.profile.avatar = up.publicUrl; }
+        } else { toast('Avatar upload is not available.'); }
       }
-      await backend.updateContactDetails({
-        studentPhone: studentPhone,
-        guardianPhone: guardianPhone
-      });
-      data.profile.studentPhone = studentPhone;
-      data.profile.phone = studentPhone;
-      data.profile.guardianPhone = guardianPhone;
+      await backend.updateContactDetails({ studentPhone: studentPhone, guardianPhone: guardianPhone });
+      data.profile.studentPhone = studentPhone; data.profile.phone = studentPhone; data.profile.guardianPhone = guardianPhone;
       renderDashboard();
       toast('Profile updated');
-      goBack();
-    } catch (error) {
-      console.error('Could not update profile', error);
-      toast(error.message || 'Profile could not be saved. Check your connection and try again.');
-    } finally {
-      saveBtn.disabled = false;
-    }
-  });
+      close();
+    } catch (e) { console.error(e); toast('Could not update profile: ' + (e && e.message ? e.message : 'Unknown error')); }
+    finally { saveBtn.disabled = false; }
+  };
+  if (typeof dlg.showModal === 'function') dlg.showModal();
 }
+function renderProfileEdit() { /* profile editing now uses a small dialog */ }
 
-function openAnnouncement(id) {
-                            var a = findAnn(id);
-                            if (!a) return;
-                            markRead(id);
-                            renderAnnouncements(); renderDashboard();
-                            renderNotifications(); updateBadges();
-                            renderAnnouncementDetail(a);
-                            switchView('announcement', 'announcements');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }
-
-                            function renderAnnouncementDetail(a) {
-                            var el = $('view-announcement');
-                            var paras = (a.full || [a.body]).map(function (p) {
-                            return '<p>' + esc(p) + '</p>'; }).join('');
-                            el.innerHTML =
-                            '<div class="detail-meta"><span class="ann-tag ' + esc(a.tagClass) + '">' +
-                                esc(a.tag) + '</span>' +
-                              '<span class="ann-when">' + esc(a.when) + ' · ' +
-                                esc(a.source) + '</span></div>' +
-                            '<h1 class="detail-title">' + esc(a.title) + '</h1>'
-                            +
-                            '<div class="detail-body">' + paras + '</div>' +
-                            '<div class="detail-footer"><span>Posted by ' +
-                                esc(a.source) + '</span><span>School-wide notice</span></div>';
-                            }
-
-                            function renderAssignments() {
-                            var el = $('view-assignments');
-                            var filters =
-                            ['all','pending','submitted','overdue'];
-                            var tabs = filters.map(function (f) {
-                            var label = f.charAt(0).toUpperCase() + f.slice(1);
-                            var count = f === 'all' ? data.assignments.length :
-                            data.assignments.filter(function (a) { return a.status === f; }).length;
-                            return '<button class="tab' + (state.asgFilter === f ? ' active' : '') + '" data-f="' + f + '">' + label + ' (' + count +
-                              ')</button>';
-                            }).join('');
-
-                            var list = data.assignments.filter(function (a) {
-                            return state.asgFilter === 'all' || a.status ===
-                            state.asgFilter; });
-
-                            var rows = list.length ? list.map(function (a) {
-                            return '<div class="assign-row"> <div> <div class="t">' + esc(a.title) + '</div>' +
-                                '<div class="m">' + esc(a.subject) + ' · Due ' +
-                                  esc(a.due) + '</div> </div>' +
-                              '<span class="status-chip ' + a.status + '">' +
-                                a.status + '</span> </div>';
-                            }).join('') : '<div class="empty">No assignments in this category.</div>';
-
-                            el.innerHTML =
-                            '<div class="page-head"> <h1>Assignments</h1> <p>Homework, projects and practicals</p> </div>' +
-                            '<div class="tabs">' + tabs + '</div>' +
-                            '<div class="card">' + rows + '</div>' +
-                            '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;"> Submit work through your subject teacher or the class representative. Overdue items affect your continuous assessment.</p>';
-
-                            el.querySelectorAll('.tab').forEach(function (t) {
-                            t.addEventListener('click', function () {
-                            state.asgFilter = t.getAttribute('data-f');
-                            renderAssignments(); });
-                            });
-                            }
-
-                            function renderNotifications() {
-                            var el = $('view-notifications');
-                            var notes = computeNotifications();
-                            var rows = notes.length ? notes.map(function (n, i)
-                            {
-                            var iconMap = { bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>', doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>', warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>', pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>', wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>' };
-                            return '<div class="notif-row" data-idx="' + i + '"> ' +
-                              '<div class="notif-icon ' + (n.cls || '') + '">' + (iconMap[n.iconSvg] || '') + '</div>' +
-                              '<div class="body"> <div class="t">' + esc(n.title) + '</div> <div class="m">' + esc(n.body) + '</div> </div> </div>';
-                            }).join('') : '<div class="empty">You\'re all caught up.</div>';
-
-                            el.innerHTML =
-                            '<div class="page-head"> <h1>Notifications</h1> <p>' + notes.length + ' item' + (notes.length ===
-                                1 ? '' : 's') + ' need your attention</p> </div>' +
-                            '<div class="card">' + rows + '</div>' +
-                            '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;"> Notification preferences can be adjusted in Settings.</p>';
-
-                            el.querySelectorAll('.notif-row').forEach(function
-                            (r) {
-                            r.addEventListener('click', function () {
-                            var n = notes[Number(r.getAttribute('data-idx'))];
-                            if (!n) return;
-                            if (n.view === 'announcement')
-                            openAnnouncement(n.params.id);
-                            else switchView(n.view);
-                            });
-                            });
-                            }
-
-                            function renderSearchResults() {
-                            var container = $('searchResults');
-                            if (!container) return;
-                            var q = state.searchQuery.trim().toLowerCase();
-                            var groups = {};
-
-                            if (q) {
-                            data.announcements.forEach(function (a) {
-                            if (a.title.toLowerCase().indexOf(q) !== -1 ||
-                            a.body.toLowerCase().indexOf(q) !== -1) {
-                            (groups.Announcements = groups.Announcements ||
-                            []).push({
-                            title: a.title, meta: a.tag + ' · ' + a.when,
-                            action: (function (id) { return function () {
-                            openAnnouncement(id); }; })(a.id)
-                            });
-                            }
-                            });
-                            data.assignments.forEach(function (a) {
-                            if (a.title.toLowerCase().indexOf(q) !== -1 ||
-                            a.subject.toLowerCase().indexOf(q) !== -1) {
-                            (groups.Assignments = groups.Assignments ||
-                            []).push({
-                            title: a.title, meta: a.subject + ' · ' + a.status,
-                            action: function () { switchView('assignments'); }
-                            });
-                            }
-                            });
-                            data.grades.forEach(function (g) {
-                            if (g.subject.toLowerCase().indexOf(q) !== -1) {
-                            (groups.Subjects = groups.Subjects || []).push({
-                            title: g.subject, meta: g.grade + (g.score !== null
-                            ? ' · ' + g.score + '%' : ''),
-                            action: (function (sub) { return function () {
-                            openGradeDetail(sub); }; })(g.subject)
-                            });
-                            }
-                            });
-                            Object.keys(data.timetable).forEach(function (day) {
-                            data.timetable[day].forEach(function (p) {
-                            if (p.type === 'break') return;
-                            if (p.subject.toLowerCase().indexOf(q) !== -1 ||
-                            (p.teacher && p.teacher.toLowerCase().indexOf(q) !==
-                            -1)) {
-                            (groups['Timetable · ' + day] = groups['Timetable · ' + day] || []).push({
-                            title: p.subject, meta: [p.time, p.teacher].filter(Boolean).join(' · '),
-                            action: function () { switchView('timetable'); }
-                            });
-                            }
-                            });
-                            });
-                            }
-
-                            var body = '';
-                            var keys = Object.keys(groups);
-                            if (!q) body = '<div class="empty">Type to search announcements, assignments, subjects and timetable.</div>';
-                            else if (!keys.length) body = '<div class="empty">No results for "' + esc(state.searchQuery) + '". </div>';
-                            else keys.forEach(function (k) {
-                            body += '<div class="search-group"> <h3>' + esc(k) + '</h3>' +
-                              groups[k].map(function (r, i) {
-                              return '<div class="search-result" data-g="' + esc(k) + '" data-i="' + i + '">' +
-                                '<div class="t">' + esc(r.title) + '</div> <div class="m">' + esc(r.meta) + '</div> </div>';
-                              }).join('') + ' </div>';
-                            });
-
-                            container.innerHTML = body;
-                            container.querySelectorAll('.search-result').forEach(function
-                            (r) {
-                            r.addEventListener('click', function () {
-                            var k = r.getAttribute('data-g'), i =
-                            Number(r.getAttribute('data-i'));
-                            groups[k][i].action();
-                            });
-                            });
-                            }
-
-                            function renderSearch() {
-                            var el = $('view-search');
-                            el.innerHTML =
-                            '<div class="page-head"> <h1>Search</h1> <p>Find anything across the portal</p> </div>' +
-                            '<input class="search-input" id="searchInput" placeholder="Search…" value="' + esc(state.searchQuery) + '">' +
-                            '<div id="searchResults"></div>';
-
-                            var inp = $('searchInput');
-                            inp.addEventListener('input', function (e) {
-                            state.searchQuery = e.target.value;
-                            renderSearchResults();
-                            });
-                            inp.focus();
-                            inp.setSelectionRange(inp.value.length,
-                            inp.value.length);
-                            renderSearchResults();
-                            }
-
-                            function renderProfile() {
-                            var el = $('view-profile');
-                            var p = data.profile;
-                            function row(k, v) { return '<div class="info-row"> <span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + '</span></div>'; }
-                            el.innerHTML =
-                            '<div class="page-head"> <h1>My Profile</h1> <p>Your school and contact details</p> </div>' +
-                            '<div class="card"> <div class="profile-top"> <div class="big-av">' + esc(p.initials) + ' </div>' +
-                                '<h2>' + esc(p.name) + '</h2> <p>' + esc(p.form) + '</p>' +
-                                (p.house ? '<span class="house-badge" style="--house-color:' + (HOUSE_COLOURS[p.house] || { value:'#64748b', name:'' }).value + '"><span class="house-badge-dot" aria-hidden="true"></span>' + esc(p.house) + ' House · ' + esc((HOUSE_COLOURS[p.house] || { name:'' }).name) + '</span>' : '') +
-                              '</div>' +
-                              row('Student ID', p.id) + row('Programme',
-                              p.programme) +                                                             row('Level', p.level) +
-                              row('Date of Birth',
-                              p.dob) + row('Email', p.email) +
-                              row('Guardian', p.guardian) + row('Guardian Phone', p.guardianPhone) + ' </div>' +
-                            '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">To correct information on this page, please contact the school office.</p>';
-                            }
-
-                            function renderSettings() {
+function renderSettings() {
                             var el = $('view-settings');
                             var s = data.settings;
 

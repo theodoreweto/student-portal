@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232540">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232450">
+  <link rel="stylesheet" href="staff.css?v=202612232570">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232570">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232450" defer></script>
-  <script src="staff.js?v=202612232540" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232570" defer></script>
+  <script src="staff.js?v=202612232570" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -547,27 +547,29 @@
             <p id="hodMessage" class="message" role="status"></p>
           </section>
 
-          <section class="card" id="createHodPanel" style="margin-top:14px;" hidden>
-            <div class="card-header"><div><h2 id="hodFormTitle">Create HOD account</h2><p class="muted" style="margin:4px 0 0;">Fill in the HOD details and save.</p></div><button id="closeHodPanelBtn" class="button button-outline" type="button">Close</button></div>
-            <form id="createHodForm"><input type="hidden" id="hodEditUserId">
-              <div class="detail-grid">
-                <label>Full name<input id="hodFullName" type="text" required></label>
-                <label>Staff ID<input id="hodStaffId" type="text"></label>
-                <label>Email<input id="hodEmail" type="email" required></label>
-                <label>Phone number (optional)<input id="hodPhone" type="tel"></label>
-                <label>Department / programme<select id="hodDepartment" required><option value="">Select a department</option></select></label>
-                <label>Account status<select id="hodStatus"><option value="active" selected>Active</option><option value="inactive">Inactive</option></select></label>
-                <label>Temporary password
-                  <div class="password-wrap">
-                    <input id="hodPassword" type="password" required minlength="8">
-                    <button type="button" class="password-toggle" data-toggle-password="hodPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-                  </div>
-                </label>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="button button-primary" type="submit" id="hodSubmitBtn">Create HOD account</button><button class="button button-outline" type="button" id="cancelHodEditBtn" hidden>Cancel edit</button></div>
-              <p id="createHodMessage" class="message" role="status"></p>
-            </form>
-          </section>
+          <dialog id="createHodPanel" class="application-dialog confirm-dialog edit-record-dialog">
+            <div class="confirm-dialog-body">
+              <div class="card-header" style="margin-bottom:8px;"><div><div class="eyebrow">HOD account</div><h2 id="hodFormTitle" class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Create HOD account</h2><p class="muted" style="margin:0;">Fill in the HOD details and save.</p></div><button id="closeHodPanelBtn" class="button button-outline" type="button">Close</button></div>
+              <form id="createHodForm"><input type="hidden" id="hodEditUserId">
+                <div class="detail-grid">
+                  <label>Full name<input id="hodFullName" type="text" required></label>
+                  <label>Staff ID<input id="hodStaffId" type="text"></label>
+                  <label>Email<input id="hodEmail" type="email" required></label>
+                  <label>Phone number (optional)<input id="hodPhone" type="tel"></label>
+                  <label>Department / programme<select id="hodDepartment" required><option value="">Select a department</option></select></label>
+                  <label>Account status<select id="hodStatus"><option value="active" selected>Active</option><option value="inactive">Inactive</option></select></label>
+                  <label>Temporary password
+                    <div class="password-wrap">
+                      <input id="hodPassword" type="password" required minlength="8">
+                      <button type="button" class="password-toggle" data-toggle-password="hodPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    </div>
+                  </label>
+                </div>
+                <p id="createHodMessage" class="message" role="status"></p>
+                <div class="confirm-actions" style="margin-top:14px;"><button class="button button-outline" type="button" id="cancelHodEditBtn" hidden>Cancel</button><button class="button button-primary" type="submit" id="hodSubmitBtn">Create HOD account</button></div>
+              </form>
+            </div>
+          </dialog>
 
         </section>
 
