@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="parent.css?v=202612221430">
+  <link rel="stylesheet" href="parent.css?v=202612232410">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="parent.js?v=1" defer></script>
+  <script src="parent.js?v=202612232410" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +37,7 @@
         <label for="loginPassword">Password</label>
         <div class="password-wrap">
           <input id="loginPassword" type="password" autocomplete="current-password" required>
-          <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
+          <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
         <p id="loginError" class="message error" role="alert"></p>
         <button id="loginButton" class="button button-primary" type="submit">Sign in</button>

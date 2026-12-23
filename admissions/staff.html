@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232400">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232400">
+  <link rel="stylesheet" href="staff.css?v=202612232410">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232410">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232400" defer></script>
-  <script src="staff.js?v=202612232400" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232410" defer></script>
+  <script src="staff.js?v=202612232410" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -42,7 +42,7 @@
         <label for="staffPassword">Password</label>
         <div class="password-wrap">
           <input id="staffPassword" type="password" autocomplete="current-password" required>
-          <button type="button" class="password-toggle" data-toggle-password="staffPassword" aria-label="Show password" aria-pressed="false">Show</button>
+          <button type="button" class="password-toggle" data-toggle-password="staffPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
         <p id="loginError" class="message error" role="alert"></p>
         <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
@@ -254,11 +254,11 @@
               <div class="detail-grid">
                 <label>Current password
                   <div class="password-wrap"><input id="adminCurrentPassword" type="password" autocomplete="current-password" required>
-                  <button type="button" class="password-toggle" data-toggle-password="adminCurrentPassword" aria-label="Show password" aria-pressed="false">Show</button></div>
+                  <button type="button" class="password-toggle" data-toggle-password="adminCurrentPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
                 </label>
                 <label>New password (min 8 characters)
                   <div class="password-wrap"><input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" required>
-                  <button type="button" class="password-toggle" data-toggle-password="adminNewPassword" aria-label="Show password" aria-pressed="false">Show</button></div>
+                  <button type="button" class="password-toggle" data-toggle-password="adminNewPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
                 </label>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
@@ -454,7 +454,7 @@
                 <label>Temporary password (required)
                   <div class="password-wrap">
                     <input id="approveTeacherRequestPassword" type="password" required minlength="8">
-                    <button type="button" class="password-toggle" data-toggle-password="approveTeacherRequestPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                    <button type="button" class="password-toggle" data-toggle-password="approveTeacherRequestPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
                   </div>
                 </label>
                 <label>Admin note (optional)<input id="approveTeacherRequestNote" type="text" placeholder="Optional note for HOD"></label>
@@ -558,7 +558,7 @@
                 <label>Temporary password
                   <div class="password-wrap">
                     <input id="hodPassword" type="password" required minlength="8">
-                    <button type="button" class="password-toggle" data-toggle-password="hodPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                    <button type="button" class="password-toggle" data-toggle-password="hodPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
                   </div>
                 </label>
               </div>

@@ -271,9 +271,10 @@ td:first-child { font-weight: 700; color: var(--navy); }
 /* Password visibility toggle */
 .password-wrap{position:relative;display:block}
 .password-wrap input{padding-right:74px !important}
-.password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;line-height:1}
-.password-toggle:hover{background:#f7f9fc}
-.password-toggle:focus-visible{outline:2px solid rgba(43,108,176,.3);outline-offset:1px}
+.password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:34px;height:34px;padding:0;border:0;background:transparent;color:#6a5f86;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;line-height:1}
+.password-toggle:hover{color:#34215f;background:#f5f3f8}
+.password-toggle:focus-visible{outline:2px solid rgba(91,63,166,.28);outline-offset:1px}
+.password-toggle svg{display:block;pointer-events:none}
 
 /* Teacher login action layout */
 .auth-links-row { display: flex; justify-content: flex-end; margin-top: 8px; }
