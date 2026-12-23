@@ -1862,7 +1862,7 @@
     host.innerHTML =
       '<section class="card">' +
         '<div class="card-header"><div><h2>Result submissions</h2><p class="muted">Review HOD-approved scores and authorize decisions. Administrator never edits student scores.</p></div>' +
-          '<button type="button" class="button button-outline btn-refresh" data-submissions-refresh><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button></div>' +
+          '</div>' +
         '<div class="admin-filter-bar">' +
           '<label>Department<select data-sub-filter="hod_department"><option value="">All departments</option></select></label>' +
           '<label>Class<select data-sub-filter="class_name"><option value="">All classes</option></select></label>' +
@@ -1889,8 +1889,6 @@
       host.querySelectorAll('[data-sub-filter]').forEach(function (sel) { sel.value = ''; });
       renderSubmissionsView(viewId);
     });
-    var refresh = host.querySelector('[data-submissions-refresh]');
-    if (refresh) refresh.addEventListener('click', loadSubmissions);
   }
 
   function populateSubmissionFilters() {
@@ -2129,23 +2127,17 @@
     var openAddHodBtn = $('openAddHodBtn'); if (openAddHodBtn) openAddHodBtn.addEventListener('click', function(){ resetHodForm(); fillHodDepartmentSelect(); openHodForm('create', null); });
     var teacherRequestStatusFilter = $('teacherRequestStatusFilter'); if (teacherRequestStatusFilter) teacherRequestStatusFilter.addEventListener('change', renderTeacherRequests);
     var teacherAccountStatusFilter = $('teacherAccountStatusFilter'); if (teacherAccountStatusFilter) teacherAccountStatusFilter.addEventListener('change', renderStaff);
-    var refreshTeachersListBtn = $('refreshTeachersListBtn'); if (refreshTeachersListBtn) refreshTeachersListBtn.addEventListener('click', loadStaff);
-    var refreshDashboardBtn = $('refreshDashboardBtn'); if (refreshDashboardBtn) refreshDashboardBtn.addEventListener('click', loadDashboardStats);
     var goToNotificationsBtn = $('goToNotificationsBtn'); if (goToNotificationsBtn) goToNotificationsBtn.addEventListener('click', function(){ setAdminView('notifications'); });
-    var refreshApprovalHistoryBtn = $('refreshApprovalHistoryBtn'); if (refreshApprovalHistoryBtn) refreshApprovalHistoryBtn.addEventListener('click', loadApprovalHistory);
-    var refreshNotificationsBtn = $('refreshNotificationsBtn'); if (refreshNotificationsBtn) refreshNotificationsBtn.addEventListener('click', loadAdminNotifications);
     var markAllNotificationsBtn = $('markAllNotificationsBtn'); if (markAllNotificationsBtn) markAllNotificationsBtn.addEventListener('click', async function(){ await invokeStaffAction('mark_all_notifications_read', {}); await loadAdminNotifications(); showToast('All notifications marked read.'); });
     var changeAdminPasswordForm = $('changeAdminPasswordForm'); if (changeAdminPasswordForm) changeAdminPasswordForm.addEventListener('submit', changeAdminPassword);
     var settingsSignOutBtn = $('settingsSignOutBtn'); if (settingsSignOutBtn) settingsSignOutBtn.addEventListener('click', signOut);
     var cancelSubmissionDecisionBtn = $('cancelSubmissionDecisionBtn'); if (cancelSubmissionDecisionBtn) cancelSubmissionDecisionBtn.addEventListener('click', function(){ $('submissionDecisionDialog').close(); });
     var confirmSubmissionDecisionBtn = $('confirmSubmissionDecisionBtn'); if (confirmSubmissionDecisionBtn) confirmSubmissionDecisionBtn.addEventListener('click', confirmSubmissionDecision);
 
-    var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
     var teacherSelfRegStatusFilter = $('teacherSelfRegStatusFilter'); if (teacherSelfRegStatusFilter) teacherSelfRegStatusFilter.addEventListener('change', renderTeacherSelfRegistrations);
     var approveTeacherRequestForm = $('approveTeacherRequestForm'); if (approveTeacherRequestForm) approveTeacherRequestForm.addEventListener('submit', approveTeacherRequest);
     var rejectTeacherRequestBtn = $('rejectTeacherRequestBtn'); if (rejectTeacherRequestBtn) rejectTeacherRequestBtn.addEventListener('click', rejectTeacherRequest);
     var closeApproveTeacherRequestBtn = $('closeApproveTeacherRequestBtn'); if (closeApproveTeacherRequestBtn) closeApproveTeacherRequestBtn.addEventListener('click', function(){ $('approveTeacherRequestPanel').hidden = true; });
-    var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
     var studentRequestDeptFilter = $('studentRequestDeptFilter');
     if (studentRequestDeptFilter) studentRequestDeptFilter.addEventListener('change', function(){ studentRequestFilters.department = studentRequestDeptFilter.value || ''; studentRequestFilters.class_name = ''; renderStudentRequests(); });
     var studentRequestClassFilter = $('studentRequestClassFilter');
@@ -2177,7 +2169,6 @@
     });
     var createDeptForm = $('createDepartmentForm'); if (createDeptForm) createDeptForm.addEventListener('submit', handleCreateDepartment);
     var addDeptSubjectForm = $('addDepartmentSubjectForm'); if (addDeptSubjectForm) addDeptSubjectForm.addEventListener('submit', handleAddDepartmentSubject);
-    var refreshDepartmentsBtn = $('refreshDepartmentsBtn'); if (refreshDepartmentsBtn) refreshDepartmentsBtn.addEventListener('click', loadDepartments);
     var selectedDepartmentSelect = $('selectedDepartmentSelect'); if (selectedDepartmentSelect) selectedDepartmentSelect.addEventListener('change', function(){ departmentState.selectedId = selectedDepartmentSelect.value || ''; });
     var editDeptForm = $('editDepartmentForm'); if (editDeptForm) editDeptForm.addEventListener('submit', handleEditDepartment);
     var closeEditDeptBtn = $('closeEditDepartmentBtn'); if (closeEditDeptBtn) closeEditDeptBtn.addEventListener('click', closeEditDepartmentPanel);
@@ -2185,7 +2176,6 @@
     var editSubjectForm = $('editSubjectForm'); if (editSubjectForm) editSubjectForm.addEventListener('submit', handleEditSubject);
     var closeEditSubjectBtn = $('closeEditSubjectBtn'); if (closeEditSubjectBtn) closeEditSubjectBtn.addEventListener('click', closeEditSubjectPanel);
     var cancelEditSubjectBtn = $('cancelEditSubjectBtn'); if (cancelEditSubjectBtn) cancelEditSubjectBtn.addEventListener('click', closeEditSubjectPanel);
-    var refreshStaffBtn = $('refreshStaffBtn'); if (refreshStaffBtn) refreshStaffBtn.addEventListener('click', loadStaff);
     var closeHodPanelBtn = $('closeHodPanelBtn'); if (closeHodPanelBtn) closeHodPanelBtn.addEventListener('click', resetHodForm);
     var cancelHodEditBtn = $('cancelHodEditBtn'); if (cancelHodEditBtn) cancelHodEditBtn.addEventListener('click', resetHodForm);
     var searchInput = $('searchInput');
@@ -2196,11 +2186,6 @@
     if (programmeFilter) programmeFilter.addEventListener('change', renderApplications);
     var clearBtn = $('clearFiltersButton');
     if (clearBtn) clearBtn.addEventListener('click', clearApplicationFilters);
-    var refreshButton = $('refreshButton');
-    if (refreshButton) refreshButton.addEventListener('click', function () {
-      refreshButton.disabled = true;
-      loadApplications().finally(function () { refreshButton.disabled = false; });
-    });
     document.querySelectorAll('[data-admin-nav]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         setAdminView(btn.getAttribute('data-admin-nav'));
@@ -2242,11 +2227,6 @@
     });
     var backdrop = $('adminSidebarBackdrop');
     if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
-    var refreshDeletedBtn = $('refreshDeletedStudentsButton');
-    if (refreshDeletedBtn) refreshDeletedBtn.addEventListener('click', function () {
-      refreshDeletedBtn.disabled = true;
-      loadDeletedStudents().finally(function () { refreshDeletedBtn.disabled = false; });
-    });
     var delSearch = $('deletedStudentsSearch');
     if (delSearch) delSearch.addEventListener('input', renderDeletedStudentsList);
     setAdminView('dashboard');

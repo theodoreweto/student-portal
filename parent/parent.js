@@ -156,7 +156,6 @@
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', signIn);
     $('logoutButton').addEventListener('click', signOut);
-    $('refreshBtn').addEventListener('click', loadDashboard);
     $('studentSelect').addEventListener('change', loadResults);
     restoreSession();
   });

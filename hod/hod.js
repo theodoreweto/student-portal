@@ -660,27 +660,22 @@
     });
     applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
-    $('refreshTeachersBtn').addEventListener('click', function(){ loadDashboard(); loadApprovedTeachers(); loadStudentRequests(); });
     var assignTeacherForm = $('assignTeacherForm'); if (assignTeacherForm) assignTeacherForm.addEventListener('submit', submitTeacherAssignment);
-    var refreshApprovedTeachersBtn = $('refreshApprovedTeachersBtn'); if (refreshApprovedTeachersBtn) refreshApprovedTeachersBtn.addEventListener('click', loadApprovedTeachers);
     var teachersRows = $('teachersRows'); if (teachersRows) teachersRows.addEventListener('click', function(e){
       var btn = e.target.closest('[data-remove-assignment]');
       if (btn) removeTeacherAssignment(btn.getAttribute('data-remove-assignment'));
     });
     var createClassForm = $('createClassForm'); if (createClassForm) createClassForm.addEventListener('submit', saveClass);
-    var refreshClassesButton = $('refreshClassesButton'); if (refreshClassesButton) refreshClassesButton.addEventListener('click', function(){ loadClasses(); loadDashboard(); });
     var editClassForm = $('editClassForm'); if (editClassForm) editClassForm.addEventListener('submit', handleEditClass);
     var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', closeEditClassDialog);
     var closeEditClassBtn = $('closeEditClassBtn'); if (closeEditClassBtn) closeEditClassBtn.addEventListener('click', closeEditClassDialog);
     var studentRequestForm = $('studentRequestForm'); if (studentRequestForm) studentRequestForm.addEventListener('submit', submitStudentRequest);
-    var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
     $('studentSearch').addEventListener('input', renderStudents);
     $('studentClassFilter').addEventListener('change', renderStudents);
     $('resClass').addEventListener('change', function(){ fillResultSubjects(); fillResultTerms(); });
     $('resSubject').addEventListener('change', fillResultTerms);
     $('loadResultsBtn').addEventListener('click', loadResults);
     var submitResultsBtn = $('submitResultsBtn'); if (submitResultsBtn) submitResultsBtn.addEventListener('click', submitResultsToAdmin);
-    var refreshHodNotificationsBtn = $('refreshHodNotificationsBtn'); if (refreshHodNotificationsBtn) refreshHodNotificationsBtn.addEventListener('click', loadHodNotifications);
     var markAllHodNotificationsBtn = $('markAllHodNotificationsBtn'); if (markAllHodNotificationsBtn) markAllHodNotificationsBtn.addEventListener('click', async function(){ try { await invoke('mark_all_notifications_read', {}); await loadHodNotifications(); toast('Notifications marked as read.'); } catch(e){ toast(e.message||'Could not mark notifications read.'); } });
     var hodPasswordForm = $('hodPasswordForm'); if (hodPasswordForm) hodPasswordForm.addEventListener('submit', async function(ev){
       ev.preventDefault(); var btn = $('hodPasswordBtn'); setMsg('hodPasswordMessage','',false);

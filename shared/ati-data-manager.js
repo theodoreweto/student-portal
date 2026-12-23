@@ -74,7 +74,7 @@
           '<p class="ati-dm-sub">Recover a deleted item to put it back, or delete it permanently to erase it for good.</p>' +
           '<div class="ati-dm-controls">' +
             '<label>Filter by type<select data-dm-bin-filter><option value="">All record types</option></select></label>' +
-            '<button type="button" class="button button-outline btn-refresh" data-dm-bin-load><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload recycle bin</span></button>' +
+            '' +
           '</div>' +
           '<div class="ati-dm-table-wrap"><table><thead><tr><th>Type</th><th>Item</th><th>Deleted by</th><th>Deleted at</th><th>Action</th></tr></thead><tbody data-dm-bin-rows></tbody></table></div>' +
         '</section>' +

@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612232570">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232570">
+  <link rel="stylesheet" href="hod.css?v=202612232580">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232580">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232570" defer></script>
-  <script src="hod.js?v=202612232570" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232580" defer></script>
+  <script src="hod.js?v=202612232580" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -187,7 +187,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>Department classes</h2><p class="muted">Classes created for <span id="classesDeptLabel">your department</span>.</p></div>
-              <button id="refreshClassesButton" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
+              
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -221,7 +221,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>Approved teachers</h2><p class="muted">Teacher accounts approved by the administrator and available for assignment.</p></div>
-              <button id="refreshApprovedTeachersBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
+              
             </div>
             <div class="table-wrap">
               <table>
@@ -234,7 +234,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>Teacher assignments</h2><p class="muted">Approved teachers and their class/subject assignments in your department.</p></div>
-              <button id="refreshTeachersBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
+              
             </div>
             <p id="teachersMessage" class="message" role="status"></p>
             <div class="table-wrap">
@@ -308,7 +308,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>My student requests</h2><p class="muted">Students you submitted and their approval status.</p></div>
-              <button id="refreshStudentRequestsBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button>
+              
             </div>
             <div class="table-wrap">
               <table>
@@ -339,7 +339,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>Notifications</h2><p class="muted">Teacher request decisions and result approval/rejection notices from the administrator.</p></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="markAllHodNotificationsBtn" class="button button-outline" type="button">Mark all read</button><button id="refreshHodNotificationsBtn" class="button button-outline btn-refresh" type="button"><svg class="btn-refresh-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Reload</span></button></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="markAllHodNotificationsBtn" class="button button-outline" type="button">Mark all read</button></div>
             </div>
             <p id="hodNotificationsMessage" class="message" role="status"></p>
             <div id="hodNotificationsList" class="muted">No notifications yet.</div>

@@ -352,7 +352,6 @@
     });
     applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
-    $('refreshClassesBtn').addEventListener('click', loadDashboard);
     $('studentSearch').addEventListener('input', renderStudents);
     $('studentClassFilter').addEventListener('change', renderStudents);
     $('scoreClass').addEventListener('change', function(){ fillSubjectsForClass(); loadScores(); });

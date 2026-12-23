@@ -288,30 +288,3 @@ td:first-child { font-weight: 700; color: var(--navy); }
 #teacherPendingBackBtn { width: 100%; margin-top: 8px; }
 .login-card h2 { color: #172b4d; }
 
-/* Reload control — compact secondary toolbar action */
-.button.btn-refresh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 6px 11px;
-  border: 1px solid #d4dce7;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #334964;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: .005em;
-  line-height: 1;
-  box-shadow: 0 1px 1px rgba(16, 33, 61, .03);
-  transition: background .15s ease, border-color .15s ease, color .15s ease;
-}
-.button.btn-refresh .btn-refresh-icon { flex: 0 0 auto; color: #587296; transition: color .15s ease; }
-.button.btn-refresh:hover { background: #eef3f9; border-color: #bdcad9; color: #172b4d; }
-.button.btn-refresh:hover .btn-refresh-icon { color: #2f4d73; }
-.button.btn-refresh:active { background: #e4ecf5; }
-.button.btn-refresh:focus-visible { outline: 2px solid rgba(23, 43, 77, .28); outline-offset: 2px; }
-.button.btn-refresh:disabled { opacity: .6; cursor: wait; }
-.button.btn-refresh:disabled .btn-refresh-icon { animation: btn-refresh-spin .9s linear infinite; }
-@keyframes btn-refresh-spin { to { transform: rotate(360deg); } }
