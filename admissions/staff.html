@@ -472,15 +472,30 @@
             <div class="card-header">
               <div>
                 <h2>Student account requests (from HODs)</h2>
-                <p class="muted">HODs submit student details and course/class assignment. Approve to create the student ID and login.</p>
+                <p class="muted">HODs submit student details and course/class assignment. Filter by department and class, then approve requests to create the student ID and login.</p>
               </div>
-              <button id="refreshStudentRequestsBtn" class="button button-outline" type="button">Refresh</button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label class="muted" for="studentRequestDeptFilter" style="font-size:12px;">Department</label>
+                <select id="studentRequestDeptFilter" style="min-width:220px;">
+                  <option value="">All departments</option>
+                </select>
+                <label class="muted" for="studentRequestClassFilter" style="font-size:12px;">Class</label>
+                <select id="studentRequestClassFilter" style="min-width:180px;">
+                  <option value="">All classes</option>
+                </select>
+                <label class="muted" for="studentRequestStatusFilter" style="font-size:12px;">Status</label>
+                <select id="studentRequestStatusFilter" style="min-width:160px;">
+                  <option value="pending">Pending</option>
+                  <option value="">All statuses</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <button id="refreshStudentRequestsBtn" class="button button-outline" type="button">Refresh</button>
+              </div>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Student</th><th>Course / class</th><th>Requested by (HOD dept)</th><th>Status</th><th>Student ID</th><th>Action</th></tr></thead>
-                <tbody id="studentRequestRows"><tr><td colspan="6" class="muted">No student requests yet.</td></tr></tbody>
-              </table>
+            <p id="studentRequestSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>
+            <div id="studentRequestGroups" class="table-wrap">
+              <p class="muted">No student requests yet.</p>
             </div>
             <p id="studentRequestAdminMessage" class="message" role="status"></p>
           </section>

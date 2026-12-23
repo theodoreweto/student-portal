@@ -1215,27 +1215,89 @@
     }
   }
   var studentRequests = [];
+  var studentRequestFilters = { department: '', class_name: '', status: 'pending' };
+
+  function studentRequestDeptValue(r) { return String(r.department || r.programme || r.hod_department || '').trim(); }
+  function studentRequestClassValue(r) { return String(r.class_name || '').trim(); }
+
+  function updateStudentRequestFilterOptions() {
+    var deptSel = $('studentRequestDeptFilter');
+    var classSel = $('studentRequestClassFilter');
+    var statusSel = $('studentRequestStatusFilter');
+    if (statusSel && statusSel.value !== studentRequestFilters.status) statusSel.value = studentRequestFilters.status;
+    if (deptSel) {
+      var prevDept = deptSel.value || studentRequestFilters.department || '';
+      var depts = Object.keys(studentRequests.reduce(function(acc, r){ var v = studentRequestDeptValue(r); if (v) acc[v]=true; return acc; }, {})).sort();
+      deptSel.innerHTML = '<option value="">All departments</option>' + depts.map(function(d){ return '<option value="'+escapeHtml(d)+'">'+escapeHtml(d)+'</option>'; }).join('');
+      if (prevDept && depts.indexOf(prevDept) >= 0) deptSel.value = prevDept; else deptSel.value = '';
+      studentRequestFilters.department = deptSel.value || '';
+    }
+    if (classSel) {
+      var prevClass = classSel.value || studentRequestFilters.class_name || '';
+      var classPool = studentRequests.filter(function(r){ return !studentRequestFilters.department || studentRequestDeptValue(r) === studentRequestFilters.department; });
+      var classes = Object.keys(classPool.reduce(function(acc, r){ var v = studentRequestClassValue(r); if (v) acc[v]=true; return acc; }, {})).sort();
+      classSel.innerHTML = '<option value="">All classes</option>' + classes.map(function(c){ return '<option value="'+escapeHtml(c)+'">'+escapeHtml(c)+'</option>'; }).join('');
+      if (prevClass && classes.indexOf(prevClass) >= 0) classSel.value = prevClass; else classSel.value = '';
+      studentRequestFilters.class_name = classSel.value || '';
+    }
+  }
+
+  function filteredStudentRequests() {
+    return (studentRequests || []).filter(function(r){
+      if (studentRequestFilters.status && String(r.status || 'pending').toLowerCase() !== studentRequestFilters.status) return false;
+      if (studentRequestFilters.department && studentRequestDeptValue(r) !== studentRequestFilters.department) return false;
+      if (studentRequestFilters.class_name && studentRequestClassValue(r) !== studentRequestFilters.class_name) return false;
+      return true;
+    });
+  }
 
   function renderStudentRequests() {
-    var body = $('studentRequestRows');
-    if (!body) return;
-    if (!studentRequests.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No student requests yet.</td></tr>'; return; }
-    body.innerHTML = studentRequests.map(function(r){
-      var status = String(r.status || 'pending').toLowerCase();
-      var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Pending');
-      var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>';
-      var course = [r.department || r.programme, r.class_name, r.house].filter(Boolean).join(' · ');
-      var actions = status === 'pending'
-        ? '<button class="button button-outline" type="button" data-approve-student-request="' + escapeHtml(r.id) + '">Review / approve</button>'
-        : '<span class="muted">—</span>';
-      return '<tr>' +
-        '<td>' + escapeHtml(r.full_name || '') + '</td>' +
-        '<td>' + escapeHtml(course || '—') + '</td>' +
-        '<td>' + escapeHtml(r.hod_department || '—') + '</td>' +
-        '<td>' + pill + '</td>' +
-        '<td>' + escapeHtml(r.approved_student_id || '—') + '</td>' +
-        '<td>' + actions + '</td>' +
-      '</tr>';
+    var root = $('studentRequestGroups');
+    if (!root) return;
+    updateStudentRequestFilterOptions();
+    var rows = filteredStudentRequests();
+    var summary = $('studentRequestSummary');
+    if (summary) {
+      summary.textContent = rows.length + ' request(s) shown' +
+        (studentRequestFilters.department ? ' · Department: ' + studentRequestFilters.department : ' · All departments') +
+        (studentRequestFilters.class_name ? ' · Class: ' + studentRequestFilters.class_name : ' · All classes') +
+        (studentRequestFilters.status ? ' · ' + studentRequestFilters.status : ' · all statuses');
+    }
+    if (!rows.length) { root.innerHTML = '<p class="muted">No student requests match the selected department/class.</p>'; return; }
+    var groups = [];
+    var map = {};
+    rows.forEach(function(r){
+      var dept = studentRequestDeptValue(r) || 'Unspecified department';
+      var cls = studentRequestClassValue(r) || 'Unspecified class';
+      var key = dept + '||' + cls;
+      if (!map[key]) { map[key] = { department: dept, class_name: cls, items: [] }; groups.push(map[key]); }
+      map[key].items.push(r);
+    });
+    root.innerHTML = groups.map(function(g){
+      var body = g.items.map(function(r){
+        var status = String(r.status || 'pending').toLowerCase();
+        var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Pending');
+        var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>';
+        var actions = status === 'pending'
+          ? '<button class="button button-outline" type="button" data-approve-student-request="' + escapeHtml(r.id) + '">Review / approve</button>'
+          : '<span class="muted">—</span>';
+        var details = [r.gender, r.phone, r.contact_email].filter(Boolean).join(' · ');
+        return '<tr>' +
+          '<td>' + escapeHtml(r.full_name || '') + '</td>' +
+          '<td>' + escapeHtml(details || '—') + '</td>' +
+          '<td>' + escapeHtml(r.hod_department || '—') + '</td>' +
+          '<td>' + pill + '</td>' +
+          '<td>' + escapeHtml(r.approved_student_id || '—') + '</td>' +
+          '<td>' + actions + '</td>' +
+        '</tr>';
+      }).join('');
+      return '<section class="card" style="padding:14px;margin-top:10px;border:1px solid #e5e7eb;box-shadow:none;">'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px;">'
+        + '<div><div style="font-weight:700;color:#172b4d;">' + escapeHtml(g.department) + ' <span class="muted">· ' + escapeHtml(g.class_name) + '</span></div>'
+        + '<div class="muted" style="margin-top:4px;">' + g.items.length + ' student request(s)</div></div>'
+        + '</div>'
+        + '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Details</th><th>Requested by (HOD dept)</th><th>Status</th><th>Student ID</th><th>Action</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+        + '</section>';
     }).join('');
   }
 
@@ -1246,8 +1308,8 @@
       renderStudentRequests();
     } catch (e) {
       console.error(e);
-      var body = $('studentRequestRows');
-      if (body) body.innerHTML = '<tr><td colspan="6" class="muted">Could not load student requests.</td></tr>';
+      var root = $('studentRequestGroups');
+      if (root) root.innerHTML = '<p class="muted">Could not load student requests.</p>';
       var msg = $('studentRequestAdminMessage'); if (msg) { msg.textContent = e.message || 'Could not load student requests.'; msg.classList.add('error'); }
     }
   }
@@ -1966,6 +2028,12 @@
     var rejectTeacherRequestBtn = $('rejectTeacherRequestBtn'); if (rejectTeacherRequestBtn) rejectTeacherRequestBtn.addEventListener('click', rejectTeacherRequest);
     var closeApproveTeacherRequestBtn = $('closeApproveTeacherRequestBtn'); if (closeApproveTeacherRequestBtn) closeApproveTeacherRequestBtn.addEventListener('click', function(){ $('approveTeacherRequestPanel').hidden = true; });
     var refreshStudentRequestsBtn = $('refreshStudentRequestsBtn'); if (refreshStudentRequestsBtn) refreshStudentRequestsBtn.addEventListener('click', loadStudentRequests);
+    var studentRequestDeptFilter = $('studentRequestDeptFilter');
+    if (studentRequestDeptFilter) studentRequestDeptFilter.addEventListener('change', function(){ studentRequestFilters.department = studentRequestDeptFilter.value || ''; studentRequestFilters.class_name = ''; renderStudentRequests(); });
+    var studentRequestClassFilter = $('studentRequestClassFilter');
+    if (studentRequestClassFilter) studentRequestClassFilter.addEventListener('change', function(){ studentRequestFilters.class_name = studentRequestClassFilter.value || ''; renderStudentRequests(); });
+    var studentRequestStatusFilter = $('studentRequestStatusFilter');
+    if (studentRequestStatusFilter) studentRequestStatusFilter.addEventListener('change', function(){ studentRequestFilters.status = studentRequestStatusFilter.value || ''; renderStudentRequests(); });
     var approveStudentRequestForm = $('approveStudentRequestForm'); if (approveStudentRequestForm) approveStudentRequestForm.addEventListener('submit', approveStudentRequest);
     var rejectStudentRequestBtn = $('rejectStudentRequestBtn'); if (rejectStudentRequestBtn) rejectStudentRequestBtn.addEventListener('click', rejectStudentRequest);
     var closeApproveStudentRequestBtn = $('closeApproveStudentRequestBtn'); if (closeApproveStudentRequestBtn) closeApproveStudentRequestBtn.addEventListener('click', function(){ $('approveStudentRequestPanel').hidden = true; });
