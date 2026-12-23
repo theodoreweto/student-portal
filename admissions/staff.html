@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232500">
+  <link rel="stylesheet" href="staff.css?v=202612232520">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232450">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
@@ -386,13 +386,20 @@
             </form>
           </section>
 
-          <section class="card" id="editDepartmentPanel" style="margin-top:14px;" hidden>
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header"><div><h2>All departments</h2><p class="muted">Click a department to manage its subjects.</p></div></div>
+            <div id="departmentsList" class="muted">No departments yet.</div>
+          </section>
+        </section>
+
+        <section class="admin-view" id="adminViewEditDepartment" data-admin-view="edit-department" hidden>
+          <section class="card">
             <div class="card-header">
               <div>
                 <h2>Edit department</h2>
                 <p class="muted" id="editDepartmentMeta" style="margin:4px 0 0;">Update the department details.</p>
               </div>
-              <button id="closeEditDepartmentBtn" class="button button-outline" type="button">Close</button>
+              <button id="closeEditDepartmentBtn" class="button button-outline" type="button">Back to departments</button>
             </div>
             <form id="editDepartmentForm">
               <input type="hidden" id="editDepartmentId">
@@ -408,14 +415,16 @@
               <p id="editDepartmentMessage" class="message" role="status"></p>
             </form>
           </section>
+        </section>
 
-          <section class="card" id="editSubjectPanel" style="margin-top:14px;" hidden>
+        <section class="admin-view" id="adminViewEditSubject" data-admin-view="edit-subject" hidden>
+          <section class="card">
             <div class="card-header">
               <div>
                 <h2>Edit subject / course</h2>
                 <p class="muted" id="editSubjectMeta" style="margin:4px 0 0;">Update the subject details.</p>
               </div>
-              <button id="closeEditSubjectBtn" class="button button-outline" type="button">Close</button>
+              <button id="closeEditSubjectBtn" class="button button-outline" type="button">Back to departments</button>
             </div>
             <form id="editSubjectForm">
               <input type="hidden" id="editSubjectId">
@@ -430,11 +439,6 @@
               </div>
               <p id="editSubjectMessage" class="message" role="status"></p>
             </form>
-          </section>
-
-          <section class="card" style="margin-top:14px;">
-            <div class="card-header"><div><h2>All departments</h2><p class="muted">Click a department to manage its subjects.</p></div></div>
-            <div id="departmentsList" class="muted">No departments yet.</div>
           </section>
         </section>
 

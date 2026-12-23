@@ -826,6 +826,8 @@
     'student-requests': ['Student Requests', 'Review HOD-submitted student account requests and approve or reject.'],
     applications: ['Applications', 'Review applications, update status, and enroll accepted applicants.'],
     departments: ['Departments / programmes', 'Create departments and add subjects/courses for each department.'],
+    'edit-department': ['Edit department', 'Update the department details and save your changes.'],
+    'edit-subject': ['Edit subject / course', 'Update the subject details and save your changes.'],
     'deleted-students': ['Deleted students', 'Restore students who were removed from the portal (same password is kept).'],
     'data-manager': ['Data & recycle bin', 'Edit or delete any record in your access, then recover or permanently delete items from the recycle bin.'],
     'new-application': ['New application', 'Record full application details. You can enroll from Applications after acceptance.']
@@ -1090,14 +1092,14 @@
     $('editDepartmentDescription').value = dept.description || '';
     setMessage('editDepartmentMessage','',false);
     $('editDepartmentMeta').textContent = 'Editing: ' + (dept.name || 'Department');
-    $('editDepartmentPanel').hidden = false;
-    $('editDepartmentPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setAdminView('edit-department');
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
   function closeEditDepartmentPanel() {
     $('editDepartmentId').value = '';
     if ($('editDepartmentForm')) $('editDepartmentForm').reset();
     setMessage('editDepartmentMessage','',false);
-    $('editDepartmentPanel').hidden = true;
+    setAdminView('departments');
   }
   async function handleEditDepartment(e) {
     e.preventDefault();
@@ -1132,14 +1134,14 @@
     $('editSubjectType').value = (subj.subject_type || 'core').toLowerCase();
     setMessage('editSubjectMessage','',false);
     $('editSubjectMeta').textContent = (subj._deptName ? subj._deptName + ' · ' : '') + (subj.subject_name || 'Subject');
-    $('editSubjectPanel').hidden = false;
-    $('editSubjectPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setAdminView('edit-subject');
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
   function closeEditSubjectPanel() {
     $('editSubjectId').value = '';
     if ($('editSubjectForm')) $('editSubjectForm').reset();
     setMessage('editSubjectMessage','',false);
-    $('editSubjectPanel').hidden = true;
+    setAdminView('departments');
   }
   async function handleEditSubject(e) {
     e.preventDefault();
