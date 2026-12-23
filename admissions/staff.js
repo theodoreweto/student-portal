@@ -1092,14 +1092,16 @@
     $('editDepartmentDescription').value = dept.description || '';
     setMessage('editDepartmentMessage','',false);
     $('editDepartmentMeta').textContent = 'Editing: ' + (dept.name || 'Department');
-    setAdminView('edit-department');
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    var dlg = $('editDepartmentDialog');
+    if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    else if (dlg) dlg.setAttribute('open', '');
   }
   function closeEditDepartmentPanel() {
     $('editDepartmentId').value = '';
     if ($('editDepartmentForm')) $('editDepartmentForm').reset();
     setMessage('editDepartmentMessage','',false);
-    setAdminView('departments');
+    var dlg = $('editDepartmentDialog');
+    if (dlg && dlg.open) dlg.close();
   }
   async function handleEditDepartment(e) {
     e.preventDefault();
@@ -1134,14 +1136,16 @@
     $('editSubjectType').value = (subj.subject_type || 'core').toLowerCase();
     setMessage('editSubjectMessage','',false);
     $('editSubjectMeta').textContent = (subj._deptName ? subj._deptName + ' · ' : '') + (subj.subject_name || 'Subject');
-    setAdminView('edit-subject');
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    var dlg = $('editSubjectDialog');
+    if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    else if (dlg) dlg.setAttribute('open', '');
   }
   function closeEditSubjectPanel() {
     $('editSubjectId').value = '';
     if ($('editSubjectForm')) $('editSubjectForm').reset();
     setMessage('editSubjectMessage','',false);
-    setAdminView('departments');
+    var dlg = $('editSubjectDialog');
+    if (dlg && dlg.open) dlg.close();
   }
   async function handleEditSubject(e) {
     e.preventDefault();

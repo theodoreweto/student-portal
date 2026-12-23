@@ -317,3 +317,9 @@ td:first-child { font-weight: 700; color: var(--navy); }
   .subject-row { padding: 13px 16px; flex-direction: column; align-items: flex-start; }
   .dept-subjects-head, .subject-empty { padding-left: 16px; padding-right: 16px; }
 }
+
+/* Small edit dialog */
+.edit-record-dialog { width: min(560px, calc(100% - 28px)); }
+.edit-record-dialog .card-header { align-items: flex-start; }
+.edit-record-dialog .detail-grid { margin-top: 6px; }
+@media (max-width: 700px) { .edit-record-dialog .detail-grid { grid-template-columns: 1fr; } }
