@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612231700">
+  <link rel="stylesheet" href="hod.css?v=202612231800">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
-  <script src="hod.js?v=202612231700" defer></script>
+  <script src="hod.js?v=202612231800" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -65,7 +65,7 @@
             </button>
             <button type="button" class="sidebar-link" data-nav="notifications" title="Requests &amp; result decisions">
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-              <span class="sidebar-link-label">Notifications</span>
+              <span class="sidebar-link-label">Notifications <span id="navNotifBadge" class="pill" style="display:none;margin-left:6px;">0</span></span>
             </button>
           </div>
         </div>
@@ -165,11 +165,16 @@
                 <p class="muted">Create classes for your department. These classes can be used when requesting teacher assignments and reviewing class results.</p>
               </div>
             </div>
-            <form id="createClassForm" class="form-grid" style="max-width:760px;">
+            <form id="createClassForm" class="form-grid" style="max-width:980px;">
+              <input type="hidden" id="classId">
               <label>Class name<input id="className" type="text" placeholder="e.g. E1, Form 1A, Level 100" required maxlength="80"></label>
               <label>Academic year (optional)<input id="classAcademicYear" type="text" placeholder="e.g. 2025/2026"></label>
-              <div class="form-actions" style="align-self:end;">
-                <button id="createClassButton" class="button button-primary" type="submit">Create class</button>
+              <label>Level (optional)<input id="classLevel" type="text" placeholder="e.g. Level 100 / Form 1"></label>
+              <label>Stream/section (optional)<input id="classStream" type="text" placeholder="e.g. A / Science"></label>
+              <label>Status<select id="classStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></label>
+              <div class="form-actions" style="align-self:end;display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="createClassButton" class="button button-primary" type="submit">Save class</button>
+                <button id="cancelClassEditBtn" class="button button-outline" type="button" hidden>Cancel edit</button>
               </div>
             </form>
             <p id="classesMessage" class="message" role="status" aria-live="polite"></p>
@@ -182,8 +187,8 @@
             </div>
             <div class="table-wrap">
               <table class="data-table">
-                <thead><tr><th>Class name</th><th>Academic year</th><th>Status</th><th>Created</th></tr></thead>
-                <tbody id="classesBody"><tr><td colspan="4" class="muted-cell">No classes created yet.</td></tr></tbody>
+                <thead><tr><th>Class</th><th>Year/Level</th><th>Usage</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="classesBody"><tr><td colspan="5" class="muted-cell">No classes created yet.</td></tr></tbody>
               </table>
             </div>
           </section>
@@ -335,7 +340,7 @@
           <section class="card">
             <div class="card-heading">
               <div><h2>Notifications</h2><p class="muted">Teacher request decisions and result approval/rejection notices from the administrator.</p></div>
-              <button id="refreshHodNotificationsBtn" class="button button-outline" type="button">Refresh</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="markAllHodNotificationsBtn" class="button button-outline" type="button">Mark all read</button><button id="refreshHodNotificationsBtn" class="button button-outline" type="button">Refresh</button></div>
             </div>
             <p id="hodNotificationsMessage" class="message" role="status"></p>
             <div id="hodNotificationsList" class="muted">No notifications yet.</div>

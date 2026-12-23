@@ -147,18 +147,43 @@ Deno.serve(async (request: Request) => {
     return students.map((p: any) => ({ ...p, class_name: p.form }));
   }
 
-  async function listDeptClasses() {
+  async function listDeptClasses(includeInactive = false) {
     const deptId = hod?.department_id as string | undefined;
     if (!deptId) return [] as any[];
-    const { data, error } = await adminClient.from("department_classes")
-      .select("id, name, academic_year, is_active, created_at")
+    let q = adminClient.from("department_classes")
+      .select("id, name, academic_year, level, stream, status, is_active, created_at, updated_at")
       .eq("department_id", deptId).order("name", { ascending: true });
+    if (!includeInactive) q = q.neq("status", "archived");
+    let { data, error } = await q;
     if (error) {
-      // Table may not exist yet in older environments; degrade gracefully.
-      console.error("listDeptClasses:", error.message);
-      return [] as any[];
+      const fb = await adminClient.from("department_classes").select("id, name, academic_year, is_active, created_at").eq("department_id", deptId).order("name", { ascending: true });
+      if (fb.error) { console.error("listDeptClasses:", fb.error.message); return [] as any[]; }
+      data = (fb.data || []).map((c: any) => ({ ...c, status: c.is_active === false ? "inactive" : "active", level: null, stream: null, updated_at: c.created_at }));
     }
-    return data || [];
+    const rows = (data || []).map((c: any) => { const status = c.status || (c.is_active === false ? "inactive" : "active"); return { ...c, status, is_active: status === "active" }; });
+    return includeInactive ? rows : rows.filter((c: any) => c.status !== "archived");
+  }
+
+  async function classUsage(name: string) {
+    const className = String(name || "").trim();
+    const [assignRes, studentRes, reqRes, gradeRes] = await Promise.all([
+      adminClient.from("teacher_class_assignments").select("id", { count: "exact", head: true }).eq("class_name", className),
+      adminClient.from("student_profiles").select("user_id", { count: "exact", head: true }).eq("form", className).is("deleted_at", null),
+      adminClient.from("student_account_requests").select("id", { count: "exact", head: true }).eq("class_name", className).neq("status", "rejected"),
+      adminClient.from("student_profiles").select("user_id").eq("form", className).is("deleted_at", null).limit(200),
+    ]);
+    let resultCount = 0;
+    const ids = (gradeRes.data || []).map((r: any) => r.user_id).filter(Boolean);
+    if (ids.length) { const { count } = await adminClient.from("student_grades").select("id", { count: "exact", head: true }).in("user_id", ids); resultCount = count || 0; }
+    return { assignments: assignRes.count || 0, students: studentRes.count || 0, student_requests: reqRes.count || 0, results: resultCount };
+  }
+
+  async function activeClassNameAllowed(name: string) {
+    const n = String(name || "").trim().toLowerCase();
+    if (!n) return false;
+    const classes = await listDeptClasses(true);
+    if (!classes.length) return true; // legacy fallback when no class records exist
+    return classes.some((c: any) => String(c.name || "").trim().toLowerCase() === n && c.status === "active");
   }
   function inDeptClass(className: string, assignments: any[]) {
     return assignments.some((a: any) => a.class_name === className);
@@ -170,36 +195,75 @@ Deno.serve(async (request: Request) => {
 
   if (action === "list_classes") {
     if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
-    const classes = await listDeptClasses();
-    return jsonResponse({ classes }, 200, headers);
+    const classes = await listDeptClasses(true);
+    const enriched = [];
+    for (const c of classes) enriched.push({ ...c, usage: await classUsage(c.name) });
+    return jsonResponse({ classes: enriched }, 200, headers);
   }
 
   if (action === "create_class") {
     if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const name = String(body.name || "").trim();
     const academicYear = String(body.academic_year || "").trim() || null;
+    const level = String(body.level || "").trim() || null;
+    const stream = String(body.stream || "").trim() || null;
     if (!name) return jsonResponse({ error: "Class name is required." }, 400, headers);
     if (name.length > 80) return jsonResponse({ error: "Class name is too long." }, 400, headers);
-    const { data: dup } = await adminClient.from("department_classes")
-      .select("id, name, academic_year")
-      .eq("department_id", hod.department_id);
+    const { data: dup } = await adminClient.from("department_classes").select("id,name,academic_year").eq("department_id", hod.department_id);
     const exists = (dup || []).some((c: any) => String(c.name || "").trim().toLowerCase() === name.toLowerCase() && String(c.academic_year || "").trim() === String(academicYear || "").trim());
     if (exists) return jsonResponse({ error: "This class already exists in your department." }, 409, headers);
-    const { data, error } = await adminClient.from("department_classes")
-      .insert({ department_id: hod.department_id, name, academic_year: academicYear, is_active: true, created_by: user.id })
-      .select("id, name, academic_year, is_active, created_at")
-      .single();
+    let { data, error } = await adminClient.from("department_classes").insert({ department_id: hod.department_id, name, academic_year: academicYear, level, stream, status: "active", is_active: true, created_by: user.id, updated_at: new Date().toISOString() }).select("id,name,academic_year,level,stream,status,is_active,created_at").single();
+    if (error && (String(error.message||"").includes("level") || String(error.message||"").includes("stream") || String(error.message||"").includes("status"))) {
+      const fb = await adminClient.from("department_classes").insert({ department_id: hod.department_id, name, academic_year: academicYear, is_active: true, created_by: user.id }).select("id,name,academic_year,is_active,created_at").single();
+      data = fb.data as any; error = fb.error as any;
+    }
     if (error) {
       console.error(error.message);
-      if (String(error.message || "").toLowerCase().includes("duplicate") || String(error.code || "") === "23505") {
-        return jsonResponse({ error: "This class already exists in your department." }, 409, headers);
-      }
-      if (String(error.message || "").includes("department_classes")) {
-        return jsonResponse({ error: "Class storage is not installed yet. Apply the latest database migration." }, 500, headers);
-      }
+      if (String(error.code||"") === "23505" || String(error.message||"").toLowerCase().includes("duplicate")) return jsonResponse({ error: "This class already exists in your department." }, 409, headers);
+      if (String(error.message||"").includes("department_classes")) return jsonResponse({ error: "Class storage is not installed yet. Apply the latest database migration." }, 500, headers);
       return jsonResponse({ error: "Could not create class." }, 500, headers);
     }
     return jsonResponse({ ok: true, class: data }, 200, headers);
+  }
+
+  if (action === "update_class") {
+    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const classId = String(body.class_id || "").trim();
+    const name = String(body.name || "").trim();
+    const academicYear = String(body.academic_year || "").trim() || null;
+    const level = String(body.level || "").trim() || null;
+    const stream = String(body.stream || "").trim() || null;
+    const status = String(body.status || "active").trim().toLowerCase();
+    if (!classId || !name) return jsonResponse({ error: "class_id and class name are required." }, 400, headers);
+    const { data: existing } = await adminClient.from("department_classes").select("id,name").eq("id", classId).eq("department_id", hod.department_id).maybeSingle();
+    if (!existing) return jsonResponse({ error: "Class not found in your department." }, 404, headers);
+    const { data: dup } = await adminClient.from("department_classes").select("id,name,academic_year").eq("department_id", hod.department_id).neq("id", classId);
+    const exists = (dup || []).some((c: any) => String(c.name || "").trim().toLowerCase() === name.toLowerCase() && String(c.academic_year || "").trim() === String(academicYear || "").trim());
+    if (exists) return jsonResponse({ error: "Another class with this name/year already exists." }, 409, headers);
+    const nextStatus = ["active","inactive","archived"].includes(status) ? status : "active";
+    let { data, error } = await adminClient.from("department_classes").update({ name, academic_year: academicYear, level, stream, status: nextStatus, is_active: nextStatus === "active", updated_at: new Date().toISOString(), updated_by: user.id }).eq("id", classId).eq("department_id", hod.department_id).select("id,name,academic_year,level,stream,status,is_active,created_at").single();
+    if (error && (String(error.message||"").includes("status") || String(error.message||"").includes("updated_by") || String(error.message||"").includes("level") || String(error.message||"").includes("stream"))) {
+      const fb = await adminClient.from("department_classes").update({ name, academic_year: academicYear, is_active: nextStatus === "active", updated_at: new Date().toISOString() }).eq("id", classId).eq("department_id", hod.department_id).select("id,name,academic_year,is_active,created_at").single();
+      data = fb.data as any; error = fb.error as any;
+    }
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update class." }, 500, headers); }
+    return jsonResponse({ ok: true, class: data }, 200, headers);
+  }
+
+  if (action === "set_class_status") {
+    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const classId = String(body.class_id || "").trim();
+    const status = String(body.status || "").trim().toLowerCase();
+    if (!classId || !["active","inactive","archived"].includes(status)) return jsonResponse({ error: "class_id and valid status are required." }, 400, headers);
+    const { data: existing } = await adminClient.from("department_classes").select("id,name").eq("id", classId).eq("department_id", hod.department_id).maybeSingle();
+    if (!existing) return jsonResponse({ error: "Class not found in your department." }, 404, headers);
+    let { error } = await adminClient.from("department_classes").update({ status, is_active: status === "active", updated_at: new Date().toISOString(), updated_by: user.id }).eq("id", classId).eq("department_id", hod.department_id);
+    if (error && (String(error.message||"").includes("status") || String(error.message||"").includes("updated_by"))) {
+      const fb = await adminClient.from("department_classes").update({ is_active: status === "active", updated_at: new Date().toISOString() }).eq("id", classId).eq("department_id", hod.department_id);
+      error = fb.error as any;
+    }
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not update class status." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
   }
 
   if (action === "dashboard") {
@@ -436,7 +500,13 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ ok: true, submission_id: submission.id, submitted: editable.length }, 200, headers);
   }
 
-  if (action === "list_notifications" || action === "mark_notification_read") {
+  if (action === "list_notifications" || action === "mark_notification_read" || action === "mark_all_notifications_read") {
+    if (action === "mark_all_notifications_read") {
+      const { data } = await adminClient.from("notifications").select("id").eq("recipient_role", "hod").or("recipient_user_id.eq." + user.id + ",and(recipient_user_id.is.null,recipient_department.eq." + dept + ")").order("created_at", { ascending: false }).limit(200);
+      const ids = (data || []).map((n:any)=>n.id).filter(Boolean);
+      if (ids.length) await adminClient.from("notification_reads").upsert(ids.map((id:string)=>({ notification_id:id, user_id:user.id })), { onConflict: "notification_id,user_id" });
+      return jsonResponse({ ok: true, marked: ids.length }, 200, headers);
+    }
     if (action === "mark_notification_read") {
       const notificationId = String(body.notification_id || "").trim();
       if (!isUuid(notificationId)) return jsonResponse({ error: "A valid notification ID is required." }, 400, headers);
@@ -457,6 +527,14 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ notifications: (data || []).map((n: any) => ({ ...n, is_read: readSet.has(n.id) })) }, 200, headers);
   }
 
+
+  if (action === "change_password") {
+    const newPassword = String(body.new_password || "");
+    if (newPassword.length < 8) return jsonResponse({ error: "Password must be at least 8 characters." }, 400, headers);
+    const { error } = await adminClient.auth.admin.updateUserById(user.id, { password: newPassword });
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not change password." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
+  }
 
   if (action === "get_academic_options") {
     const { data: deptRows, error: dErr } = await adminClient
@@ -506,6 +584,7 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ error: "You can only submit teacher requests for your assigned department." }, 403, headers);
     }
     if (!department && !dept) return jsonResponse({ error: "Select the course/department for this teacher." }, 400, headers);
+    if (className && !(await activeClassNameAllowed(className))) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
     if (className && !subject) return jsonResponse({ error: "Select a subject for the class assignment." }, 400, headers);
 
     // Prevent obvious duplicates
@@ -606,6 +685,35 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ requests: data || [] }, 200, headers);
   }
 
+  if (action === "resubmit_student_request") {
+    const requestId = String(body.request_id || "").trim();
+    if (!isUuid(requestId)) return jsonResponse({ error: "A valid request ID is required." }, 400, headers);
+    const { data: reqRow } = await adminClient.from("student_account_requests").select("*").eq("id", requestId).eq("requested_by", user.id).maybeSingle();
+    if (!reqRow) return jsonResponse({ error: "Request not found." }, 404, headers);
+    if (reqRow.status !== "rejected") return jsonResponse({ error: "Only rejected requests can be corrected and resubmitted." }, 409, headers);
+    const className = body.class_name !== undefined ? (String(body.class_name || "").trim() || null) : reqRow.class_name;
+    if (className && !(await activeClassNameAllowed(className))) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
+    const patch: any = { status: "pending", admin_note: null, reviewed_by: null, reviewed_at: null, updated_at: new Date().toISOString(), revision: Number(reqRow.revision || 1) + 1 };
+    if (body.full_name !== undefined) patch.full_name = String(body.full_name || "").trim() || reqRow.full_name;
+    if (body.date_of_birth !== undefined) patch.date_of_birth = String(body.date_of_birth || "").trim() || null;
+    if (body.gender !== undefined) patch.gender = String(body.gender || "").trim() || null;
+    if (body.phone !== undefined) patch.phone = String(body.phone || "").trim() || null;
+    if (body.contact_email !== undefined) patch.contact_email = String(body.contact_email || "").trim().toLowerCase() || null;
+    if (body.hometown !== undefined) patch.hometown = String(body.hometown || "").trim() || null;
+    if (body.guardian_name !== undefined) patch.guardian_name = String(body.guardian_name || "").trim() || null;
+    if (body.guardian_phone !== undefined) patch.guardian_phone = String(body.guardian_phone || "").trim() || null;
+    if (body.guardian_email !== undefined) patch.guardian_email = String(body.guardian_email || "").trim().toLowerCase() || null;
+    if (body.department !== undefined) patch.department = String(body.department || "").trim() || null;
+    if (body.programme !== undefined) patch.programme = String(body.programme || "").trim() || null;
+    if (body.class_name !== undefined) patch.class_name = className;
+    if (body.house !== undefined) patch.house = String(body.house || "").trim() || null;
+    if (body.notes !== undefined) patch.notes = String(body.notes || "").trim() || null;
+    const { error } = await adminClient.from("student_account_requests").update(patch).eq("id", requestId);
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not resubmit student request." }, 500, headers); }
+    await notifyAdmins({ event_type: "student_request_resubmitted", title: "Student request resubmitted", body: (patch.full_name || reqRow.full_name) + " was corrected and resubmitted by " + (hod.full_name || dept) + ".", link_view: "student-requests", related_entity_type: "student_account_requests", related_entity_id: requestId });
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
   if (action === "submit_student_request") {
     const fullName = String(body.full_name || "").trim();
     const dateOfBirth = String(body.date_of_birth || "").trim() || null;
@@ -625,6 +733,7 @@ Deno.serve(async (request: Request) => {
     if (!department && !dept) return jsonResponse({ error: "Select the course/department for this student." }, 400, headers);
     if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return jsonResponse({ error: "Enter a valid contact email." }, 400, headers);
     if (guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) return jsonResponse({ error: "Enter a valid guardian email." }, 400, headers);
+    if (className && !(await activeClassNameAllowed(className))) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
     if (houseVal && !["Axorlu", "Gbordzor", "Wenya", "Tamakloe"].includes(houseVal)) return jsonResponse({ error: "Select a valid house." }, 400, headers);
 
     let dupQuery = adminClient.from("student_account_requests").select("id").ilike("full_name", fullName).eq("status", "pending");

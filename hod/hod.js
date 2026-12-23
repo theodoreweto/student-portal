@@ -166,13 +166,20 @@
     var tbody = $('classesBody');
     if (!tbody) return;
     if (!departmentClasses.length) {
-      tbody.innerHTML = '<tr><td colspan="4" class="muted-cell">No classes created yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="muted-cell">No classes created yet.</td></tr>';
       return;
     }
     tbody.innerHTML = departmentClasses.map(function (c) {
-      var when = c.created_at ? new Date(c.created_at).toLocaleString() : '—';
-      var status = c.is_active === false ? '<span class="status status-rejected">Inactive</span>' : '<span class="status status-approved">Active</span>';
-      return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.academic_year || '—') + '</td><td>' + status + '</td><td>' + esc(when) + '</td></tr>';
+      var status = c.status || (c.is_active === false ? 'inactive' : 'active');
+      var chip = status === 'active' ? '<span class="status status-approved">Active</span>' : (status === 'archived' ? '<span class="status status-submitted">Archived</span>' : '<span class="status status-rejected">Inactive</span>');
+      var usage = c.usage || {};
+      var usageText = (usage.students||0)+' students · '+(usage.assignments||0)+' assignments · '+(usage.results||0)+' results';
+      var meta = [c.academic_year, c.level, c.stream].filter(Boolean).join(' · ') || '—';
+      return '<tr><td>'+esc(c.name)+'</td><td>'+esc(meta)+'</td><td>'+esc(usageText)+'</td><td>'+chip+'</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;">'
+        + '<button type="button" class="button button-outline btn-sm" data-edit-class="'+esc(c.id)+'">Edit</button>'
+        + (status !== 'active' ? '<button type="button" class="button button-outline btn-sm" data-class-status="active" data-class-id="'+esc(c.id)+'">Activate</button>' : '<button type="button" class="button button-outline btn-sm" data-class-status="inactive" data-class-id="'+esc(c.id)+'">Deactivate</button>')
+        + (status !== 'archived' ? '<button type="button" class="button button-outline btn-sm" data-class-status="archived" data-class-id="'+esc(c.id)+'">Archive</button>' : '')
+        + '</div></td></tr>';
     }).join('');
   }
 
@@ -180,7 +187,7 @@
     try {
       var res = await invoke('list_classes', {});
       departmentClasses = res.classes || [];
-      if ($('ovDeptClasses')) $('ovDeptClasses').textContent = String(departmentClasses.length || 0);
+      if ($('ovDeptClasses')) $('ovDeptClasses').textContent = String(departmentClasses.filter(function(c){return (c.status||'active')!=='archived';}).length || 0);
       renderClasses();
       fillFilters();
       fillDatalist('hodClassOptions', classNameOptions());
@@ -192,30 +199,41 @@
 
   function classNameOptions() {
     var names = {};
-    (departmentClasses || []).forEach(function (c) { if (c && c.name) names[String(c.name).trim()] = true; });
-    (academicOptions.classes || []).forEach(function (n) { if (n) names[String(n).trim()] = true; });
+    (departmentClasses || []).forEach(function (c) { if (c && c.name && (c.status || 'active') === 'active') names[String(c.name).trim()] = true; });
     (classes || []).forEach(function (a) { if (a && a.class_name) names[String(a.class_name).trim()] = true; });
     return Object.keys(names).filter(Boolean).sort();
   }
 
-  async function createClass(e) {
+  function resetClassForm() {
+    var form = $('createClassForm'); if (form) form.reset();
+    if ($('classId')) $('classId').value = '';
+    if ($('classStatus')) $('classStatus').value = 'active';
+    var cancel = $('cancelClassEditBtn'); if (cancel) cancel.hidden = true;
+    var btn = $('createClassButton'); if (btn) btn.textContent = 'Save class';
+  }
+
+  async function saveClass(e) {
     e.preventDefault();
     var btn = $('createClassButton');
     setMsg('classesMessage', '', false);
     if (btn) btn.disabled = true;
     try {
-      await invoke('create_class', {
+      var id = (($('classId') || {}).value || '').trim();
+      var payload = {
         name: (($('className') || {}).value || '').trim(),
-        academic_year: (($('classAcademicYear') || {}).value || '').trim() || null
-      });
-      var form = $('createClassForm'); if (form) form.reset();
-      setMsg('classesMessage', 'Class created.', false);
-      toast('Class created.');
+        academic_year: (($('classAcademicYear') || {}).value || '').trim() || null,
+        level: (($('classLevel') || {}).value || '').trim() || null,
+        stream: (($('classStream') || {}).value || '').trim() || null,
+        status: (($('classStatus') || {}).value || 'active').trim()
+      };
+      if (id) { payload.class_id = id; await invoke('update_class', payload); toast('Class updated.'); setMsg('classesMessage', 'Class updated.', false); }
+      else { await invoke('create_class', payload); toast('Class created.'); setMsg('classesMessage', 'Class created.', false); }
+      resetClassForm();
       await loadClasses();
       await loadDashboard();
     } catch (err) {
       console.error(err);
-      setMsg('classesMessage', err.message || 'Could not create class.', true);
+      setMsg('classesMessage', err.message || 'Could not save class.', true);
     } finally { if (btn) btn.disabled = false; }
   }
 
@@ -341,7 +359,8 @@
       body.innerHTML = rows.map(function(r){
         var when = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
         var course = [r.department || r.programme, r.class_name].filter(Boolean).join(' · ');
-        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(course || '—')+'</td><td>'+statusChip(r.status)+'</td><td>'+esc(r.approved_student_id || '—')+'</td><td>'+esc(r.admin_note||'—')+'</td><td>'+esc(when)+'</td></tr>';
+        var action = r.status === 'rejected' ? '<button type="button" class="button button-outline btn-sm" data-resubmit-student="'+esc(r.id)+'">Correct &amp; resubmit</button>' : '';
+        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(course || '—')+'</td><td>'+statusChip(r.status)+'</td><td>'+esc(r.approved_student_id || '—')+'</td><td>'+esc(r.admin_note||'—')+'</td><td>'+esc(when)+(action?'<div style="margin-top:6px;">'+action+'</div>':'')+'</td></tr>';
       }).join('');
     } catch(e) {
       console.error(e);
@@ -524,13 +543,17 @@
     try {
       var res = await invoke('list_notifications', {});
       var items = res.notifications || [];
+      var unread = items.filter(function(n){ return !n.is_read; }).length;
+      var badge = $('navNotifBadge');
+      if (badge) { badge.textContent = String(unread); badge.style.display = unread ? 'inline-flex' : 'none'; }
       if (!items.length) { list.innerHTML = '<p class="muted">No notifications yet.</p>'; return; }
       list.innerHTML = items.map(function(n){
+        var go = (n.link_view === 'results' || n.link_view === 'scores') ? 'results' : (n.link_view === 'student-requests' ? 'students' : (n.link_view === 'teacher-approvals' ? 'teachers' : ''));
         return '<div class="card" style="margin-bottom:10px;' + (n.is_read ? '' : 'border-left:4px solid #2563eb;') + '">' +
           '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
             '<strong>'+esc(n.title)+'</strong><span class="muted" style="font-size:12px;">'+esc(n.created_at ? new Date(n.created_at).toLocaleString() : '')+'</span>' +
           '</div><p style="margin:6px 0 8px;">'+esc(n.body)+'</p>' +
-          (n.is_read ? '' : '<button type="button" class="button button-outline btn-sm" data-hod-read-notification="'+esc(n.id)+'">Mark read</button>') +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + (go ? '<button type="button" class="button button-outline btn-sm" data-go="'+esc(go)+'">Open</button>' : '') + (n.is_read ? '' : '<button type="button" class="button button-outline btn-sm" data-hod-read-notification="'+esc(n.id)+'">Mark read</button>') + '</div>' +
         '</div>';
       }).join('');
     } catch (err) { list.innerHTML = '<p class="message error">Could not load notifications.</p>'; }
@@ -593,8 +616,9 @@
     applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
     $('refreshTeachersBtn').addEventListener('click', function(){ loadDashboard(); loadTeacherRequests(); loadStudentRequests(); });
-    var createClassForm = $('createClassForm'); if (createClassForm) createClassForm.addEventListener('submit', createClass);
+    var createClassForm = $('createClassForm'); if (createClassForm) createClassForm.addEventListener('submit', saveClass);
     var refreshClassesButton = $('refreshClassesButton'); if (refreshClassesButton) refreshClassesButton.addEventListener('click', function(){ loadClasses(); loadDashboard(); });
+    var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', resetClassForm);
     var teacherRequestForm = $('teacherRequestForm'); if (teacherRequestForm) teacherRequestForm.addEventListener('submit', submitTeacherRequest);
     var refreshTeacherRequestsBtn = $('refreshTeacherRequestsBtn'); if (refreshTeacherRequestsBtn) refreshTeacherRequestsBtn.addEventListener('click', loadTeacherRequests);
     var teacherDept = $('reqTeacherDepartment'); if (teacherDept) teacherDept.addEventListener('change', fillTeacherSubjects);
@@ -607,21 +631,87 @@
     $('loadResultsBtn').addEventListener('click', loadResults);
     var submitResultsBtn = $('submitResultsBtn'); if (submitResultsBtn) submitResultsBtn.addEventListener('click', submitResultsToAdmin);
     var refreshHodNotificationsBtn = $('refreshHodNotificationsBtn'); if (refreshHodNotificationsBtn) refreshHodNotificationsBtn.addEventListener('click', loadHodNotifications);
+    var markAllHodNotificationsBtn = $('markAllHodNotificationsBtn'); if (markAllHodNotificationsBtn) markAllHodNotificationsBtn.addEventListener('click', async function(){ try { await invoke('mark_all_notifications_read', {}); await loadHodNotifications(); toast('Notifications marked as read.'); } catch(e){ toast(e.message||'Could not mark notifications read.'); } });
+    var hodPasswordForm = $('hodPasswordForm'); if (hodPasswordForm) hodPasswordForm.addEventListener('submit', async function(ev){
+      ev.preventDefault(); var btn = $('hodPasswordBtn'); setMsg('hodPasswordMessage','',false);
+      var p1 = (($('hodNewPassword')||{}).value||''); var p2 = (($('hodConfirmPassword')||{}).value||'');
+      if (p1.length < 8) { setMsg('hodPasswordMessage','Password must be at least 8 characters.',true); return; }
+      if (p1 !== p2) { setMsg('hodPasswordMessage','Passwords do not match.',true); return; }
+      if (btn) btn.disabled = true;
+      try { await invoke('change_password', { new_password: p1 }); hodPasswordForm.reset(); setMsg('hodPasswordMessage','Password updated.',false); toast('Password updated.'); }
+      catch(err){ console.error(err); setMsg('hodPasswordMessage', err.message || 'Could not update password.', true); }
+      finally { if (btn) btn.disabled = false; }
+    });
     var reviewBtn = $('reviewResultsBtn');
     if (reviewBtn) reviewBtn.addEventListener('click', function(){ doResultAction('set_under_review', { btnId:'reviewResultsBtn', pending:'Marking under review…', success:'Marked under review' }); });
     var approveBtn = $('approveResultsBtn');
     if (approveBtn) approveBtn.addEventListener('click', function(){ doResultAction('approve_results', { btnId:'approveResultsBtn', pending:'Approving results…', success:'Approved', confirm:'Approve all submitted/rejected results for this class/subject/term? You can then submit them to the administrator.' }); });
     var rejectBtn = $('rejectResultsBtn');
     if (rejectBtn) rejectBtn.addEventListener('click', function(){ doResultAction('reject_results', { btnId:'rejectResultsBtn', pending:'Rejecting results…', success:'Rejected', requireComment:true, confirm:'Reject these results and send them back to the teacher? A reason is required.' }); });
-    document.addEventListener('click', function (e) {
+    async function resubmitStudentRequest(requestId) {
+    try {
+      var res = await invoke('list_student_requests', {});
+      var r = (res.requests || []).find(function(x){ return x.id === requestId; });
+      if (!r) return;
+      var note = window.prompt('Correct and resubmit: full name | class | guardian phone | notes (leave blank to resubmit unchanged)', [r.full_name||'', r.class_name||'', r.guardian_phone||'', r.notes||''].join(' | '));
+      if (note === null) return;
+      var payload = { request_id: requestId };
+      if (note.trim()) {
+        var p = note.split('|').map(function(v){ return v.trim(); });
+        payload.full_name = p[0] || r.full_name;
+        payload.class_name = p[1] || null;
+        payload.guardian_phone = p[2] || null;
+        payload.notes = p[3] || null;
+      }
+      await invoke('resubmit_student_request', payload);
+      toast('Student request resubmitted for admin approval.');
+      await loadStudentRequests();
+      await loadHodNotifications();
+    } catch (err) { console.error(err); toast(err.message || 'Could not resubmit student request.'); }
+  }
+
+  document.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('[data-view-student]');
       if (btn) { e.preventDefault(); openStudentModal(); viewStudentProfile(btn.getAttribute('data-view-student')); }
       if (e.target && e.target.id === 'closeStudentProfileBtn') closeStudentModal();
       if (e.target && e.target.id === 'studentProfileModal') closeStudentModal();
       var resubmit = e.target.closest && e.target.closest('[data-resubmit-teacher]');
       if (resubmit) resubmitTeacherRequest(resubmit.getAttribute('data-resubmit-teacher'));
+      var rs = e.target.closest && e.target.closest('[data-resubmit-student]');
+      if (rs) { resubmitStudentRequest(rs.getAttribute('data-resubmit-student')); return; }
       var readNote = e.target.closest && e.target.closest('[data-hod-read-notification]');
-      if (readNote) invoke('mark_notification_read', { notification_id: readNote.getAttribute('data-hod-read-notification') }).then(loadHodNotifications);
+      if (readNote) invoke('mark_notification_read', { notification_id: readNote.getAttribute('data-hod-read-notification') }).then(loadHodNotifications).catch(function(err){ toast(err.message||'Could not mark read.'); });
+      var editClass = e.target.closest && e.target.closest('[data-edit-class]');
+      if (editClass) {
+        var id = editClass.getAttribute('data-edit-class');
+        var c = (departmentClasses || []).find(function(x){ return x.id === id; });
+        if (c) {
+          if ($('classId')) $('classId').value = c.id || '';
+          if ($('className')) $('className').value = c.name || '';
+          if ($('classAcademicYear')) $('classAcademicYear').value = c.academic_year || '';
+          if ($('classLevel')) $('classLevel').value = c.level || '';
+          if ($('classStream')) $('classStream').value = c.stream || '';
+          if ($('classStatus')) $('classStatus').value = c.status || (c.is_active === false ? 'inactive' : 'active');
+          if ($('cancelClassEditBtn')) $('cancelClassEditBtn').hidden = false;
+          if ($('createClassButton')) $('createClassButton').textContent = 'Update class';
+          setMsg('classesMessage', 'Editing "' + (c.name||'') + '". Save to apply changes.', false);
+          var form = $('createClassForm'); if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
+      var statusBtn = e.target.closest && e.target.closest('[data-class-status]');
+      if (statusBtn) {
+        var classId = statusBtn.getAttribute('data-class-id');
+        var nextStatus = statusBtn.getAttribute('data-class-status');
+        if (!classId || !nextStatus) return;
+        statusBtn.disabled = true;
+        invoke('set_class_status', { class_id: classId, status: nextStatus }).then(function(){ toast('Class status updated.'); return loadClasses(); })
+          .catch(function(err){ console.error(err); toast(err.message || 'Could not update class status.'); })
+          .finally(function(){ statusBtn.disabled = false; });
+        return;
+      }
+      var go = e.target.closest && e.target.closest('[data-go]');
+      if (go) { var v = go.getAttribute('data-go'); if (v) setView(v); }
     });
     restoreSession();
   });
