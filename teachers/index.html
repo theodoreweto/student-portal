@@ -28,11 +28,13 @@
   </header>
 
   <section id="loginPanel" class="login-panel">
-    <div class="eyebrow">Teacher access</div>
-    <h1>Teacher portal</h1>
-    <p class="muted">Sign in with your approved teacher account, or create an account and wait for administrator approval.</p>
+    <div class="login-card">
+      <img class="login-logo" src="../ati-logo.jpeg" alt="Anlo Technical Institute logo">
+      <div class="login-brand-name">Anlo Technical Institute</div>
+      <h1>Teacher sign-in</h1>
+      <p class="muted" style="text-align:center;margin:0 0 4px;font-size:13px;">Sign in with your approved teacher account, or create an account for admin approval.</p>
 
-    <div id="teacherAuthLogin" class="teacher-auth-panel">
+      <div id="teacherAuthLogin" class="teacher-auth-panel">
       <form id="loginForm">
         <label for="teacherEmail">Email</label>
         <input id="teacherEmail" type="email" autocomplete="username" required>
@@ -94,6 +96,7 @@
       <p id="teacherPendingMessage" class="message" style="color:#166534;">Your account has been created successfully and is awaiting administrator approval.</p>
       <p class="muted" id="teacherPendingDetail">You will be able to sign in after an administrator approves your account.</p>
       <button type="button" class="button button-outline" id="teacherPendingBackBtn">Back to Login</button>
+    </div>
     </div>
   </section>
 

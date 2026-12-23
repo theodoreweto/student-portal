@@ -44,11 +44,12 @@
       client.from('announcements').select('*').order('published_at', { ascending: false }),
       client.from('announcement_reads').select('announcement_id').eq('user_id', user.id),
       client.from('student_assignments').select('*').eq('user_id', user.id).order('due_at'),
-      client.from('student_preferences').select('*').eq('user_id', user.id).maybeSingle()
+      client.from('student_preferences').select('*').eq('user_id', user.id).maybeSingle(),
+      client.rpc('get_my_subjects_and_teachers')
     ]);
 
-    requests.forEach(function (result) {
-      if (result.error) throw result.error;
+    requests.forEach(function (result, index) {
+      if (result.error && index !== 11) throw result.error;
     });
 
     var profile = requests[0].data;
@@ -66,6 +67,7 @@
     }));
     var assignments = requests[9].data || [];
     var preferences = requests[10].data || {};
+    var subjectRows = (!requests[11].error && Array.isArray(requests[11].data)) ? requests[11].data : [];
     var currentTerm = terms.find(function (term) { return term.is_current; }) || terms[0] || null;
 
     function mapGrade(row) {
@@ -218,6 +220,17 @@
         };
       }),
       timetable: timetable,
+      subjects: subjectRows.map(function (row) {
+        return {
+          className: row.class_name || profile.form || '',
+          subject: row.subject || '',
+          termName: row.term_name || '',
+          teacherName: row.teacher_name || 'Teacher not assigned',
+          teacherEmail: row.teacher_email || '',
+          department: row.department || profile.department || '',
+          academicYear: row.academic_year || ''
+        };
+      }),
       attendance: Object.keys(weeklyAttendance).sort(function (a, b) {
         return Number(b) - Number(a);
       }).map(function (week) {

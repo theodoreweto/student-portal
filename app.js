@@ -390,7 +390,8 @@ function enhancePasswordInputs(root) {
                   var navHistory = [];
 
                   var viewToNavMap = {
-                  'dashboard': 'dashboard', 'timetable': 'timetable', 'grades':
+                  'dashboard': 'dashboard', 'timetable': 'timetable', 'subjects':
+                  'subjects', 'grades':
                   'grades',
                   'grade-detail': 'grades', 'attendance': 'attendance', 'fees':
                   'fees',
@@ -560,7 +561,35 @@ function enhancePasswordInputs(root) {
                       download.remove();
                       setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
                     });
-                    } function renderGrades() { var el=$('view-grades');
+                    }
+
+                  function renderSubjects() {
+                    var el = $('view-subjects');
+                    if (!el) return;
+                    var rows = Array.isArray(data.subjects) ? data.subjects.slice() : [];
+                    rows.sort(function(a,b){
+                      return String(a.subject||'').localeCompare(String(b.subject||'')) || String(a.teacherName||'').localeCompare(String(b.teacherName||''));
+                    });
+                    var profile = data.profile || {};
+                    var className = profile.form || profile.level || (rows[0] && rows[0].className) || 'your class';
+                    var dept = profile.programme || (rows[0] && rows[0].department) || '';
+                    var list = rows.length ? rows.map(function(r){
+                      var meta = [r.className || className, r.termName, r.academicYear].filter(Boolean).join(' · ');
+                      var teacher = r.teacherName || 'Teacher not assigned';
+                      var email = r.teacherEmail ? '<div class="muted" style="font-size:12px;margin-top:4px;">' + esc(r.teacherEmail) + '</div>' : '';
+                      return '<div class="card" style="padding:14px;margin-bottom:10px;">'
+                        + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">'
+                        + '<div><div style="font-weight:700;color:var(--text);">' + esc(r.subject || 'Subject') + '</div>'
+                        + '<div class="muted" style="font-size:12px;margin-top:4px;">' + esc(meta || 'Assigned subject') + '</div></div>'
+                        + '<div style="text-align:right;min-width:180px;"><div style="font-size:12px;color:var(--text-muted);">Teacher</div><div style="font-weight:600;color:var(--text);">' + esc(teacher) + '</div>' + email + '</div>'
+                        + '</div></div>';
+                    }).join('') : '<div class="card"><p class="muted">No subjects or teacher assignments have been published for your class yet. Check back after your HOD/admin assigns teachers.</p></div>';
+                    el.innerHTML = '<div class="page-head"><h1>My subjects &amp; teachers</h1><p>' + esc(className) + (dept ? ' · ' + esc(dept) : '') + '</p></div>'
+                      + '<div class="card" style="margin-bottom:12px;"><p style="font-size:13px;line-height:1.6;color:var(--text);margin:0;">These are the subjects for your class/department and the teacher assigned to each one.</p></div>'
+                      + list;
+                  }
+
+                  function renderGrades() { var el=$('view-grades');
                           var tabs='<button class="tab' +
                           (state.gradesTab==='current' ? ' active' : '' )
                           + '" data-tab="current">Current Term</button>' +
@@ -1157,7 +1186,8 @@ function openAnnouncement(id) {
                                   enhancePasswordInputs(el); }
                                   /*============ROUTER============*/ var
                                   RENDERERS={ dashboard: renderDashboard,
-                                  timetable: renderTimetable, grades:
+                                  timetable: renderTimetable, subjects:
+                                  renderSubjects, grades:
                                   renderGrades, attendance: renderAttendance,
                                   fees: renderFees, announcements:
                                   renderAnnouncements, assignments:

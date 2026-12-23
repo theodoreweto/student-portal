@@ -31,21 +31,24 @@
   </header>
 
   <section id="loginPanel" class="login-panel">
-    <div class="eyebrow">Staff access</div>
-    <h1>Admissions dashboard</h1>
-    <p class="muted">Sign in with your authorized admissions staff account.</p>
-    <form id="loginForm">
-      <label for="staffEmail">Staff email</label>
-      <input id="staffEmail" type="email" autocomplete="username" required>
-      <label for="staffPassword">Password</label>
-      <div class="password-wrap">
-        <input id="staffPassword" type="password" autocomplete="current-password" required>
-        <button type="button" class="password-toggle" data-toggle-password="staffPassword" aria-label="Show password" aria-pressed="false">Show</button>
-      </div>
-      <p id="loginError" class="message error" role="alert"></p>
-      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
-    </form>
-    <p class="security-note">Access is limited to accounts authorized by the school.</p>
+    <div class="login-card">
+      <img class="login-logo" src="../ati-logo.jpeg" alt="Anlo Technical Institute logo">
+      <div class="login-brand-name">Anlo Technical Institute</div>
+      <h1>Admissions sign-in</h1>
+      <p class="muted" style="text-align:center;margin:0 0 4px;font-size:13px;">Sign in with your authorized admissions staff account.</p>
+      <form id="loginForm">
+        <label for="staffEmail">Staff email</label>
+        <input id="staffEmail" type="email" autocomplete="username" required>
+        <label for="staffPassword">Password</label>
+        <div class="password-wrap">
+          <input id="staffPassword" type="password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" data-toggle-password="staffPassword" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <p id="loginError" class="message error" role="alert"></p>
+        <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+      </form>
+      <p class="security-note">Access is limited to accounts authorized by the school.</p>
+    </div>
   </section>
 
   <div class="admin-sidebar-backdrop" id="adminSidebarBackdrop" hidden></div>

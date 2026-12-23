@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css?v=4.1.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-client.js?v=202612090001"></script>
+<script src="supabase-client.js?v=202612232340"></script>
 </head>
 <body>
 
@@ -73,6 +73,7 @@
       <div class="nav-label">Main</div>
       <a class="nav-link active" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>Dashboard</a>
       <a class="nav-link" data-view="timetable"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Timetable</a>
+      <a class="nav-link" data-view="subjects"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>My Subjects</a>
       <a class="nav-link" data-view="grades"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Grades</a>
       <a class="nav-link" data-view="attendance"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Attendance</a>
       <div class="nav-label">Academic</div>
@@ -103,6 +104,7 @@
 
     <section class="view active" id="view-dashboard"></section>
     <section class="view" id="view-timetable"></section>
+    <section class="view" id="view-subjects"></section>
     <section class="view" id="view-grades"></section>
     <section class="view" id="view-grade-detail"></section>
     <section class="view" id="view-attendance"></section>
@@ -121,6 +123,6 @@
 <div class="modal-root" id="modalRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=4.2.0"></script>
+<script src="app.js?v=4.2.1"></script>
 </body>
 </html>

@@ -26,21 +26,24 @@
   </header>
 
   <section id="loginPanel" class="login-panel">
-    <div class="eyebrow">Parent / guardian access</div>
-    <h1>View published results</h1>
-    <p class="muted">Sign in to view published results for students linked to your account. Draft or unpublished results are not shown.</p>
-    <form id="loginForm">
-      <label for="loginEmail">Email</label>
-      <input id="loginEmail" type="email" autocomplete="username" required>
-      <label for="loginPassword">Password</label>
-      <div class="password-wrap">
-        <input id="loginPassword" type="password" autocomplete="current-password" required>
-        <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
-      </div>
-      <p id="loginError" class="message error" role="alert"></p>
-      <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
-    </form>
-    <p class="security-note">Only published results are available to parents/guardians.</p>
+    <div class="login-card">
+      <img class="login-logo" src="../ati-logo.jpeg" alt="Anlo Technical Institute logo">
+      <div class="login-brand-name">Anlo Technical Institute</div>
+      <h1>Parent / guardian sign-in</h1>
+      <p class="muted" style="text-align:center;margin:0 0 4px;font-size:13px;">Sign in to view published results for students linked to your account.</p>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <div class="password-wrap">
+          <input id="loginPassword" type="password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <p id="loginError" class="message error" role="alert"></p>
+        <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
+      </form>
+      <p class="security-note">Only published results are available to parents/guardians.</p>
+    </div>
   </section>
 
   <main id="dashboardPanel" class="page" hidden>
