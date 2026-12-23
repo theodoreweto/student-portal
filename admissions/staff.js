@@ -823,6 +823,7 @@
     'approval-history': ['Approval History', 'Complete audit trail of HOD submissions, administrator decisions, and publication.'],
     notifications: ['Notifications', 'Requests, result submissions, approval/rejection reasons, and publication notices.'],
     'account-settings': ['Account Settings', 'Administrator account details and password security.'],
+    'add-student': ['Add Student', 'Create a student account and generate login credentials directly.'],
     'student-requests': ['Student Requests', 'Review HOD-submitted student account requests and approve or reject.'],
     applications: ['Applications', 'Review applications, update status, and enroll accepted applicants.'],
     departments: ['Departments / programmes', 'Create departments and add subjects/courses for each department.'],
@@ -874,6 +875,7 @@
     else if (viewId === 'hods') loadStaff();
     else if (viewId === 'teacher-approvals') loadTeacherRequests();
     else if (viewId === 'teachers') loadStaff();
+    else if (viewId === 'add-student') { const yr=document.getElementById('addStudentAdmissionYear'); if (yr && !yr.value) yr.value = String(new Date().getFullYear()); }
     else if (viewId === 'student-requests') loadStudentRequests();
     else if (viewId === 'applications') loadApplications();
     else if (viewId === 'departments') loadDepartments();
@@ -1178,6 +1180,44 @@
     var panel = $('approveStudentRequestPanel'); if (panel) panel.hidden = false;
     var msg = $('approveStudentRequestMessage'); if (msg) { msg.textContent = ''; msg.classList.remove('error'); }
     panel && panel.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  async function submitAddStudent(e) {
+    e.preventDefault();
+    const btn = document.getElementById('addStudentBtn');
+    const msg = document.getElementById('addStudentMessage');
+    const resultCard = document.getElementById('addStudentResultCard');
+    const result = document.getElementById('addStudentResult');
+    msg.textContent = ''; msg.className = 'message'; resultCard.hidden = true; result.innerHTML = '';
+    btn.disabled = true;
+    try {
+      const data = await invokeStaffAction('create_student', {
+        full_name: document.getElementById('addStudentFullName').value.trim(),
+        date_of_birth: document.getElementById('addStudentDob').value,
+        gender: document.getElementById('addStudentGender').value,
+        admission_year: Number(document.getElementById('addStudentAdmissionYear').value),
+        programme: document.getElementById('addStudentProgramme').value.trim(),
+        department: document.getElementById('addStudentDepartment').value.trim() || null,
+        class_name: document.getElementById('addStudentClass').value.trim() || null,
+        house: document.getElementById('addStudentHouse').value || null,
+        phone: document.getElementById('addStudentPhone').value.trim() || null,
+        contact_email: document.getElementById('addStudentEmail').value.trim() || null,
+        guardian_name: document.getElementById('addStudentGuardianName').value.trim() || null,
+        guardian_phone: document.getElementById('addStudentGuardianPhone').value.trim() || null,
+        guardian_email: document.getElementById('addStudentGuardianEmail').value.trim() || null,
+        hometown: document.getElementById('addStudentHometown').value.trim() || null,
+      });
+      msg.textContent = 'Student account created successfully.'; msg.classList.add('success');
+      const rows = [['Full name', data.full_name], ['Student ID', data.student_id], ['Temporary password', data.temporary_password]];
+      result.innerHTML = rows.map(function (r) { return '<div><span class="detail-label">'+escapeHtml(r[0])+'</span><div class="detail-value">'+escapeHtml(String(r[1] || ''))+'</div></div>'; }).join('');
+      resultCard.hidden = false;
+      document.getElementById('addStudentForm').reset();
+      document.getElementById('addStudentAdmissionYear').value = String(new Date().getFullYear());
+      showAdminToast('Student account created.');
+    } catch (err) {
+      console.error(err);
+      msg.textContent = err.message || 'Could not create student account.'; msg.classList.add('error');
+    } finally { btn.disabled = false; }
   }
 
   async function approveStudentRequest(e) {
@@ -1823,6 +1863,15 @@
   document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles(document);
     $('loginForm').addEventListener('submit', signIn);
+    const addStudentForm = document.getElementById('addStudentForm');
+    if (addStudentForm) addStudentForm.addEventListener('submit', submitAddStudent);
+    const resetAddStudentBtn = document.getElementById('resetAddStudentBtn');
+    if (resetAddStudentBtn) resetAddStudentBtn.addEventListener('click', function () {
+      const f=document.getElementById('addStudentForm'); if(f) f.reset();
+      const yr=document.getElementById('addStudentAdmissionYear'); if(yr) yr.value=String(new Date().getFullYear());
+      const m=document.getElementById('addStudentMessage'); if(m){m.textContent=''; m.className='message';}
+      const c=document.getElementById('addStudentResultCard'); if(c) c.hidden=true;
+    });
     $('logoutButton').addEventListener('click', signOut);
     var applicationForm = $('applicationForm');
     if (applicationForm) applicationForm.addEventListener('submit', createApplication);

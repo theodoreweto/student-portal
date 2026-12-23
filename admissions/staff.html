@@ -133,6 +133,10 @@
             <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           <div class="sidebar-group-items" id="sidebarGroupAdmissions">
+            <button type="button" class="sidebar-link" data-admin-nav="add-student" title="Create a student account directly">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              <span class="sidebar-link-label">Add Student</span>
+            </button>
             <button type="button" class="sidebar-link" data-admin-nav="student-requests" title="HOD-submitted student account requests">
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
               <span class="sidebar-link-label">Student Requests</span>
@@ -434,6 +438,45 @@
             </form>
           </section>
 
+        </section>
+
+        <!-- ADD STUDENT -->
+        <section class="admin-view" id="adminViewAddStudent" data-admin-view="add-student" hidden>
+          <section class="card" style="margin-top:14px;">
+            <div class="card-header">
+              <div>
+                <h2>Add student</h2>
+                <p class="muted">Create a student record and login account directly. The student ID is generated from the admission year and the temporary password is shown once.</p>
+              </div>
+            </div>
+            <form id="addStudentForm">
+              <div class="detail-grid">
+                <label>Full name<input id="addStudentFullName" type="text" required></label>
+                <label>Date of birth<input id="addStudentDob" type="date" required></label>
+                <label>Gender<select id="addStudentGender"><option value="">Select</option><option>Male</option><option>Female</option></select></label>
+                <label>Admission year<input id="addStudentAdmissionYear" type="number" min="2000" max="2100" required></label>
+                <label>Programme / course<input id="addStudentProgramme" type="text" placeholder="e.g. Building Construction" required></label>
+                <label>Department<input id="addStudentDepartment" type="text" placeholder="Department"></label>
+                <label>Class / form<input id="addStudentClass" type="text" placeholder="e.g. Form 1"></label>
+                <label>House<select id="addStudentHouse"><option value="">No house</option><option>Axorlu</option><option>Gbordzor</option><option>Wenya</option><option>Tamakloe</option></select></label>
+                <label>Student phone<input id="addStudentPhone" type="text"></label>
+                <label>Contact email<input id="addStudentEmail" type="email"></label>
+                <label>Guardian name<input id="addStudentGuardianName" type="text"></label>
+                <label>Guardian phone<input id="addStudentGuardianPhone" type="text"></label>
+                <label>Guardian email<input id="addStudentGuardianEmail" type="email"></label>
+                <label>Hometown<input id="addStudentHometown" type="text"></label>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                <button id="addStudentBtn" class="button button-primary" type="submit">Create student account</button>
+                <button id="resetAddStudentBtn" class="button button-outline" type="button">Clear form</button>
+              </div>
+              <p id="addStudentMessage" class="message" role="status"></p>
+            </form>
+          </section>
+          <section class="card" id="addStudentResultCard" style="margin-top:14px;" hidden>
+            <div class="card-header"><div><h2>Student account created</h2><p class="muted">Give these credentials to the student. The password is shown only now.</p></div></div>
+            <div class="detail-grid" id="addStudentResult"></div>
+          </section>
         </section>
 
         <!-- STUDENT REQUESTS -->

@@ -1189,6 +1189,91 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ ok: true, user_id: created.user.id }, 200, headers);
   }
 
+  if (body.action === "create_student") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const fullName = text(body.full_name, 120);
+    const dob = text(body.date_of_birth, 20);
+    const gender = optionalText(body.gender, 20);
+    const programmeChoice = text(body.programme || body.programme_choice, 160);
+    const department = optionalText(body.department, 160);
+    const className = optionalText(body.class_name || body.form, 80);
+    const house = optionalText(body.house, 40);
+    const admissionYear = Math.max(2000, Math.min(2100, Math.trunc(Number(body.admission_year) || new Date().getFullYear())));
+    const applicantPhone = optionalText(body.phone || body.applicant_phone, 40);
+    const applicantEmail = optionalText(body.contact_email || body.applicant_email, 120);
+    const guardianName = optionalText(body.guardian_name, 120);
+    const guardianPhone = optionalText(body.guardian_phone, 40);
+    const guardianEmail = optionalText(body.guardian_email, 120);
+    const hometown = optionalText(body.hometown || body.home_address, 160);
+    if (!fullName || !dob || !programmeChoice) return jsonResponse({ error: "Full name, date of birth, and programme/course are required." }, 400, headers);
+    if (house && !["Axorlu","Gbordzor","Wenya","Tamakloe"].includes(house)) return jsonResponse({ error: "Invalid house selection." }, 400, headers);
+
+    const { data: inserted, error: insertError } = await adminClient.from("admission_applications").insert({
+      applicant_name: fullName,
+      date_of_birth: dob,
+      gender,
+      applicant_phone: applicantPhone,
+      applicant_email: applicantEmail,
+      home_address: hometown,
+      guardian_name: guardianName,
+      guardian_phone: guardianPhone,
+      guardian_email: guardianEmail,
+      previous_school: null,
+      programme_choice: programmeChoice,
+      academic_results: { notes: "Admin direct student creation" },
+      source: "staff",
+      status: "accepted",
+      house,
+      admission_year: admissionYear,
+      created_by: userResult.user.id,
+      reviewed_by: userResult.user.id,
+    }).select("id").single();
+    if (insertError || !inserted) { console.error("create_student application", insertError?.code); return jsonResponse({ error: "Could not create the student admission record." }, 500, headers); }
+    const applicationId = inserted.id;
+
+    const { data: studentId, error: allocErr } = await adminClient.rpc("allocate_student_id_for_application", {
+      p_actor_user_id: userResult.user.id, p_application_id: applicationId, p_admission_year: admissionYear,
+    });
+    if (allocErr || !studentId) {
+      console.error("create_student allocate", allocErr?.code);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student ID could not be assigned. Please try again." }, 500, headers);
+    }
+
+    const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(10));
+    const temporaryPassword = Array.from(passwordBytes, (b) => passwordAlphabet[b % passwordAlphabet.length]).join("");
+    const loginEmail = `${String(studentId).toLowerCase()}@students.anlo.invalid`;
+    const { data: createdUser, error: createUserError } = await adminClient.auth.admin.createUser({
+      email: loginEmail, password: temporaryPassword, email_confirm: true,
+      app_metadata: { must_change_password: false }, user_metadata: { full_name: fullName, role: "student" },
+    });
+    if (createUserError || !createdUser?.user) {
+      console.error("create_student auth", createUserError?.status);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student login could not be created. No record was kept." }, 500, headers);
+    }
+
+    const { error: enrollErr } = await adminClient.rpc("complete_admission_enrollment", {
+      p_actor_user_id: userResult.user.id, p_application_id: applicationId, p_student_user_id: createdUser.user.id, p_house: house || null,
+    });
+    if (enrollErr) {
+      console.error("create_student enrollment", enrollErr.code);
+      await adminClient.auth.admin.deleteUser(createdUser.user.id);
+      await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      return jsonResponse({ error: "Student enrollment failed. No account was created." }, 500, headers);
+    }
+
+    const profileUpdates: Record<string, unknown> = {
+      programme: programmeChoice, department, department_id: await lookupDepartmentId(department), updated_at: new Date().toISOString(),
+    };
+    if (className) profileUpdates.form = className;
+    const { error: pErr } = await adminClient.from("student_profiles").update(profileUpdates).eq("user_id", createdUser.user.id);
+    if (pErr) console.error("create_student profile update", pErr.message);
+    return jsonResponse({ ok: true, user_id: createdUser.user.id, student_id: String(studentId), temporary_password: temporaryPassword, full_name: fullName }, 200, headers);
+  }
+
   if (body.action === "list_student_requests") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
