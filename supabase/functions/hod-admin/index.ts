@@ -130,17 +130,16 @@ Deno.serve(async (request: Request) => {
   }
 
   async function getDeptStudents(assignments: any[]) {
+    const dept = hodDept();
     const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
-    let students: any[] = [];
-    if (dept) {
-      const { data } = await adminClient.from("student_profiles")
-        .select("user_id, full_name, student_id, form, programme, house, gender, department, avatar_url, admission_date, year_of_completion, current_level")
-        .eq("department", dept).is("deleted_at", null).order("full_name", { ascending: true });
-      students = data || [];
-    }
+    let q = adminClient.from("student_profiles").select("user_id, full_name, student_id, form, department, programme, deleted_at")
+      .is("deleted_at", null).order("full_name", { ascending: true });
+    if (dept) q = q.or(`department.eq.${dept},form.in.(${classNames.length ? classNames.map((c:string)=>`"${c}"`).join(',') : '"__none__"'})`);
+    let { data: students } = await q;
+    if (!students) students = [];
     if (!students.length && classNames.length) {
       const { data } = await adminClient.from("student_profiles")
-        .select("user_id, full_name, student_id, form, programme, house, gender, department, avatar_url, admission_date, year_of_completion, current_level")
+        .select("user_id, full_name, student_id, form, department, programme, deleted_at")
         .in("form", classNames).is("deleted_at", null).order("full_name", { ascending: true });
       students = data || [];
     }
@@ -148,12 +147,59 @@ Deno.serve(async (request: Request) => {
     return students.map((p: any) => ({ ...p, class_name: p.form }));
   }
 
+  async function listDeptClasses() {
+    const deptId = hod?.department_id as string | undefined;
+    if (!deptId) return [] as any[];
+    const { data, error } = await adminClient.from("department_classes")
+      .select("id, name, academic_year, is_active, created_at")
+      .eq("department_id", deptId).order("name", { ascending: true });
+    if (error) {
+      // Table may not exist yet in older environments; degrade gracefully.
+      console.error("listDeptClasses:", error.message);
+      return [] as any[];
+    }
+    return data || [];
+  }
   function inDeptClass(className: string, assignments: any[]) {
     return assignments.some((a: any) => a.class_name === className);
   }
 
   if (action === "me") {
     return jsonResponse({ hod: { ...hod, email: hod.email || user.email || "" } }, 200, headers);
+  }
+
+  if (action === "list_classes") {
+    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const classes = await listDeptClasses();
+    return jsonResponse({ classes }, 200, headers);
+  }
+
+  if (action === "create_class") {
+    if (!hod?.department_id) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const name = String(body.name || "").trim();
+    const academicYear = String(body.academic_year || "").trim() || null;
+    if (!name) return jsonResponse({ error: "Class name is required." }, 400, headers);
+    if (name.length > 80) return jsonResponse({ error: "Class name is too long." }, 400, headers);
+    const { data: dup } = await adminClient.from("department_classes")
+      .select("id, name, academic_year")
+      .eq("department_id", hod.department_id);
+    const exists = (dup || []).some((c: any) => String(c.name || "").trim().toLowerCase() === name.toLowerCase() && String(c.academic_year || "").trim() === String(academicYear || "").trim());
+    if (exists) return jsonResponse({ error: "This class already exists in your department." }, 409, headers);
+    const { data, error } = await adminClient.from("department_classes")
+      .insert({ department_id: hod.department_id, name, academic_year: academicYear, is_active: true, created_by: user.id })
+      .select("id, name, academic_year, is_active, created_at")
+      .single();
+    if (error) {
+      console.error(error.message);
+      if (String(error.message || "").toLowerCase().includes("duplicate") || String(error.code || "") === "23505") {
+        return jsonResponse({ error: "This class already exists in your department." }, 409, headers);
+      }
+      if (String(error.message || "").includes("department_classes")) {
+        return jsonResponse({ error: "Class storage is not installed yet. Apply the latest database migration." }, 500, headers);
+      }
+      return jsonResponse({ error: "Could not create class." }, 500, headers);
+    }
+    return jsonResponse({ ok: true, class: data }, 200, headers);
   }
 
   if (action === "dashboard") {
@@ -170,29 +216,37 @@ Deno.serve(async (request: Request) => {
         return { teacher_user_id: a.teacher_user_id, full_name: t.full_name || "Unknown teacher", email: t.email || "", class_name: a.class_name, subject: a.subject, term_name: a.term_name || "" };
       });
       const students = await getDeptStudents(assignments);
-      const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
+      const deptClasses = await listDeptClasses();
+      const classNames = [...new Set([
+        ...assignments.map((a: any) => a.class_name).filter(Boolean),
+        ...deptClasses.map((c: any) => c.name).filter(Boolean),
+      ])];
       const counts: any = { submitted: 0, under_review: 0, rejected: 0, approved: 0, published: 0, draft: 0 };
       if (classNames.length) {
         const { data: profs } = await adminClient.from("student_profiles").select("user_id, form").in("form", classNames).is("deleted_at", null);
         const userIds = (profs || []).map((p: any) => p.user_id);
         if (userIds.length) {
-          const { data: grades } = await adminClient.from("student_grades").select("status,is_published").in("user_id", userIds);
-          for (const g of (grades || [])) {
-            const st = g.status || (g.is_published ? "published" : "draft");
-            if (counts[st] !== undefined) counts[st] += 1;
+          const { data: grades } = await adminClient.from("student_grades")
+            .select("user_id, subject, status, term:academic_terms!inner(name)")
+            .in("user_id", userIds);
+          for (const g of (grades || []) as any[]) {
+            const termName = Array.isArray(g.term) ? g.term[0]?.name : g.term?.name;
+            const matches = assignments.some((a: any) => a.subject === g.subject && (!a.term_name || a.term_name === termName));
+            if (matches) counts[g.status || "draft"] = (counts[g.status || "draft"] || 0) + 1;
           }
         }
       }
       return jsonResponse({
-        hod: { ...hod, email: hod.email || user.email || "" },
-        department: dept || null,
+        department: dept,
         teachers_count: teacherIds.length,
         assignments_count: assignments.length,
         students_count: students.length,
         counts,
-        teachers, students,
+        teachers,
         classes: assignments.map((a: any) => ({ class_name: a.class_name, subject: a.subject, term_name: a.term_name || "" })),
-        warning: !dept ? "Your HOD account has no department assigned. Ask an administrator to assign your department." : null,
+        department_classes: deptClasses,
+        class_names: classNames,
+        students: students.slice(0, 500),
       }, 200, headers);
     } catch (e) {
       console.error((e as Error).message);

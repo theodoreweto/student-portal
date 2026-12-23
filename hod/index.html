@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612221530">
+  <link rel="stylesheet" href="hod.css?v=202612231700">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612101600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612101600" defer></script>
-  <script src="hod.js?v=202612221530" defer></script>
+  <script src="hod.js?v=202612231700" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -76,6 +76,10 @@
             <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           <div class="sidebar-group-items" id="hodGroupDepartment">
+            <button type="button" class="sidebar-link" data-nav="classes" title="Create and manage classes">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1-5h16l1 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><path d="M9 22V12h6v10"/></svg>
+              <span class="sidebar-link-label">Classes</span>
+            </button>
             <button type="button" class="sidebar-link" data-nav="teachers" title="Teachers &amp; assignments">
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               <span class="sidebar-link-label">Teachers</span>
@@ -128,6 +132,7 @@
         <section class="view" data-view="overview">
           <div class="overview-grid">
             <div class="overview-stat"><span class="overview-num" id="ovTeachers">0</span><span class="overview-label">Teachers</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovDeptClasses">0</span><span class="overview-label">Classes created</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovClasses">0</span><span class="overview-label">Class assignments</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovStudents">0</span><span class="overview-label">Students</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovPending">0</span><span class="overview-label">Unpublished scores</span></div>
@@ -136,8 +141,9 @@
             <h2>Quick actions</h2>
             <p class="muted">Common tasks for Heads of Department.</p>
             <div class="quick-actions">
+              <button type="button" class="button button-primary" data-go="classes">Manage classes</button>
               <button type="button" class="button button-primary" data-go="teachers">Create teacher request</button>
-              <button type="button" class="button button-primary" data-go="students">Create student request</button>
+              <button type="button" class="button button-outline" data-go="students">Create student request</button>
               <button type="button" class="button button-outline" data-go="results">Review results</button>
             </div>
           </section>
@@ -148,6 +154,38 @@
               <li>Accounts are created only after admin approves your request.</li>
               <li>Review teacher-submitted scores before publishing to students.</li>
             </ul>
+          </section>
+        </section>
+
+        <section class="view" data-view="classes" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div>
+                <h2>Create class</h2>
+                <p class="muted">Create classes for your department. These classes can be used when requesting teacher assignments and reviewing class results.</p>
+              </div>
+            </div>
+            <form id="createClassForm" class="form-grid" style="max-width:760px;">
+              <label>Class name<input id="className" type="text" placeholder="e.g. E1, Form 1A, Level 100" required maxlength="80"></label>
+              <label>Academic year (optional)<input id="classAcademicYear" type="text" placeholder="e.g. 2025/2026"></label>
+              <div class="form-actions" style="align-self:end;">
+                <button id="createClassButton" class="button button-primary" type="submit">Create class</button>
+              </div>
+            </form>
+            <p id="classesMessage" class="message" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Department classes</h2><p class="muted">Classes created for <span id="classesDeptLabel">your department</span>.</p></div>
+              <button id="refreshClassesButton" class="button button-outline" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Class name</th><th>Academic year</th><th>Status</th><th>Created</th></tr></thead>
+                <tbody id="classesBody"><tr><td colspan="4" class="muted-cell">No classes created yet.</td></tr></tbody>
+              </table>
+            </div>
           </section>
         </section>
 
