@@ -4,16 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172b4d">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Admissions | Anlo Technical Institute</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232100">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232100">
+  <link rel="stylesheet" href="staff.css?v=202612232130">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232130">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232100" defer></script>
-  <script src="staff.js?v=202612232100" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232130" defer></script>
+  <script src="staff.js?v=202612232130" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -490,7 +493,7 @@
                 <label>Admin note (optional)<input id="approveStudentRequestNote" type="text" placeholder="Optional note for HOD"></label>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="button button-primary" type="submit">Approve &amp; create student account</button>
+                <button class="button button-primary" type="submit">Approve student request</button>
                 <button class="button button-outline" type="button" id="rejectStudentRequestBtn">Reject request</button>
               </div>
               <p id="approveStudentRequestMessage" class="message" role="status"></p>
