@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612232000">
+  <link rel="stylesheet" href="teachers.css?v=202612232350">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232000">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612232000" defer></script>
-  <script src="teachers.js?v=202612232000" defer></script>
+  <script src="teachers.js?v=202612232350" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,11 +43,14 @@
           <input id="teacherPassword" type="password" autocomplete="current-password" required>
           <button type="button" class="password-toggle" data-toggle-password="teacherPassword" aria-label="Show password" aria-pressed="false">Show</button>
         </div>
+        <div class="auth-links-row">
+          <button type="button" class="auth-link-btn" id="showTeacherForgotBtn">Forgot password?</button>
+        </div>
         <p id="loginError" class="message error" role="alert"></p>
         <button id="loginButton" class="button button-primary" type="submit">Sign in</button>
       </form>
-      <p class="muted" style="margin-top:12px;">No account? <button type="button" class="button button-outline btn-sm" id="showTeacherRegisterBtn">Create Account</button></p>
-      <p class="muted" style="margin-top:8px;">Forgot password? <button type="button" class="button button-outline btn-sm" id="showTeacherForgotBtn">Reset Password</button></p>
+      <div class="auth-divider"><span>New teacher?</span></div>
+      <button type="button" class="button button-outline auth-secondary-btn" id="showTeacherRegisterBtn">Create an account</button>
       <p class="security-note">Access is limited to accounts approved by the school administrator.</p>
     </div>
 
@@ -74,9 +77,12 @@
           <button type="button" class="password-toggle" data-toggle-password="regTeacherConfirmPassword" aria-label="Show password" aria-pressed="false">Show</button>
         </div>
         <p id="teacherRegisterMessage" class="message" role="status"></p>
-        <button id="teacherRegisterBtn" class="button button-primary" type="submit">Create Account</button>
+        <button id="teacherRegisterBtn" class="button button-primary" type="submit">Create account</button>
       </form>
-      <p class="muted" style="margin-top:12px;">Already have an account? <button type="button" class="button button-outline btn-sm" id="showTeacherLoginBtn">Back to Login</button></p>
+      <div class="auth-footer-row">
+        <span class="muted">Already have an account?</span>
+        <button type="button" class="auth-link-btn" id="showTeacherLoginBtn">Sign in</button>
+      </div>
     </div>
 
     <div id="teacherForgotPanel" class="teacher-auth-panel" hidden>
@@ -88,7 +94,9 @@
         <p id="teacherForgotMessage" class="message" role="status"></p>
         <button id="teacherForgotBtn" class="button button-primary" type="submit">Send reset link</button>
       </form>
-      <p class="muted" style="margin-top:12px;"><button type="button" class="button button-outline btn-sm" id="showTeacherLoginFromForgotBtn">Back to Login</button></p>
+      <div class="auth-footer-row">
+        <button type="button" class="auth-link-btn" id="showTeacherLoginFromForgotBtn">← Back to sign in</button>
+      </div>
     </div>
 
     <div id="teacherPendingPanel" class="teacher-auth-panel" hidden>
