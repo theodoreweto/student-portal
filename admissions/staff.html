@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232590">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232590">
+  <link rel="stylesheet" href="staff.css?v=202612232600">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232590" defer></script>
-  <script src="staff.js?v=202612232590" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612232600" defer></script>
+  <script src="staff.js?v=202612232600" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -621,6 +621,27 @@
     <label>Student ID<input id="credentialStudentId" readonly></label>
     <label>Temporary password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
     <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy credentials</button>
+  </dialog>
+
+  <dialog id="parentCredentialDialog" class="application-dialog credentials-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Done</button></form>
+    <div class="eyebrow">Parent / guardian access</div>
+    <h2 id="parentCredentialTitle">Parent login issued</h2>
+    <p class="muted">Parents do not register. Send this one-time notice privately. The password is not stored and cannot be shown again.</p>
+    <p id="parentCredentialNote" class="message" hidden></p>
+    <div id="parentCredentialFields" hidden>
+      <label>Student<input id="parentCredentialStudent" readonly></label>
+      <label>Parent login email<input id="parentCredentialEmail" readonly></label>
+      <label>Parent password<input id="parentCredentialPassword" type="text" readonly autocomplete="off"></label>
+      <label>Portal link<input id="parentCredentialUrl" readonly></label>
+      <div class="parent-credential-actions">
+        <button id="copyParentCredentialsButton" class="button button-primary" type="button">Copy notice</button>
+        <a id="whatsappParentCredentialsLink" class="button button-outline" target="_blank" rel="noopener">Send via WhatsApp</a>
+        <a id="emailParentCredentialsLink" class="button button-outline">Send via Email</a>
+        <button id="printParentCredentialsButton" class="button button-outline" type="button">Print</button>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:10px;">Parents see only published results for their linked student(s) and are asked to change their password on first sign-in.</p>
+    </div>
   </dialog>
 
   <dialog id="confirmRemoveStudentDialog" class="application-dialog confirm-dialog">

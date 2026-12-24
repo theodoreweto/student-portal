@@ -673,7 +673,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: application, error: applicationError } = await adminClient
       .from("admission_applications")
-      .select("id, applicant_name, applicant_email, guardian_email, status, student_id, student_user_id, house")
+      .select("id, applicant_name, applicant_email, guardian_name, guardian_phone, guardian_email, status, student_id, student_user_id, house")
       .eq("id", applicationId)
       .maybeSingle();
     if (applicationError) {
@@ -752,11 +752,52 @@ Deno.serve(async (request: Request) => {
           : "Student enrollment failed. No login credentials were issued.",
       }, statusCode, headers);
     }
+    const parentAccess = await issueParentAccess({
+      studentUserId: createdUser.user.id,
+      studentId: String(studentId),
+      studentName: String(application.applicant_name || "").trim(),
+      guardianName: application.guardian_name,
+      guardianEmail: application.guardian_email,
+      guardianPhone: application.guardian_phone,
+    });
     return jsonResponse({
       student_id: studentId,
       temporary_password: temporaryPassword,
       application: enrolledApplication,
+      parent_access: parentAccess,
     }, 201, headers);
+  }
+
+  if (body.action === "issue_parent_credentials") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const studentUserId = typeof body.student_user_id === "string" ? body.student_user_id.trim() : "";
+    if (!isUuid(studentUserId)) return jsonResponse({ error: "Select a valid enrolled student." }, 400, headers);
+    const overrideEmail = optionalText(body.guardian_email, 254);
+    if (overrideEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(overrideEmail)) return jsonResponse({ error: "Enter a valid guardian email." }, 400, headers);
+    const { data: student } = await adminClient.from("student_profiles")
+      .select("user_id, full_name, student_id, guardian_name, guardian_phone").eq("user_id", studentUserId).is("deleted_at", null).maybeSingle();
+    if (!student) return jsonResponse({ error: "Enrolled student was not found." }, 404, headers);
+    let guardianEmail = overrideEmail || null;
+    let guardianName = student.guardian_name || null;
+    let guardianPhone = student.guardian_phone || null;
+    if (!guardianEmail || !guardianName || !guardianPhone) {
+      const { data: app } = await adminClient.from("admission_applications")
+        .select("guardian_name, guardian_phone, guardian_email").eq("student_user_id", studentUserId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      guardianEmail = guardianEmail || app?.guardian_email || null;
+      guardianName = guardianName || app?.guardian_name || null;
+      guardianPhone = guardianPhone || app?.guardian_phone || null;
+    }
+    const parentAccess = await issueParentAccess({
+      studentUserId: student.user_id,
+      studentId: String(student.student_id || ""),
+      studentName: String(student.full_name || "Student"),
+      guardianName,
+      guardianEmail,
+      guardianPhone,
+    });
+    if (!parentAccess.issued) return jsonResponse({ error: parentAccess.reason || "Could not issue parent access." }, 400, headers);
+    return jsonResponse({ ok: true, parent_access: parentAccess }, 200, headers);
   }
 
   if (body.action === "set_status") {
@@ -906,6 +947,106 @@ Deno.serve(async (request: Request) => {
     if (!name) return null;
     const { data } = await adminClient.from("departments").select("id").ilike("name", name).maybeSingle();
     return data?.id || null;
+  }
+
+
+  // Parent/guardian access is provisioned automatically on student enrollment approval.
+  // Parents never self-register and staff never manage parent accounts; credentials are
+  // returned once for a one-time notice and are never stored in plain text.
+  async function issueParentAccess(input: {
+    studentUserId: string;
+    studentId: string;
+    studentName: string;
+    guardianName?: string | null;
+    guardianEmail?: string | null;
+    guardianPhone?: string | null;
+  }) {
+    const email = String(input.guardianEmail || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { issued: false, reason: "No guardian email on record, so parent access was not issued." };
+    }
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const password = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => alphabet[b % alphabet.length]).join("");
+    const parentName = String(input.guardianName || "").trim() || "Parent / Guardian";
+    const phone = String(input.guardianPhone || "").trim() || null;
+
+    const { data: existingParent } = await adminClient.from("parents")
+      .select("user_id, full_name, phone").ilike("email", email).maybeSingle();
+    let parentUserId = "";
+    let createdAccount = false;
+
+    if (existingParent?.user_id) {
+      parentUserId = existingParent.user_id;
+      const { error: upErr } = await adminClient.auth.admin.updateUserById(parentUserId, {
+        password,
+        user_metadata: {
+          full_name: existingParent.full_name || parentName,
+          role: "parent",
+          phone: phone || existingParent.phone || "",
+          must_change_password: true,
+        },
+      });
+      if (upErr) {
+        console.error("issueParentAccess update password", upErr.message);
+        return { issued: false, reason: "Parent account exists but its password could not be updated." };
+      }
+    } else {
+      const { data: created, error: cErr } = await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: parentName, role: "parent", phone: phone || "", must_change_password: true },
+      });
+      if (cErr || !created?.user) {
+        console.error("issueParentAccess createUser", cErr?.message);
+        return { issued: false, reason: "Parent login could not be created. Contact the portal administrator." };
+      }
+      parentUserId = created.user.id;
+      createdAccount = true;
+    }
+
+    const { error: pErr } = await adminClient.from("parents").upsert({
+      user_id: parentUserId,
+      full_name: existingParent?.full_name || parentName,
+      email,
+      phone: phone || existingParent?.phone || null,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" });
+    if (pErr) {
+      console.error("issueParentAccess parent profile", pErr.message);
+      return { issued: false, reason: "Could not save the parent record." };
+    }
+    const { error: lErr } = await adminClient.from("parent_student_links").upsert({
+      parent_user_id: parentUserId,
+      student_user_id: input.studentUserId,
+      relationship: "Parent / Guardian",
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "parent_user_id,student_user_id" });
+    if (lErr) {
+      console.error("issueParentAccess link", lErr.message);
+      return { issued: false, reason: "Could not link the parent to this student." };
+    }
+    await notify({
+      recipient_role: "admin",
+      event_type: "parent_credentials_issued",
+      title: "Parent access issued",
+      body: `Parent login for ${input.studentName} (${input.studentId}) was issued to ${email}.`,
+      link_view: "applications",
+      related_entity_type: "student_profiles",
+      related_entity_id: input.studentUserId,
+    });
+    return {
+      issued: true,
+      parent_user_id: parentUserId,
+      full_name: existingParent?.full_name || parentName,
+      email,
+      phone: phone || existingParent?.phone || "",
+      password,
+      is_new_parent: createdAccount,
+      login_url: "https://theodoreweto.github.io/student-portal/parent/",
+    };
   }
 
   if (body.action === "list_staff") {
@@ -1397,7 +1538,15 @@ Deno.serve(async (request: Request) => {
       link_view: "students", related_entity_type: "student_account_requests", related_entity_id: requestId,
     });
 
-    return jsonResponse({ ok: true, student_id: String(studentId), temporary_password: temporaryPassword, user_id: createdUser.user.id }, 200, headers);
+    const parentAccess = await issueParentAccess({
+      studentUserId: createdUser.user.id,
+      studentId: String(studentId),
+      studentName: fullName,
+      guardianName: reqRow.guardian_name,
+      guardianEmail: reqRow.guardian_email,
+      guardianPhone: reqRow.guardian_phone,
+    });
+    return jsonResponse({ ok: true, student_id: String(studentId), temporary_password: temporaryPassword, user_id: createdUser.user.id, parent_access: parentAccess }, 200, headers);
   }
   // ---------- Admin portal: dashboard, HOD result workflow, notifications ----------
   if ([

@@ -88,6 +88,7 @@ Deno.serve(async (request: Request) => {
       const { students } = await getLinkedStudents();
       return jsonResponse({
         parent: { full_name: parent.full_name, email: parent.email, phone: parent.phone || "" },
+        must_change_password: Boolean(user.user_metadata?.must_change_password),
         students,
       }, 200, headers);
     } catch (e) {
@@ -145,6 +146,17 @@ Deno.serve(async (request: Request) => {
       console.error(e);
       return jsonResponse({ error: "Could not load results." }, 500, headers);
     }
+  }
+
+  if (action === "change_password") {
+    const newPassword = typeof body.new_password === "string" ? body.new_password : "";
+    if (newPassword.length < 8) return jsonResponse({ error: "New password must be at least 8 characters." }, 400, headers);
+    const { error: upErr } = await adminClient.auth.admin.updateUserById(user.id, {
+      password: newPassword,
+      user_metadata: { ...(user.user_metadata || {}), must_change_password: false },
+    });
+    if (upErr) { console.error("change_password", upErr.message); return jsonResponse({ error: "Could not update password." }, 500, headers); }
+    return jsonResponse({ ok: true }, 200, headers);
   }
 
   return jsonResponse({ error: "Unknown action." }, 400, headers);

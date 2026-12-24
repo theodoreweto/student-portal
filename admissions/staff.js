@@ -337,6 +337,7 @@
       '<p class="muted">Reference: ' + escapeHtml(application.id) + '</p>' +
       (canEdit ? '<button type="button" class="button button-outline" id="editApplicationDetailsBtn" style="margin-bottom:12px;">Edit details</button>' : '') +
       (application.student_user_id ? '<button type="button" class="button button-outline" id="viewStudentProfileBtn" style="margin-bottom:12px;margin-left:8px;">View student profile</button>' : '') +
+      (application.student_user_id ? '<button type="button" class="button button-outline" id="issueParentCredentialsBtn" style="margin-bottom:12px;margin-left:8px;">Parent access notice</button>' : '') +
       '<div class="detail-grid">' +
         detailItem('Date of birth', displayDate(application.date_of_birth)) +
         detailItem('Gender', application.gender) +
@@ -401,6 +402,8 @@
     if (editBtn) editBtn.addEventListener('click', function () { openEditApplicationForm(application); });
     var viewProfileBtn = $('viewStudentProfileBtn');
     if (viewProfileBtn) viewProfileBtn.addEventListener('click', function () { viewStudentProfile(application); });
+    var parentAccessBtn = $('issueParentCredentialsBtn');
+    if (parentAccessBtn) parentAccessBtn.addEventListener('click', function () { issueParentCredentials(application); });
     var removeStudentBtn = $('removeStudentFromAppBtn');
     if (removeStudentBtn) {
       removeStudentBtn.addEventListener('click', function () {
@@ -807,6 +810,79 @@
     } catch (error) {
       console.error('Could not copy student credentials', error);
       showToast('Copy failed. Select and copy the credentials manually.');
+    }
+  }
+
+  var pendingParentNotice = '';
+
+  function parentNoticeText(info) {
+    return 'Anlo Technical Institute — Parent Portal\n\n' +
+      'Student: ' + (info.studentName || 'Student') + (info.studentId ? ' (' + info.studentId + ')' : '') + '\n' +
+      'Login email: ' + (info.email || '') + '\n' +
+      'Password: ' + (info.password || '') + '\n' +
+      'Portal: ' + (info.login_url || 'https://theodoreweto.github.io/student-portal/parent/') + '\n\n' +
+      'Please sign in and change your password after first login. Only officially published results are shown.';
+  }
+
+  function showParentAccessDialog(parentAccess, info) {
+    var dlg = $('parentCredentialDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    var fields = $('parentCredentialFields');
+    var note = $('parentCredentialNote');
+    var title = $('parentCredentialTitle');
+    if (!parentAccess || !parentAccess.issued) {
+      if (title) title.textContent = 'Parent access not issued';
+      if (fields) fields.hidden = true;
+      if (note) {
+        note.textContent = (parentAccess && parentAccess.reason) || 'No guardian email was provided, so no parent login was created.';
+        note.hidden = false;
+      }
+      dlg.showModal();
+      return;
+    }
+    if (title) title.textContent = 'Parent login issued';
+    if (note) { note.textContent = ''; note.hidden = true; }
+    if (fields) fields.hidden = false;
+    var data = Object.assign({}, parentAccess, info || {});
+    pendingParentNotice = parentNoticeText(data);
+    if ($('parentCredentialStudent')) $('parentCredentialStudent').value = [data.studentName, data.studentId ? '(' + data.studentId + ')' : ''].filter(Boolean).join(' ');
+    if ($('parentCredentialEmail')) $('parentCredentialEmail').value = data.email || '';
+    if ($('parentCredentialPassword')) $('parentCredentialPassword').value = data.password || '';
+    if ($('parentCredentialUrl')) $('parentCredentialUrl').value = data.login_url || 'https://theodoreweto.github.io/student-portal/parent/';
+    var wa = $('whatsappParentCredentialsLink');
+    if (wa) {
+      var digits = String(data.phone || '').replace(/[^0-9]/g, '');
+      if (digits) {
+        wa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(pendingParentNotice);
+        wa.removeAttribute('aria-disabled');
+        wa.style.pointerEvents = '';
+        wa.style.opacity = '';
+        wa.title = '';
+      } else {
+        wa.removeAttribute('href');
+        wa.setAttribute('aria-disabled', 'true');
+        wa.style.pointerEvents = 'none';
+        wa.style.opacity = '.5';
+        wa.title = 'No guardian phone number on record';
+      }
+    }
+    var mail = $('emailParentCredentialsLink');
+    if (mail) {
+      mail.href = 'mailto:' + encodeURIComponent(data.email || '') +
+        '?subject=' + encodeURIComponent('Anlo Technical Institute — Parent Portal login') +
+        '&body=' + encodeURIComponent(pendingParentNotice);
+    }
+    dlg.showModal();
+  }
+
+  async function issueParentCredentials(application) {
+    if (!application || !application.student_user_id) return;
+    try {
+      var res = await invokeStaffAction('issue_parent_credentials', { student_user_id: application.student_user_id });
+      showParentAccessDialog(res.parent_access, { studentName: application.applicant_name, studentId: application.student_id });
+    } catch (error) {
+      console.error('Could not issue parent credentials', error);
+      showToast(error.message || 'Could not issue parent credentials.');
     }
   }
 
@@ -1448,6 +1524,7 @@
     var requestId = $('approveStudentRequestId').value;
     var note = $('approveStudentRequestNote').value.trim();
     if (!requestId) return;
+    var approvedReq = (studentRequests || []).find(function (r) { return r.id === requestId; });
     try {
       var res = await invokeStaffAction('approve_student_request', { request_id: requestId, admin_note: note });
       $('approveStudentRequestPanel').hidden = true;
@@ -1456,7 +1533,15 @@
       await loadApplications();
       $('credentialStudentId').value = res.student_id || '';
       $('credentialTemporaryPassword').value = res.temporary_password || '';
-      var dlg = $('enrollmentCredentialsDialog'); if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+      var dlg = $('enrollmentCredentialsDialog');
+      if (dlg && typeof dlg.showModal === 'function') {
+        dlg.addEventListener('close', function () {
+          showParentAccessDialog(res.parent_access, { studentName: approvedReq && approvedReq.full_name, studentId: res.student_id });
+        }, { once: true });
+        dlg.showModal();
+      } else {
+        showParentAccessDialog(res.parent_access, { studentName: approvedReq && approvedReq.full_name, studentId: res.student_id });
+      }
     } catch (err) {
       console.error(err);
       if (msg) { msg.textContent = err.message || 'Could not approve request.'; msg.classList.add('error'); }
@@ -2208,6 +2293,17 @@
       $('credentialStudentId').value = '';
       $('credentialTemporaryPassword').value = '';
     });
+    var copyParentBtn = $('copyParentCredentialsButton');
+    if (copyParentBtn) copyParentBtn.addEventListener('click', async function () {
+      try {
+        await navigator.clipboard.writeText(pendingParentNotice);
+        showToast('Parent notice copied. Share it privately.');
+      } catch (error) {
+        showToast('Copy failed. Select and copy the notice manually.');
+      }
+    });
+    var printParentBtn = $('printParentCredentialsButton');
+    if (printParentBtn) printParentBtn.addEventListener('click', function () { window.print(); });
     var cancelRemoveBtn = $('cancelRemoveStudentBtn');
     if (cancelRemoveBtn) cancelRemoveBtn.addEventListener('click', closeRemoveStudentConfirm);
     var confirmRemoveBtn = $('confirmRemoveStudentBtn');

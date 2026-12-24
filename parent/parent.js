@@ -3,6 +3,7 @@
   var config = window.ATI_ADMISSIONS_SUPABASE_CONFIG || window.ATI_SUPABASE_CONFIG || window.ATI_SUPABASE || {};
   var client = config.url && config.publishableKey && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
   var students = [];
+  var mustChangePassword = false;
 
   function $(id) { return document.getElementById(id); }
   function escapeHtml(v) { return String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -42,12 +43,14 @@
     $('loginPanel').hidden = false;
     $('dashboardPanel').hidden = true;
     $('logoutButton').hidden = true;
+    $('changePasswordButton').hidden = true;
     $('userIdentity').hidden = true;
   }
   function showDashboard() {
     $('loginPanel').hidden = true;
     $('dashboardPanel').hidden = false;
     $('logoutButton').hidden = false;
+    $('changePasswordButton').hidden = false;
   }
 
   async function loadDashboard() {
@@ -55,6 +58,7 @@
     try {
       var res = await invoke('dashboard', {});
       var parent = res.parent || {};
+      mustChangePassword = !!res.must_change_password;
       students = res.students || [];
       $('userIdentity').textContent = parent.full_name || parent.email || 'Parent';
       $('userIdentity').hidden = false;
@@ -66,6 +70,7 @@
       $('studentSummary').textContent = students.length ? 'You have access to ' + students.length + ' linked student(s).' : 'No linked students yet. Contact the school administrator.';
       setMsg('dashboardMessage', '', false);
       if (students.length === 1) { sel.value = students[0].user_id; loadResults(); }
+      if (mustChangePassword) openPasswordDialog(true);
     } catch (e) {
       console.error(e);
       setMsg('dashboardMessage', e.message || 'Could not load dashboard.', true);
@@ -106,6 +111,41 @@
       console.error(e);
       $('resultsContainer').innerHTML = '<p class="message error">'+escapeHtml(e.message || 'Could not load results.')+'</p>';
     }
+  }
+
+  function openPasswordDialog(required) {
+    var dlg = $('passwordDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    var form = $('passwordForm'); if (form) form.reset();
+    setMsg('passwordMessage', '', false);
+    initPasswordToggles(dlg);
+    var cancel = $('cancelPasswordBtn');
+    if (cancel) cancel.hidden = !!required;
+    dlg.showModal();
+  }
+
+  async function changePassword(e) {
+    e.preventDefault();
+    setMsg('passwordMessage', '', false);
+    var current = $('currentParentPassword').value;
+    var next = $('newParentPassword').value;
+    var confirm = $('confirmParentPassword').value;
+    if (next.length < 8) { setMsg('passwordMessage', 'New password must be at least 8 characters.', true); return; }
+    if (next !== confirm) { setMsg('passwordMessage', 'New passwords do not match.', true); return; }
+    var btn = $('savePasswordBtn'); if (btn) btn.disabled = true;
+    try {
+      var email = ($('loginEmail').value || '').trim() || (await client.auth.getUser()).data?.user?.email || '';
+      var check = await client.auth.signInWithPassword({ email: email, password: current });
+      if (check.error) throw new Error('Current password is incorrect.');
+      await invoke('change_password', { new_password: next });
+      mustChangePassword = false;
+      var dlg = $('passwordDialog'); if (dlg && dlg.open) dlg.close();
+      $('passwordForm').reset();
+      toast('Password updated.');
+    } catch (err) {
+      console.error(err);
+      setMsg('passwordMessage', err.message || 'Could not change password.', true);
+    } finally { if (btn) btn.disabled = false; }
   }
 
   async function restoreSession() {
@@ -157,6 +197,10 @@
     $('loginForm').addEventListener('submit', signIn);
     $('logoutButton').addEventListener('click', signOut);
     $('studentSelect').addEventListener('change', loadResults);
+    var changeBtn = $('changePasswordButton'); if (changeBtn) changeBtn.addEventListener('click', function () { openPasswordDialog(false); });
+    var cancelPwd = $('cancelPasswordBtn'); if (cancelPwd) cancelPwd.addEventListener('click', function () { var d = $('passwordDialog'); if (d && d.open) d.close(); });
+    var pwdForm = $('passwordForm'); if (pwdForm) pwdForm.addEventListener('submit', changePassword);
+    var pwdDlg = $('passwordDialog'); if (pwdDlg) pwdDlg.addEventListener('click', function (ev) { if (ev.target === pwdDlg && !mustChangePassword && pwdDlg.open) pwdDlg.close(); });
     restoreSession();
   });
 })();

@@ -11,10 +11,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="parent.css?v=202612232590">
+  <link rel="stylesheet" href="parent.css?v=202612232600">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="parent.js?v=202612232590" defer></script>
+  <script src="parent.js?v=202612232600" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
     </div>
     <div class="topbar-actions">
       <span id="userIdentity" class="staff-identity" hidden></span>
+      <button id="changePasswordButton" class="button button-outline" type="button" hidden>Change password</button>
       <button id="logoutButton" class="button button-outline" type="button" hidden>Sign out</button>
     </div>
   </header>
@@ -85,6 +86,35 @@
       <div id="resultsContainer" class="muted">Select a student to load published results.</div>
     </section>
   </main>
+
+  <dialog id="passwordDialog" class="parent-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
+    <div class="eyebrow">Account security</div>
+    <h2>Change your password</h2>
+    <p class="muted">Choose a new password of at least 8 characters. You will use your login email and this password to sign in.</p>
+    <form id="passwordForm">
+      <label for="currentParentPassword">Current password</label>
+      <div class="password-wrap">
+        <input id="currentParentPassword" type="password" autocomplete="current-password" required>
+        <button type="button" class="password-toggle" data-toggle-password="currentParentPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <label for="newParentPassword">New password</label>
+      <div class="password-wrap">
+        <input id="newParentPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="button" class="password-toggle" data-toggle-password="newParentPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <label for="confirmParentPassword">Confirm new password</label>
+      <div class="password-wrap">
+        <input id="confirmParentPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="button" class="password-toggle" data-toggle-password="confirmParentPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <p id="passwordMessage" class="message error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button button-outline" id="cancelPasswordBtn">Cancel</button>
+        <button type="submit" class="button button-primary" id="savePasswordBtn">Save new password</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

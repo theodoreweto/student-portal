@@ -125,6 +125,8 @@ td:first-child { font-weight: 700; color: var(--navy); }
 .credentials-dialog { width: min(520px, calc(100% - 28px)); }
 .credentials-dialog label { display: block; margin: 14px 0; color: var(--text); font-size: 13px; font-weight: 700; }
 .credentials-dialog input { margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.parent-credential-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.parent-credential-actions .button { text-decoration: none; }
 .dialog-close-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
 .detail-item { padding: 12px; background: #f7f9fc; border-radius: 9px; overflow-wrap: anywhere; }
