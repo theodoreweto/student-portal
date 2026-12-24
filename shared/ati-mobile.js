@@ -2,23 +2,23 @@
 (function () {
   'use strict';
 
+  function labelRow(tr, heads) {
+    var col = 0;
+    Array.prototype.slice.call(tr.children).forEach(function (cell) {
+      if (cell.tagName !== 'TD' && cell.tagName !== 'TH') return;
+      var span = Number(cell.getAttribute('colspan')) || 1;
+      cell.setAttribute('data-label', span > 1 ? '' : (heads[col] || ''));
+      col += span;
+    });
+  }
+
   function labelTables(root) {
     (root || document).querySelectorAll('table').forEach(function (table) {
-      if (table._atiLabeled) return;
-      table._atiLabeled = true;
       var heads = Array.prototype.slice.call(table.querySelectorAll('thead th')).map(function (th) {
         return (th.textContent || '').trim();
       });
       if (!heads.length) return;
-      table.querySelectorAll('tbody tr').forEach(function (tr) {
-        var col = 0;
-        Array.prototype.slice.call(tr.children).forEach(function (cell) {
-          if (cell.tagName !== 'TD' && cell.tagName !== 'TH') return;
-          var span = Number(cell.getAttribute('colspan')) || 1;
-          cell.setAttribute('data-label', span > 1 ? '' : (heads[col] || ''));
-          col += span;
-        });
-      });
+      table.querySelectorAll('tbody tr').forEach(function (tr) { labelRow(tr, heads); });
     });
   }
 
@@ -35,17 +35,22 @@
     labelTables(document);
     if (window.MutationObserver) {
       var observer = new MutationObserver(function (mutations) {
-        var needLabel = false;
+        var affected = new Set();
         mutations.forEach(function (m) {
-          if (m.addedNodes && m.addedNodes.length) {
-            Array.prototype.slice.call(m.addedNodes).forEach(function (node) {
-              if (node.nodeType === 1 && (node.matches && node.matches('table') || node.querySelector && node.querySelector('table'))) {
-                needLabel = true;
-              }
-            });
-          }
+          Array.prototype.slice.call(m.addedNodes || []).forEach(function (node) {
+            if (node.nodeType !== 1) return;
+            var table = node.matches && node.matches('table') ? node : (node.querySelector && node.querySelector('table'));
+            if (table) affected.add(table);
+            var tr = node.matches && node.matches('tr') ? node : (node.closest && node.closest('tr'));
+            if (tr && tr.parentElement && tr.parentElement.closest('table')) affected.add(tr.parentElement.closest('table'));
+          });
         });
-        if (needLabel) labelTables(document);
+        affected.forEach(function (table) {
+          var heads = Array.prototype.slice.call(table.querySelectorAll('thead th')).map(function (th) {
+            return (th.textContent || '').trim();
+          });
+          if (heads.length) table.querySelectorAll('tbody tr').forEach(function (tr) { labelRow(tr, heads); });
+        });
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
