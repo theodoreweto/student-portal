@@ -868,13 +868,21 @@
   var pendingStudentNotice = '';
 
   function studentNoticeText(info) {
-    return 'Anlo Technical Institute — Student Portal\n\n' +
+    var text = 'Anlo Technical Institute — Student Portal\n\n' +
       'Student: ' + (info.studentName || 'Student') + (info.studentId ? ' (' + info.studentId + ')' : '') + '\n' +
       'Student ID: ' + (info.studentId || '') + '\n' +
       'Login email: ' + (info.loginEmail || '') + '\n' +
       'Student password: ' + (info.password || '') + '\n' +
       'Portal: ' + (info.loginUrl || 'https://theodoreweto.github.io/student-portal/') + '\n\n' +
       'Sign in with your Student ID and password. Please change your password after first sign-in.';
+    var pa = info.parentAccess;
+    if (pa && pa.issued) {
+      text += '\n\nParent / guardian login\n' +
+        'Parent login email: ' + (pa.email || '') + '\n' +
+        'Parent password: ' + (pa.password || '') + '\n' +
+        'Parent portal: ' + (pa.login_url || 'https://theodoreweto.github.io/student-portal/parent/');
+    }
+    return text;
   }
 
   async function copyCredentials() {
@@ -1618,6 +1626,7 @@
         loginEmail: studentLoginEmail,
         password: res.temporary_password || '',
         loginUrl: studentLoginUrl,
+        parentAccess: res.parent_access,
       };
       pendingStudentNotice = studentNoticeText(studentInfo);
       if ($('credentialStudentName')) $('credentialStudentName').value = studentInfo.studentName;
@@ -1625,6 +1634,13 @@
       if ($('credentialStudentEmail')) $('credentialStudentEmail').value = studentLoginEmail;
       $('credentialTemporaryPassword').value = studentInfo.password;
       if ($('credentialStudentUrl')) $('credentialStudentUrl').value = studentLoginUrl;
+      var parentWrap = $('credentialParentAccessWrap');
+      if (parentWrap) parentWrap.hidden = !(res.parent_access && res.parent_access.issued);
+      if (res.parent_access && res.parent_access.issued) {
+        if ($('credentialParentEmail')) $('credentialParentEmail').value = res.parent_access.email || '';
+        if ($('credentialParentPassword')) $('credentialParentPassword').value = res.parent_access.password || '';
+        if ($('credentialParentUrl')) $('credentialParentUrl').value = res.parent_access.login_url || 'https://theodoreweto.github.io/student-portal/parent/';
+      }
       var studentWa = $('whatsappStudentCredentialsLink');
       if (studentWa) {
         var studentDigits = String((approvedReq && (approvedReq.phone || approvedReq.guardian_phone)) || '').replace(/[^0-9]/g, '');
@@ -2404,6 +2420,9 @@
       $('credentialTemporaryPassword').value = '';
       if ($('credentialStudentName')) $('credentialStudentName').value = '';
       if ($('credentialStudentEmail')) $('credentialStudentEmail').value = '';
+      if ($('credentialParentEmail')) $('credentialParentEmail').value = '';
+      if ($('credentialParentPassword')) $('credentialParentPassword').value = '';
+      if ($('credentialParentAccessWrap')) $('credentialParentAccessWrap').hidden = true;
       pendingStudentNotice = '';
     });
     var copyParentBtn = $('copyParentCredentialsButton');

@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612241700">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241700">
+  <link rel="stylesheet" href="staff.css?v=202612242000">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242000">
   <link rel="stylesheet" href="../shared/ati-theme.css?v=202612241800">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612241700" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612242000" defer></script>
   <script src="../shared/ati-mobile.js?v=202612241900" defer></script>
-  <script src="staff.js?v=202612241700" defer></script>
+  <script src="staff.js?v=202612242000" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -625,6 +625,12 @@
     <label>Student login email<input id="credentialStudentEmail" readonly></label>
     <label>Student password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
     <label>Student portal<input id="credentialStudentUrl" value="https://theodoreweto.github.io/student-portal/" readonly></label>
+    <div id="credentialParentAccessWrap" hidden style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);">
+      <div class="eyebrow">Parent / guardian login</div>
+      <label>Parent login email<input id="credentialParentEmail" type="text" readonly></label>
+      <label>Parent password<input id="credentialParentPassword" type="text" readonly autocomplete="off"></label>
+      <label>Parent portal<input id="credentialParentUrl" type="text" readonly></label>
+    </div>
     <div class="parent-credential-actions">
       <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy notice</button>
       <a id="whatsappStudentCredentialsLink" class="button button-outline" target="_blank" rel="noopener">Send via WhatsApp</a>
