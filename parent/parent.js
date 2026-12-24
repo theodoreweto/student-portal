@@ -53,6 +53,26 @@
     $('changePasswordButton').hidden = false;
   }
 
+  function renderStudentChips() {
+    var wrap = $('studentChips');
+    if (!wrap) return;
+    var selected = $('studentSelect').value;
+    wrap.innerHTML = students.map(function (s) {
+      var active = s.user_id === selected;
+      return '<button type="button" class="student-chip' + (active ? ' active' : '') + '" data-student-user-id="' + escapeHtml(s.user_id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+        '<strong>' + escapeHtml(s.full_name || 'Student') + '</strong>' +
+        '<small>' + escapeHtml([s.student_id, s.form].filter(Boolean).join(' · ') || 'Linked student') + '</small>' +
+        '</button>';
+    }).join('');
+    wrap.querySelectorAll('[data-student-user-id]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        $('studentSelect').value = btn.getAttribute('data-student-user-id');
+        renderStudentChips();
+        loadResults();
+      });
+    });
+  }
+
   async function loadDashboard() {
     setMsg('dashboardMessage', 'Loading…', false);
     try {
@@ -60,16 +80,27 @@
       var parent = res.parent || {};
       mustChangePassword = !!res.must_change_password;
       students = res.students || [];
-      $('userIdentity').textContent = parent.full_name || parent.email || 'Parent';
+      var parentName = parent.full_name || parent.email || 'Parent / Guardian';
+      $('userIdentity').textContent = parentName;
       $('userIdentity').hidden = false;
+      if ($('greetingName')) {
+        var hour = new Date().getHours();
+        var salute = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+        $('greetingName').textContent = salute + ', ' + (parent.full_name || 'Parent / Guardian');
+      }
+      if ($('studentsCount')) $('studentsCount').textContent = String(students.length);
+      if ($('termsCount')) $('termsCount').textContent = '—';
       var sel = $('studentSelect');
       sel.innerHTML = '<option value="">Select a student</option>' + students.map(function(s){
         var label = (s.full_name || 'Student') + (s.student_id ? ' ('+s.student_id+')' : '') + (s.form ? ' - '+s.form : '');
         return '<option value="'+escapeHtml(s.user_id)+'">'+escapeHtml(label)+'</option>';
       }).join('');
-      $('studentSummary').textContent = students.length ? 'You have access to ' + students.length + ' linked student(s).' : 'No linked students yet. Contact the school administrator.';
+      renderStudentChips();
+      $('studentSummary').innerHTML = students.length
+        ? '<strong>' + students.length + ' linked student' + (students.length === 1 ? '' : 's') + '</strong><div class="muted" style="margin-top:4px;">Choose a student above to see their published results.</div>'
+        : '<strong>No linked students yet</strong><div class="muted" style="margin-top:4px;">Contact the school administrator if a student is missing.</div>';
       setMsg('dashboardMessage', '', false);
-      if (students.length === 1) { sel.value = students[0].user_id; loadResults(); }
+      if (students.length === 1) { sel.value = students[0].user_id; renderStudentChips(); loadResults(); }
       if (mustChangePassword) openPasswordDialog(true);
     } catch (e) {
       console.error(e);
@@ -78,29 +109,34 @@
   }
 
   function renderStudentSummary(student) {
-    if (!student) { $('studentSummary').textContent = ''; return; }
-    var bits = [student.full_name, student.student_id, student.form, student.programme, student.department].filter(Boolean);
+    if (!student) {
+      $('studentSummary').innerHTML = '<span class="muted">Choose a student to see their details and published results.</span>';
+      return;
+    }
     $('studentSummary').innerHTML = '<strong>'+escapeHtml(student.full_name||'Student')+'</strong>' +
       '<div class="muted" style="margin-top:4px;">' + escapeHtml([student.student_id, student.form, student.programme, student.department].filter(Boolean).join(' • ') || 'No profile details') + '</div>' +
       (student.relationship ? '<div class="muted" style="margin-top:4px;">Relationship: '+escapeHtml(student.relationship)+'</div>' : '');
+    renderStudentChips();
   }
 
   async function loadResults() {
     var studentId = $('studentSelect').value;
     var student = students.find(function(s){ return s.user_id === studentId; });
     renderStudentSummary(student);
+    if ($('termsCount')) $('termsCount').textContent = '—';
     if (!studentId) { $('resultsContainer').innerHTML = '<span class="muted">Select a student to load published results.</span>'; return; }
     $('resultsContainer').innerHTML = '<span class="muted">Loading published results…</span>';
     try {
       var res = await invoke('get_student_results', { student_user_id: studentId });
       var terms = res.terms || [];
-      if (!terms.length) { $('resultsContainer').innerHTML = '<p class="muted">No published results are available for this student yet.</p>'; return; }
+      if ($('termsCount')) $('termsCount').textContent = String(terms.length);
+      if (!terms.length) { $('resultsContainer').innerHTML = '<p class="muted">No published results are available for this student yet. Results appear here once the school publishes them.</p>'; return; }
       $('resultsContainer').innerHTML = terms.map(function(term){
         var rows = term.rows || [];
         var avg = rows.length ? (rows.reduce(function(sum,r){ return sum + (Number(r.score)||0); },0) / rows.length) : 0;
         return '<div class="term-block">' +
-          '<div class="term-head"><div><h3 style="margin:0;color:#172b4d;font-size:16px;">'+escapeHtml(term.term_name || 'Term')+'</h3>' +
-          '<div class="muted" style="margin-top:4px;">'+rows.length+' published subject(s) • Average: '+avg.toFixed(1)+'</div></div>' +
+          '<div class="term-head"><div><h3>'+escapeHtml(term.term_name || 'Term')+'</h3>' +
+          '<div class="term-meta">'+rows.length+' published subject' + (rows.length === 1 ? '' : 's') + ' • Average: '+avg.toFixed(1)+'</div></div>' +
           '<span class="status-chip published">Published</span></div>' +
           '<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Class score (30)</th><th>Exam score (70)</th><th>Total (100)</th><th>Grade</th><th>Remark</th></tr></thead><tbody>' +
           rows.map(function(r){
@@ -134,7 +170,9 @@
     if (next !== confirm) { setMsg('passwordMessage', 'New passwords do not match.', true); return; }
     var btn = $('savePasswordBtn'); if (btn) btn.disabled = true;
     try {
-      var email = ($('loginEmail').value || '').trim() || (await client.auth.getUser()).data?.user?.email || '';
+      var userData = await client.auth.getUser();
+      var email = (userData.data && userData.data.user && userData.data.user.email) || ($('loginEmail').value || '').trim();
+      if (!email) throw new Error('Could not determine your login email. Please sign in again.');
       var check = await client.auth.signInWithPassword({ email: email, password: current });
       if (check.error) throw new Error('Current password is incorrect.');
       await invoke('change_password', { new_password: next });
