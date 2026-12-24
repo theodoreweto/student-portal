@@ -1,0 +1,37 @@
+# Anlo Technical Institute — Student Portal (Handover Documentation)
+
+This repository is the complete source for the Anlo Technical Institute (ATI) school portal. It is a **static website backed by Supabase** — there is no application server to maintain and no framework build step. Every page is plain HTML, CSS and JavaScript; all privileged database work happens in Supabase Edge Functions.
+
+## Start here
+
+| Document | What it explains | Best for |
+| --- | --- | --- |
+| [01 — System overview](docs/01-system-overview.md) | What the portal does, who uses it, login addresses, plain-English glossary | School leadership, new staff, anyone taking over |
+| [02 — Architecture & how it is built](docs/02-architecture.md) | Static site + Supabase Auth/Postgres/Storage/Edge Functions, request lifecycle, security boundaries, file map, deployment | Developer / IT maintainer |
+| [03 — Data model & entity relationships](docs/03-data-model.md) | Every table, column, key, relationship, status values, RLS and storage | Developer / database administrator |
+| [04 — Roles & permissions](docs/04-roles-and-permissions.md) | What Admin, HOD, Teacher, Student, Parent and public applicants can and cannot do | School administration, auditors |
+| [05 — End-to-end workflows](docs/05-workflows.md) | Step-by-step flows and diagrams for admissions, account creation, teacher assignment, marks, publication, credentials and deletion | Everyone |
+| [06 — Operations, deployment & troubleshooting](docs/06-operations-and-handover.md) | Applying migrations, deploying functions, publishing the site, adding accounts, backups, common problems and fixes | Developer / IT maintainer |
+
+> **Original Supabase setup notes** are also kept in [supabase/README.md](supabase/README.md).
+
+## Live portals
+
+| Portal | URL | Who signs in |
+| --- | --- | --- |
+| Student portal | https://theodoreweto.github.io/student-portal/ | Students (Student ID + password) |
+| Parent portal | https://theodoreweto.github.io/student-portal/parent/ | Parents/guardians (guardian email + password) |
+| Admin / Admissions portal | https://theodoreweto.github.io/student-portal/admissions/staff.html | School administrators |
+| Public application form | https://theodoreweto.github.io/student-portal/admissions/apply.html | Applicants (no login) |
+| HOD portal | https://theodoreweto.github.io/student-portal/hod/ | Heads of Department |
+| Teacher portal | https://theodoreweto.github.io/student-portal/teachers/ | Teachers |
+
+## Quick facts for the maintainer
+
+- **Repository:** `https://github.com/theodoreweto/student-portal.git` (branch `main`; GitHub Pages serves the root of `main`).
+- **Supabase project:** `hnhuxbtsbzzcqujhlado` (`https://hnhuxbtsbzzcqujhlado.supabase.co`).
+- **Frontend config:** each portal's `supabase-config.js` contains only the project URL and **publishable** key — safe to be public.
+- **Secrets:** the `service_role` key and database password exist only in Supabase's Edge Function environment (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`). They must never be committed to this repo.
+- **Database changes:** additive numbered SQL files in `supabase/migrations/` (never destroy existing tables or records).
+- **Edge Functions:** `admissions-admin`, `hod-admin`, `teachers-admin`, `parents-admin`, `recycle-bin`.
+- **Golden rules:** student accounts are created by HODs (directly or via requests approved by Admin), not by Admin directly; only administrators publish results; only published results are visible to students and parents; students belong to one department/programme class with no A/B/C divisions; no parent self-registration; passwords are hashed by Supabase Auth and shown only once.
