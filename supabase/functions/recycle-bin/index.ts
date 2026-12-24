@@ -395,8 +395,12 @@ async function purgeStudentAccount(userId: string) {
     await removeStorageForApplication(String(app.id));
     await adminClient!.from("admission_applications").delete().eq("id", app.id);
   }
+  const { error: profileError } = await adminClient!
+    .from("student_profiles").delete().eq("user_id", userId);
+  if (profileError) throw new Error(profileError.message || "Could not permanently delete the student profile.");
+  await adminClient!.from("student_account_requests").delete().eq("approved_student_user_id", userId);
   const { error } = await adminClient!.auth.admin.deleteUser(userId);
-  if (error) throw new Error(error.message || "Could not permanently delete the auth account.");
+  if (error) console.error("purgeStudentAccount auth", error.status, error.message);
 }
 
 Deno.serve(async (request: Request) => {

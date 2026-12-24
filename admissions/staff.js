@@ -865,15 +865,25 @@
     openDeleteApplicationConfirm(application.id, application.applicant_name || 'this application');
   }
 
+  var pendingStudentNotice = '';
+
+  function studentNoticeText(info) {
+    return 'Anlo Technical Institute — Student Portal\n\n' +
+      'Student: ' + (info.studentName || 'Student') + (info.studentId ? ' (' + info.studentId + ')' : '') + '\n' +
+      'Student ID: ' + (info.studentId || '') + '\n' +
+      'Login email: ' + (info.loginEmail || '') + '\n' +
+      'Student password: ' + (info.password || '') + '\n' +
+      'Portal: ' + (info.loginUrl || 'https://theodoreweto.github.io/student-portal/') + '\n\n' +
+      'Sign in with your Student ID and password. Please change your password after first sign-in.';
+  }
+
   async function copyCredentials() {
-    var text = 'Student ID: ' + $('credentialStudentId').value +
-      '\nTemporary password: ' + $('credentialTemporaryPassword').value;
     try {
-      await navigator.clipboard.writeText(text);
-      showToast('Credentials copied. Share them with the student privately.');
+      await navigator.clipboard.writeText(pendingStudentNotice);
+      showToast('Student notice copied. Share it privately.');
     } catch (error) {
       console.error('Could not copy student credentials', error);
-      showToast('Copy failed. Select and copy the credentials manually.');
+      showToast('Copy failed. Select and copy the notice manually.');
     }
   }
 
@@ -1600,8 +1610,38 @@
       showToast('Student account created.');
       await loadStudentRequests();
       await loadApplications();
-      $('credentialStudentId').value = res.student_id || '';
-      $('credentialTemporaryPassword').value = res.temporary_password || '';
+      var studentLoginEmail = res.login_email || (res.student_id ? String(res.student_id).toLowerCase() + '@students.anlo.invalid' : '');
+      var studentLoginUrl = 'https://theodoreweto.github.io/student-portal/';
+      var studentInfo = {
+        studentName: (approvedReq && approvedReq.full_name) || '',
+        studentId: res.student_id || '',
+        loginEmail: studentLoginEmail,
+        password: res.temporary_password || '',
+        loginUrl: studentLoginUrl,
+      };
+      pendingStudentNotice = studentNoticeText(studentInfo);
+      if ($('credentialStudentName')) $('credentialStudentName').value = studentInfo.studentName;
+      $('credentialStudentId').value = studentInfo.studentId;
+      if ($('credentialStudentEmail')) $('credentialStudentEmail').value = studentLoginEmail;
+      $('credentialTemporaryPassword').value = studentInfo.password;
+      if ($('credentialStudentUrl')) $('credentialStudentUrl').value = studentLoginUrl;
+      var studentWa = $('whatsappStudentCredentialsLink');
+      if (studentWa) {
+        var studentDigits = String((approvedReq && (approvedReq.phone || approvedReq.guardian_phone)) || '').replace(/[^0-9]/g, '');
+        if (studentDigits) {
+          studentWa.href = 'https://wa.me/' + studentDigits + '?text=' + encodeURIComponent(pendingStudentNotice);
+          studentWa.removeAttribute('aria-disabled'); studentWa.style.pointerEvents = ''; studentWa.style.opacity = ''; studentWa.title = '';
+        } else {
+          studentWa.removeAttribute('href'); studentWa.setAttribute('aria-disabled', 'true');
+          studentWa.style.pointerEvents = 'none'; studentWa.style.opacity = '.5'; studentWa.title = 'No phone number on record';
+        }
+      }
+      var studentMail = $('emailStudentCredentialsLink');
+      if (studentMail) {
+        studentMail.href = 'mailto:' + encodeURIComponent((approvedReq && (approvedReq.contact_email || approvedReq.guardian_email)) || '') +
+          '?subject=' + encodeURIComponent('Anlo Technical Institute — Student Portal login') +
+          '&body=' + encodeURIComponent(pendingStudentNotice);
+      }
       var dlg = $('enrollmentCredentialsDialog');
       if (dlg && typeof dlg.showModal === 'function') {
         dlg.addEventListener('close', function () {
@@ -2356,10 +2396,15 @@
     applySidebarGroups();
     var copyBtn = $('copyStudentCredentialsButton');
     if (copyBtn) copyBtn.addEventListener('click', copyCredentials);
+    var printStudentBtn = $('printStudentCredentialsButton');
+    if (printStudentBtn) printStudentBtn.addEventListener('click', function () { window.print(); });
     var credDialog = $('enrollmentCredentialsDialog');
     if (credDialog) credDialog.addEventListener('close', function () {
       $('credentialStudentId').value = '';
       $('credentialTemporaryPassword').value = '';
+      if ($('credentialStudentName')) $('credentialStudentName').value = '';
+      if ($('credentialStudentEmail')) $('credentialStudentEmail').value = '';
+      pendingStudentNotice = '';
     });
     var copyParentBtn = $('copyParentCredentialsButton');
     if (copyParentBtn) copyParentBtn.addEventListener('click', async function () {

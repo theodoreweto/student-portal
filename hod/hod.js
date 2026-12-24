@@ -798,6 +798,7 @@
     if (studentName) lines.push('Student: ' + studentName + (info.student_id ? ' (' + info.student_id + ')' : ''));
     if (info.login_email) lines.push('Student login email: ' + info.login_email);
     if (info.temporary_password) lines.push('Student password: ' + info.temporary_password);
+    lines.push('Student portal: https://theodoreweto.github.io/student-portal/');
     if (info.parent_access && info.parent_access.issued) {
       lines.push('', 'Parent portal: ' + (info.parent_access.login_url || 'https://theodoreweto.github.io/student-portal/parent/'));
       lines.push('Parent login email: ' + info.parent_access.email);
@@ -817,16 +818,34 @@
     var rows = [];
     if (!parentOnly && info.student_id) rows.push('<label>Student ID<input value="' + esc(info.student_id) + '" readonly></label>');
     if (!parentOnly && info.login_email) rows.push('<label>Student login email<input value="' + esc(info.login_email) + '" readonly></label>');
-    if (!parentOnly && info.temporary_password) rows.push('<label>Student password<input value="' + esc(info.temporary_password) + '" readonly autocomplete="off"></label>');
+    if (!parentOnly && info.temporary_password) rows.push('<label>Student password<input type="text" value="' + esc(info.temporary_password) + '" readonly autocomplete="off"></label>');
+    if (!parentOnly) rows.push('<label>Student portal<input value="https://theodoreweto.github.io/student-portal/" readonly></label>');
     var pa = res && res.parent_access;
     if (pa && pa.issued) {
       rows.push('<label>Parent login email<input value="' + esc(pa.email) + '" readonly></label>');
-      rows.push('<label>Parent password<input value="' + esc(pa.password) + '" readonly autocomplete="off"></label>');
+      rows.push('<label>Parent password<input type="text" value="' + esc(pa.password) + '" readonly autocomplete="off"></label>');
       rows.push('<label>Parent portal<input value="' + esc(pa.login_url || 'https://theodoreweto.github.io/student-portal/parent/') + '" readonly></label>');
-    } else {
+    } else if (!parentOnly) {
       rows.push('<p class="muted" style="margin:8px 0;">' + esc((pa && pa.reason) || 'No parent login was issued because no guardian email was provided.') + '</p>');
     }
     body.innerHTML = rows.join('');
+    var wa = $('whatsappStudentCredentialsLink');
+    if (wa) {
+      var digits = String(info.phone || info.guardian_phone || '').replace(/[^0-9]/g, '');
+      if (digits) {
+        wa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(pendingCredentialNotice);
+        wa.removeAttribute('aria-disabled'); wa.style.pointerEvents = ''; wa.style.opacity = ''; wa.title = '';
+      } else {
+        wa.removeAttribute('href'); wa.setAttribute('aria-disabled', 'true');
+        wa.style.pointerEvents = 'none'; wa.style.opacity = '.5'; wa.title = 'No phone number on record';
+      }
+    }
+    var mail = $('emailStudentCredentialsLink');
+    if (mail) {
+      mail.href = 'mailto:' + encodeURIComponent(info.contact_email || info.guardian_email || '') +
+        '?subject=' + encodeURIComponent('Anlo Technical Institute — Student & parent portal login') +
+        '&body=' + encodeURIComponent(pendingCredentialNotice);
+    }
     dlg.showModal();
   }
 

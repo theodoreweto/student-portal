@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612241200">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241200">
+  <link rel="stylesheet" href="staff.css?v=202612241500">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241500">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612241200" defer></script>
-  <script src="staff.js?v=202612241200" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612241500" defer></script>
+  <script src="staff.js?v=202612241500" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -614,13 +614,22 @@
   </dialog>
 
   <dialog id="enrollmentCredentialsDialog" class="application-dialog credentials-dialog">
-    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
-    <div class="eyebrow">Account approved</div>
+    <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Done</button></form>
+    <div class="eyebrow">One-time student access notice</div>
     <h2>Student login created</h2>
-    <p class="muted">Share these credentials privately. The password is shown once. The student can change it later from the portal if they want.</p>
+    <p class="muted">Share these credentials privately. The student password is shown once and cannot be retrieved again. The student signs in with their Student ID and password, and can change it later from the portal.</p>
+    <label>Student<input id="credentialStudentName" readonly></label>
     <label>Student ID<input id="credentialStudentId" readonly></label>
-    <label>Temporary password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
-    <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy credentials</button>
+    <label>Student login email<input id="credentialStudentEmail" readonly></label>
+    <label>Student password<input id="credentialTemporaryPassword" type="text" readonly autocomplete="off"></label>
+    <label>Student portal<input id="credentialStudentUrl" value="https://theodoreweto.github.io/student-portal/" readonly></label>
+    <div class="parent-credential-actions">
+      <button id="copyStudentCredentialsButton" class="button button-primary" type="button">Copy notice</button>
+      <a id="whatsappStudentCredentialsLink" class="button button-outline" target="_blank" rel="noopener">Send via WhatsApp</a>
+      <a id="emailStudentCredentialsLink" class="button button-outline">Send via Email</a>
+      <button id="printStudentCredentialsButton" class="button button-outline" type="button">Print</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:10px;">After closing this notice, the parent login notice will be shown if a guardian email is on record.</p>
   </dialog>
 
   <dialog id="parentCredentialDialog" class="application-dialog credentials-dialog">

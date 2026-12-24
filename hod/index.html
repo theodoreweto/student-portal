@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612241200">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241200">
+  <link rel="stylesheet" href="hod.css?v=202612241500">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241500">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612241200" defer></script>
-  <script src="hod.js?v=202612241200" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612241500" defer></script>
+  <script src="hod.js?v=202612241500" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -442,12 +442,14 @@
   <dialog id="studentCredentialDialog" class="confirm-dialog edit-record-dialog">
     <div class="confirm-dialog-body">
       <div class="card-header" style="margin-bottom:8px;">
-        <div><div class="eyebrow">One-time access notice</div><h2 class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Student &amp; parent credentials</h2><p class="muted" style="margin:0;">Passwords are shown once and cannot be retrieved again. Share privately.</p></div>
+        <div><div class="eyebrow">One-time access notice</div><h2 class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Student &amp; parent credentials</h2><p class="muted" style="margin:0;">Student and parent passwords are shown once and cannot be retrieved again. Share privately.</p></div>
         <button id="closeStudentCredentialBtn" class="button button-outline" type="button">Done</button>
       </div>
       <div id="studentCredentialBody"></div>
       <div id="studentCredentialActions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
         <button id="copyStudentCredentialBtn" class="button button-primary" type="button">Copy notice</button>
+        <a id="whatsappStudentCredentialsLink" class="button button-outline" target="_blank" rel="noopener">Send via WhatsApp</a>
+        <a id="emailStudentCredentialsLink" class="button button-outline">Send via Email</a>
         <button id="printStudentCredentialBtn" class="button button-outline" type="button">Print</button>
       </div>
     </div>

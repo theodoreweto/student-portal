@@ -2326,8 +2326,8 @@ Deno.serve(async (request: Request) => {
       .eq("user_id", userId)
       .maybeSingle();
     if (profErr) {
-      console.error("Could not load student profile", profErr.code);
-      return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+      console.error("Could not load student profile", profErr.code, profErr.message);
+      return jsonResponse({ error: "Student could not be permanently deleted: " + profErr.message }, 500, headers);
     }
     if (!prof || !prof.deleted_at) {
       return jsonResponse({ error: "Only deleted students can be permanently removed from here." }, 400, headers);
@@ -2337,8 +2337,8 @@ Deno.serve(async (request: Request) => {
       .select("id")
       .eq("student_user_id", userId);
     if (linkedAppsError) {
-      console.error("Could not load linked admissions applications", linkedAppsError.code);
-      return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+      console.error("Could not load linked admissions applications", linkedAppsError.code, linkedAppsError.message);
+      return jsonResponse({ error: "Student could not be permanently deleted: " + linkedAppsError.message }, 500, headers);
     }
     for (const app of linkedApplications || []) {
       const { data: docs } = await adminClient
@@ -2359,17 +2359,30 @@ Deno.serve(async (request: Request) => {
         .delete()
         .eq("id", app.id);
       if (deleteAppError) {
-        console.error("Could not delete linked admission application", deleteAppError.code);
-        return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+        console.error("Could not delete linked admission application", deleteAppError.code, deleteAppError.message);
+        return jsonResponse({ error: "Student could not be permanently deleted: " + deleteAppError.message }, 500, headers);
       }
     }
-    const { error } = await adminClient.auth.admin.deleteUser(userId);
-    if (error) {
-      console.error("Could not permanently delete student", error.status);
-      return jsonResponse({ error: "Student could not be permanently deleted. Please try again." }, 500, headers);
+    // Remove portal rows explicitly before the Auth user (student_profiles is not FK-linked to auth.users).
+    // Child rows (terms, grades, attendance, fees, parent links, assignments, preferences) cascade from student_profiles.
+    const { error: profileDeleteError } = await adminClient
+      .from("student_profiles")
+      .delete()
+      .eq("user_id", userId);
+    if (profileDeleteError) {
+      console.error("Could not delete student profile", profileDeleteError.code, profileDeleteError.message);
+      return jsonResponse({ error: "Student could not be permanently deleted: " + profileDeleteError.message }, 500, headers);
     }
+    await adminClient.from("student_account_requests")
+      .delete().eq("approved_student_user_id", userId);
     await adminClient.from("recycle_bin_items").delete()
       .eq("entity_type", "student_profiles").eq("entity_id", userId);
+    const { error: authError } = await adminClient.auth.admin.deleteUser(userId);
+    if (authError) {
+      // If the Auth account is already gone (404) or cannot be removed after all portal
+      // data is deleted, log it but do not block the permanent deletion.
+      console.error("Could not delete auth user for permanently deleted student", authError.status, authError.message);
+    }
     return jsonResponse({ deleted: true }, 200, headers);
   }
 
