@@ -86,9 +86,14 @@ h1, h2, h3, .confirm-title, .admin-stat-value, .overview-num { color: var(--head
 }
 .topbar .button-outline:hover { background: rgba(255,255,255,0.2); }
 .topbar .sidebar-toggle-btn {
-  background: transparent;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
   border: 0;
+  background: transparent;
   color: #fff;
+  font-size: 20px;
 }
 .topbar .sidebar-toggle-btn:hover { background: rgba(255,255,255,0.12); }
 .sidebar-toggle-btn {
