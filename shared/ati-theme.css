@@ -85,6 +85,12 @@ h1, h2, h3, .confirm-title, .admin-stat-value, .overview-num { color: var(--head
   color: #fff;
 }
 .topbar .button-outline:hover { background: rgba(255,255,255,0.2); }
+.topbar .sidebar-toggle-btn {
+  background: transparent;
+  border: 0;
+  color: #fff;
+}
+.topbar .sidebar-toggle-btn:hover { background: rgba(255,255,255,0.12); }
 .sidebar-toggle-btn {
   display: none;
   align-items: center;
@@ -196,6 +202,42 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
 .sidebar-foot .button-outline:hover { background: rgba(255,255,255,0.16); }
 .admin-sidebar-backdrop { background: rgba(10,20,30,0.45); }
 
+/* HOD & Teacher workspace — same greeting banner and tile layout as the student portal */
+.dashboard {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 24px clamp(16px, 3vw, 36px) 56px;
+}
+.dashboard-head {
+  background: var(--navy);
+  color: #fff;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+.dashboard-head .eyebrow {
+  color: rgba(255,255,255,0.65);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+.dashboard-head h1 {
+  margin: 4px 0 2px;
+  color: #fff;
+  font-size: clamp(19px, 3vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.dashboard-head .muted { color: rgba(255,255,255,0.72); font-size: 12.5px; }
+.dashboard .card { margin-top: 12px; }
+.overview-stat, .admin-stat-card { text-align: left; }
+.overview-stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px; }
+.overview-num, .admin-stat-value { color: var(--heading); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.overview-label, .admin-stat-label { color: var(--text-muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.overview-stat-warn .overview-num { color: var(--danger); }
+.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
+.quick-actions .button { width: 100%; }
+.row-action { padding: 5px 9px; font-size: 11.5px; }
+
 /* Cards & surfaces */
 .card {
   background: var(--surface);
@@ -223,34 +265,61 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
 }
 
 @media (max-width: 680px) {
-  .admin-main-inner, .page {
+  .admin-main-inner, .page, .dashboard {
     width: 100%;
     margin: 0;
-    padding: 14px 12px 46px;
+    padding: 14px 12px 48px;
   }
+  .dashboard-head { padding: 15px 14px; margin-bottom: 12px; }
+  .dashboard-head h1 { font-size: 17px; font-weight: 700; }
+  .dashboard-head .muted { font-size: 12px; }
   .admin-page-heading, .page-heading { margin-bottom: 14px; }
-  .admin-page-heading h1, .page-heading h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+  .admin-page-heading h1, .page-heading h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
   .admin-page-heading .muted, .page-heading .muted { font-size: 12.5px; }
   .card { padding: 14px; margin-top: 12px; }
   .card-heading { margin-bottom: 12px; }
-  .card-heading h2 { font-size: 16px; }
+  .card-heading h2 { font-size: 15.5px; }
+  .card-heading h2 + p, .card > h2 + p { font-size: 12px; }
   .form-grid, .detail-grid, .toolbar, .toolbar-extended, .toolbar-deleted,
-  .id-assignment, .admin-filter-bar, .parent-credential-actions { grid-template-columns: 1fr !important; }
+  .id-assignment, .admin-filter-bar, .parent-credential-actions { grid-template-columns: 1fr !important; gap: 12px; }
   .admin-filter-bar label { min-width: 0; width: 100%; }
+  label { font-size: 12px; }
+  input, select, textarea { padding: 10px 11px; font-size: 13.5px; }
   .overview-grid, .admin-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .admin-stat-card, .overview-stat { padding: 11px 12px; }
-  .admin-stat-value, .overview-num { font-size: 22px; }
+  .admin-stat-value, .overview-num { font-size: 19px; }
   .admin-stat-label, .overview-label { font-size: 10px; }
   .full-width { grid-column: auto; }
-  .form-actions, .review-actions, .confirm-actions, .dialog-actions, .toolbar-actions {
+  .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .form-actions, .confirm-actions, .dialog-actions {
     flex-direction: column;
     align-items: stretch;
   }
-  .form-actions .button, .review-actions .button, .confirm-actions .button,
-  .dialog-actions .button, .toolbar-actions .button, .page-heading .button {
+  .form-actions .button, .confirm-actions .button, .dialog-actions .button,
+  .page-heading .button, .toolbar-actions .button, .review-actions .button,
+  .admin-notif-actions .button, .parent-credential-actions .button {
     width: 100%;
   }
-  .button { min-height: 42px; }
+  .toolbar-actions, .review-actions, .admin-notif-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .toolbar-actions .button, .review-actions .button, .admin-notif-actions .button {
+    width: auto;
+    flex: 0 1 auto;
+  }
+  .button { min-height: 36px; padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+  .button-primary { min-height: 38px; padding: 8px 12px; }
+  .topbar .button-outline { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+  .sidebar-link { min-height: 38px; padding: 8px 11px; font-size: 13px; }
+  .confirm-title { font-size: 18px !important; }
+  .modal { padding: 16px !important; }
+  .confirm-dialog-body { padding: 18px 16px 16px !important; }
+  .credentials-dialog label { margin: 10px 0; }
+  .detail-item { padding: 10px; }
+  .simple-list { margin: 8px 0 0 16px; font-size: 12.5px; }
+  .simple-list li { margin: 5px 0; }
   .id-assignment label, .id-assignment input, .id-assignment p, .id-assignment button {
     grid-column: 1;
     grid-row: auto;
