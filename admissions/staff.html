@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612242000">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242000">
+  <link rel="stylesheet" href="staff.css?v=202612242100">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242100">
   <link rel="stylesheet" href="../shared/ati-theme.css?v=202612241800">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612242000" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612242100" defer></script>
   <script src="../shared/ati-mobile.js?v=202612241900" defer></script>
-  <script src="staff.js?v=202612242000" defer></script>
+  <script src="staff.js?v=202612242100" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -617,9 +617,9 @@
 
   <dialog id="enrollmentCredentialsDialog" class="application-dialog credentials-dialog">
     <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Done</button></form>
-    <div class="eyebrow">One-time student access notice</div>
-    <h2>Student login created</h2>
-    <p class="muted">Share these credentials privately. The student password is shown once and cannot be retrieved again. The student signs in with their Student ID and password, and can change it later from the portal.</p>
+    <div class="eyebrow">One-time access notice</div>
+    <h2>Student &amp; parent credentials</h2>
+    <p class="muted">Share these credentials privately. The student signs in with their Student ID and student password; the parent signs in with the guardian email and parent password. Both passwords are shown once and cannot be retrieved again.</p>
     <label>Student<input id="credentialStudentName" readonly></label>
     <label>Student ID<input id="credentialStudentId" readonly></label>
     <label>Student login email<input id="credentialStudentEmail" readonly></label>
@@ -637,7 +637,7 @@
       <a id="emailStudentCredentialsLink" class="button button-outline">Send via Email</a>
       <button id="printStudentCredentialsButton" class="button button-outline" type="button">Print</button>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:10px;">After closing this notice, the parent login notice will be shown if a guardian email is on record.</p>
+    <p class="muted" style="font-size:12px;margin-top:10px;">Both the student password and the parent password (when a guardian email is on record) are shown here once and cannot be retrieved again.</p>
   </dialog>
 
   <dialog id="parentCredentialDialog" class="application-dialog credentials-dialog">

@@ -1659,14 +1659,7 @@
           '&body=' + encodeURIComponent(pendingStudentNotice);
       }
       var dlg = $('enrollmentCredentialsDialog');
-      if (dlg && typeof dlg.showModal === 'function') {
-        dlg.addEventListener('close', function () {
-          showParentAccessDialog(res.parent_access, { studentName: approvedReq && approvedReq.full_name, studentId: res.student_id });
-        }, { once: true });
-        dlg.showModal();
-      } else {
-        showParentAccessDialog(res.parent_access, { studentName: approvedReq && approvedReq.full_name, studentId: res.student_id });
-      }
+      if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
     } catch (err) {
       console.error(err);
       if (msg) { msg.textContent = err.message || 'Could not approve request.'; msg.classList.add('error'); }
