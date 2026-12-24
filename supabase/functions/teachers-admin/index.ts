@@ -152,8 +152,59 @@ Deno.serve(async (request: Request) => {
     return (data || []).filter((a: any) => a.is_active !== false);
   }
 
+  async function ensureTermsForStudents(termName: string, userIds: string[]) {
+    const map: Record<string, string> = {};
+    const ids = [...new Set(userIds.filter(Boolean))];
+    if (!termName || !ids.length) return map;
+    const { data: existing } = await adminClient.from("academic_terms")
+      .select("id, user_id").in("user_id", ids).eq("name", termName);
+    for (const row of (existing || []) as any[]) map[row.user_id] = row.id;
+    const missing = ids.filter((id) => !map[id]);
+    if (missing.length) {
+      const { error } = await adminClient.from("academic_terms")
+        .upsert(missing.map((uid) => ({ user_id: uid, name: termName, week: 1, total_weeks: 1, is_current: false })),
+          { onConflict: "user_id,name", ignoreDuplicates: true });
+      if (error) console.error("ensureTermsForStudents", error.message);
+      const { data: refetched } = await adminClient.from("academic_terms")
+        .select("id, user_id").in("user_id", ids).eq("name", termName);
+      for (const row of (refetched || []) as any[]) map[row.user_id] = row.id;
+    }
+    return map;
+  }
+
+  async function getAcademicOptions(assignments: any[]) {
+    const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
+    const deptNames = [...new Set(assignments.map((a: any) => a.department).filter(Boolean))];
+    const { data: deptRows } = await adminClient.from("departments").select("id,name,code,is_active").eq("is_active", true).order("name");
+    const { data: subjectRows } = await adminClient.from("department_subjects").select("department_id,subject_name,subject_code,subject_type,is_active").eq("is_active", true).order("subject_name");
+    const { data: deptClassRows } = deptNames.length
+      ? await adminClient.from("department_classes").select("name,department_id,academic_year,level,status").in("name", classNames)
+      : { data: [] };
+    const { data: termRows } = await adminClient.from("academic_terms").select("name").limit(500);
+    const departments = (deptRows || []).map((d: any) => ({
+      id: d.id, name: d.name, code: d.code || "",
+      subjects: (subjectRows || []).filter((s: any) => s.department_id === d.id)
+        .map((s: any) => ({ name: s.subject_name, code: s.subject_code || "", type: s.subject_type || "core" })),
+    }));
+    const collect = (...values: any[]) => [...new Set(values.map((v) => String(v || "").trim()).filter(Boolean))].sort();
+    const currentYear = new Date().getFullYear();
+    return {
+      departments,
+      classes: collect(...classNames, ...(deptClassRows || []).map((c: any) => c.name)),
+      terms: collect(...assignments.map((a: any) => a.term_name), ...(termRows || []).map((t: any) => t.name), "First Term", "Second Term", "Third Term"),
+      academic_years: collect(...assignments.map((a: any) => a.academic_year), ...(deptClassRows || []).map((c: any) => c.academic_year), `${currentYear}/${currentYear + 1}`),
+      assignments: assignments.map((a: any) => ({ class_name: a.class_name, subject: a.subject, term_name: a.term_name || "", academic_year: a.academic_year || "", department: a.department || "" })),
+    };
+  }
+
+  if (action === "get_academic_options") {
+    const assignments = await getAssignments();
+    return jsonResponse(await getAcademicOptions(assignments), 200, headers);
+  }
+
   if (action === "dashboard") {
     const assignments = await getAssignments();
+    const academic = await getAcademicOptions(assignments);
     const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
 
     let students: any[] = [];
@@ -177,12 +228,26 @@ Deno.serve(async (request: Request) => {
       teacher: { ...teacher, email: teacher.email || user.email || "" },
       classes_count: classNames.length, students_count: students.length, pending_scores: 0,
       current_term: currentTerm, classes, students,
+      departments: academic.departments, terms: academic.terms,
+      academic_years: academic.academic_years, subjects: academic.departments.flatMap((d: any) => d.subjects),
     }, 200, headers);
   }
 
   async function assertAssignment(className: string, subject: string, termName: string) {
     const assigns = await getAssignments();
-    return assigns.some((a: any) => String(a.class_name||'') === className && String(a.subject||'') === subject && String(a.term_name||'') === (termName || ''));
+    const forClass = assigns.filter((a: any) => String(a.class_name || "") === className);
+    if (!forClass.length) return false;
+    const assignedSubject = forClass.some((a: any) => String(a.subject || "") === subject && String(a.term_name || "") === (termName || ""));
+    if (assignedSubject) return true;
+    // A teacher assigned to a class may enter scores for active subjects of that class's department.
+    const deptNames = [...new Set(forClass.map((a: any) => a.department).filter(Boolean))];
+    if (!deptNames.length) return false;
+    const { data: deptRows } = await adminClient.from("departments").select("id").in("name", deptNames);
+    const deptIds = (deptRows || []).map((d: any) => d.id);
+    if (!deptIds.length) return false;
+    const { data: subjects } = await adminClient.from("department_subjects").select("subject_name")
+      .in("department_id", deptIds).eq("is_active", true);
+    return (subjects || []).some((s: any) => String(s.subject_name || "") === subject);
   }
 
   if (action === "list_scores") {
@@ -197,6 +262,7 @@ Deno.serve(async (request: Request) => {
     if (pErr) return jsonResponse({ error: "Could not load students." }, 500, headers);
     const students = profs || [];
     const userIds = students.map((s: any) => s.user_id);
+    await ensureTermsForStudents(termName, userIds);
 
     let terms: any[] = [];
     if (userIds.length) {
@@ -247,7 +313,13 @@ Deno.serve(async (request: Request) => {
     const termByUser: Record<string, string> = {};
     for (const tr of (tRows || [])) termByUser[tr.user_id] = tr.id;
     const missingTerms = userIds.filter((id) => !termByUser[id]);
-    if (missingTerms.length) return { error: "Some selected students do not have this term record yet. Ask admin to set up the term first.", status: 400 };
+    if (missingTerms.length) {
+      await ensureTermsForStudents(termName, missingTerms);
+      const { data: newTerms } = await adminClient.from("academic_terms")
+        .select("id, user_id, name").in("user_id", missingTerms).eq("name", termName);
+      for (const tr of (newTerms || []) as any[]) termByUser[tr.user_id] = tr.id;
+    }
+    if (userIds.some((id) => !termByUser[id])) return { error: "Could not initialize the selected term for these students.", status: 500 };
 
     const termIds = Object.values(termByUser);
     const { data: existing } = await adminClient.from("student_grades").select("id,user_id,status").in("term_id", termIds).eq("subject", subject);

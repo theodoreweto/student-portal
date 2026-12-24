@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612232590">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232590">
+  <link rel="stylesheet" href="teachers.css?v=202612241200">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241200">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232590" defer></script>
-  <script src="teachers.js?v=202612232590" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612241200" defer></script>
+  <script src="teachers.js?v=202612241200" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -235,7 +235,9 @@
               <div><h2>Enter scores</h2><p class="muted">Select a class, subject, and term to record or update scores. Save stores scores as unpublished until results are released by admin.</p></div>
             </div>
             <div class="form-grid" style="max-width:760px;">
+              <label>Academic year<select id="scoreYear"><option value="">Select academic year</option></select></label>
               <label>Class<select id="scoreClass"><option value="">Select class</option></select></label>
+              <label>Department / programme<select id="scoreDepartment"><option value="">All assigned departments</option></select></label>
               <label>Subject<select id="scoreSubject"><option value="">Select subject</option></select></label>
               <label>Term<select id="scoreTerm"><option value="">Select term</option></select></label>
             </div>

@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612232590">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232590">
+  <link rel="stylesheet" href="hod.css?v=202612241200">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241200">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232590" defer></script>
-  <script src="hod.js?v=202612232590" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612241200" defer></script>
+  <script src="hod.js?v=202612241200" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -148,8 +148,8 @@
             <p class="muted">Common tasks for Heads of Department.</p>
             <div class="quick-actions">
               <button type="button" class="button button-primary" data-go="classes">Manage classes</button>
-              <button type="button" class="button button-primary" data-go="teachers">Create teacher request</button>
-              <button type="button" class="button button-outline" data-go="students">Create student request</button>
+              <button type="button" class="button button-primary" data-go="teachers">Assign approved teachers</button>
+              <button type="button" class="button button-primary" data-go="students">Create student</button>
               <button type="button" class="button button-outline" data-go="results">Review results</button>
             </div>
           </section>
@@ -283,7 +283,7 @@
         <section class="view" data-view="students" hidden>
           <section class="card">
             <div class="card-heading">
-              <div><h2>Create student &amp; assign to course</h2><p class="muted">Submit student details and their course/class for admin approval. The student login and ID are created after admin approves.</p></div>
+              <div><h2>Create student &amp; assign to course</h2><p class="muted">Create a student account in your department with a generated Student ID and login. A parent access notice is issued automatically when a guardian email is provided. You can also submit a request for admin approval instead.</p></div>
             </div>
             <form id="studentRequestForm">
               <div class="form-grid" style="max-width:900px;">
@@ -291,18 +291,19 @@
                 <label>Date of birth<input id="reqStudentDob" type="date"></label>
                 <label>Gender<input id="reqStudentGender" type="text" placeholder="e.g. Male / Female"></label>
                 <label>Course / department<select id="reqStudentDepartment" required><option value="">Select course / department</option></select></label>
-                <label>Class / form (optional)<input id="reqStudentClass" list="hodClassOptions" type="text" placeholder="Select or type class"></label>
+                <label>Class / form<select id="reqStudentClass" required><option value="">Select class</option></select></label>
                 <label>House (optional)<select id="reqStudentHouse"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select></label>
                 <label>Student phone (optional)<input id="reqStudentPhone" type="tel"></label>
                 <label>Contact email (optional)<input id="reqStudentEmail" type="email"></label>
                 <label>Home town / address (optional)<input id="reqStudentHometown" type="text"></label>
                 <label>Parent / guardian name (optional)<input id="reqStudentGuardianName" type="text"></label>
                 <label>Guardian phone (optional)<input id="reqStudentGuardianPhone" type="tel"></label>
-                <label>Guardian email (optional)<input id="reqStudentGuardianEmail" type="email"></label>
-                <label>Notes (optional)<input id="reqStudentNotes" type="text" placeholder="Additional notes for admin"></label>
+                <label>Guardian email (optional)<input id="reqStudentGuardianEmail" type="email" placeholder="Used to create parent login"></label>
+                <label>Notes (optional)<input id="reqStudentNotes" type="text" placeholder="Additional notes"></label>
               </div>
-              <div class="form-actions" style="margin-top:10px; justify-content:flex-start;">
-                <button id="submitStudentRequestBtn" class="button button-primary" type="submit">Submit student for admin approval</button>
+              <div class="form-actions" style="margin-top:10px; justify-content:flex-start;gap:8px;flex-wrap:wrap;">
+                <button id="createStudentBtn" class="button button-primary" type="submit">Create student account</button>
+                <button id="submitStudentRequestBtn" class="button button-outline" type="button">Submit for admin approval instead</button>
               </div>
               <p id="studentRequestMessage" class="message" role="status"></p>
             </form>
@@ -323,7 +324,7 @@
 
           <section class="card">
             <div class="card-heading">
-              <div><h2>Students</h2><p class="muted">Students in your department / assigned classes (read-only).</p></div>
+              <div><h2>Students</h2><p class="muted">Students in your department / assigned classes. Use Edit to update a student or issue parent access.</p></div>
             </div>
             <div class="form-grid" style="max-width:700px;">
               <label>Search<input id="studentSearch" type="text" placeholder="Name or student ID"></label>
@@ -403,6 +404,73 @@
         <div class="confirm-actions" style="margin-top:14px;">
           <button id="cancelClassEditBtn" class="button button-outline" type="button">Cancel</button>
           <button class="button button-primary" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="editStudentDialog" class="confirm-dialog edit-record-dialog">
+    <div class="confirm-dialog-body">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div><div class="eyebrow">Student</div><h2 class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Edit student</h2><p class="muted" id="editStudentMeta" style="margin:0;">Update student details in your department.</p></div>
+        <button id="closeEditStudentBtn" class="button button-outline" type="button">Close</button>
+      </div>
+      <form id="editStudentForm">
+        <input type="hidden" id="editStudentUserId">
+        <div class="form-grid">
+          <label>Full name<input id="editStudentName" type="text" required maxlength="200"></label>
+          <label>Class / form<select id="editStudentClass" required><option value="">Select class</option></select></label>
+          <label>Date of birth<input id="editStudentDob" type="date"></label>
+          <label>Gender<input id="editStudentGender" type="text"></label>
+          <label>House<select id="editStudentHouse"><option value="">No house assigned</option><option value="Axorlu">Axorlu (Green)</option><option value="Gbordzor">Gbordzor (Blue)</option><option value="Wenya">Wenya (Yellow)</option><option value="Tamakloe">Tamakloe (Red)</option></select></label>
+          <label>Student phone<input id="editStudentPhone" type="tel"></label>
+          <label>Contact email<input id="editStudentEmail" type="email"></label>
+          <label>Home town / address<input id="editStudentHometown" type="text"></label>
+          <label>Parent / guardian name<input id="editStudentGuardianName" type="text"></label>
+          <label>Guardian phone<input id="editStudentGuardianPhone" type="tel"></label>
+          <label>Guardian email<input id="editStudentGuardianEmail" type="email" placeholder="Changing this issues a new parent login"></label>
+        </div>
+        <p id="editStudentMessage" class="message" role="status"></p>
+        <div class="confirm-actions" style="margin-top:14px;">
+          <button id="cancelStudentEditBtn" class="button button-outline" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="studentCredentialDialog" class="confirm-dialog edit-record-dialog">
+    <div class="confirm-dialog-body">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div><div class="eyebrow">One-time access notice</div><h2 class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Student &amp; parent credentials</h2><p class="muted" style="margin:0;">Passwords are shown once and cannot be retrieved again. Share privately.</p></div>
+        <button id="closeStudentCredentialBtn" class="button button-outline" type="button">Done</button>
+      </div>
+      <div id="studentCredentialBody"></div>
+      <div id="studentCredentialActions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+        <button id="copyStudentCredentialBtn" class="button button-primary" type="button">Copy notice</button>
+        <button id="printStudentCredentialBtn" class="button button-outline" type="button">Print</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="resubmitStudentDialog" class="confirm-dialog edit-record-dialog">
+    <div class="confirm-dialog-body">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div><div class="eyebrow">Student request</div><h2 class="confirm-title" style="margin:6px 0 4px;font-size:24px;">Correct &amp; resubmit</h2><p class="muted" style="margin:0;">Correct the rejected request and send it back to the administrator.</p></div>
+        <button id="closeResubmitStudentBtn" class="button button-outline" type="button">Close</button>
+      </div>
+      <form id="resubmitStudentForm">
+        <input type="hidden" id="resubmitRequestId">
+        <div class="form-grid">
+          <label>Full name<input id="resubmitFullName" type="text" required></label>
+          <label>Class / form<input id="resubmitClass" list="hodClassOptions" type="text"></label>
+          <label>Guardian phone<input id="resubmitGuardianPhone" type="tel"></label>
+          <label>Notes<input id="resubmitNotes" type="text"></label>
+        </div>
+        <p id="resubmitStudentMessage" class="message" role="status"></p>
+        <div class="confirm-actions" style="margin-top:14px;">
+          <button id="cancelResubmitStudentBtn" class="button button-outline" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Resubmit for approval</button>
         </div>
       </form>
     </div>

@@ -418,6 +418,70 @@
     }
   }
 
+  var appModalRoot = null;
+  function ensureModalRoot() {
+    if (appModalRoot) return appModalRoot;
+    var root = document.createElement('div');
+    root.className = 'modal-root';
+    root.setAttribute('aria-hidden', 'true');
+    root.innerHTML = '<div class="modal" role="dialog" aria-modal="true"></div>';
+    root.addEventListener('click', function (ev) { if (ev.target === root) closeModal(); });
+    document.body.appendChild(root);
+    appModalRoot = root;
+    return root;
+  }
+  function handleModalEscape(ev) { if (ev.key === 'Escape') closeModal(); }
+  function openModal(html) {
+    var root = ensureModalRoot();
+    var box = root.querySelector('.modal');
+    if (!box) return;
+    box.innerHTML = html;
+    root.classList.add('show');
+    root.setAttribute('aria-hidden', 'false');
+    var closeBtn = box.querySelector('.modal-close');
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    document.addEventListener('keydown', handleModalEscape);
+  }
+  function closeModal() {
+    if (!appModalRoot) return;
+    appModalRoot.classList.remove('show');
+    appModalRoot.setAttribute('aria-hidden', 'true');
+    var box = appModalRoot.querySelector('.modal');
+    if (box) box.innerHTML = '';
+    document.removeEventListener('keydown', handleModalEscape);
+  }
+
+  var pendingAdminReason = null;
+  function openAdminReasonDialog(options) {
+    var dlg = $('adminReasonDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    pendingAdminReason = options || {};
+    if ($('adminReasonTitle')) $('adminReasonTitle').textContent = options.title || 'Provide a reason';
+    if ($('adminReasonDesc')) $('adminReasonDesc').textContent = options.desc || 'This reason is recorded and sent to the requester.';
+    if ($('confirmAdminReasonBtn')) $('confirmAdminReasonBtn').textContent = options.confirmLabel || 'Submit';
+    if ($('adminReasonText')) $('adminReasonText').value = '';
+    if ($('adminReasonError')) $('adminReasonError').textContent = '';
+    dlg.showModal();
+    if ($('adminReasonText')) $('adminReasonText').focus();
+  }
+  function closeAdminReasonDialog() {
+    var dlg = $('adminReasonDialog');
+    if (dlg && dlg.open) dlg.close();
+    pendingAdminReason = null;
+  }
+  async function confirmAdminReason() {
+    if (!pendingAdminReason) return;
+    var reason = (($('adminReasonText') || {}).value || '').trim();
+    var err = $('adminReasonError');
+    if (!reason) { if (err) err.textContent = 'A reason is required.'; return; }
+    var btn = $('confirmAdminReasonBtn'); if (btn) btn.disabled = true;
+    try {
+      var cb = pendingAdminReason.onConfirm;
+      closeAdminReasonDialog();
+      if (cb) await cb(reason);
+    } finally { if (btn) btn.disabled = false; }
+  }
+
   async function viewStudentProfile(app) {
     if (!app || !app.student_user_id) return;
     try {
@@ -1285,14 +1349,20 @@
       });
     });
     body.querySelectorAll('[data-selfreg-reject]').forEach(function(btn){
-      btn.addEventListener('click', async function(){
-        var reason = window.prompt('Reason for rejection (required):', '');
-        if (reason === null) return;
-        reason = String(reason || '').trim();
-        if (!reason) { showToast('Rejection reason is required.'); return; }
-        btn.disabled=true;
-        try { await invokeStaffAction('reject_teacher_registration', { user_id: btn.getAttribute('data-selfreg-reject'), reason: reason }); await loadTeacherRequests(); showToast('Teacher registration rejected.'); }
-        catch(e){ console.error(e); showToast(e.message || 'Could not reject teacher.'); btn.disabled=false; }
+      btn.addEventListener('click', function(){
+        openAdminReasonDialog({
+          title: 'Reject teacher registration',
+          desc: 'Give a clear reason. The teacher will see this decision and reason.',
+          confirmLabel: 'Reject registration',
+          onConfirm: async function (reason) {
+            btn.disabled = true;
+            try {
+              await invokeStaffAction('reject_teacher_registration', { user_id: btn.getAttribute('data-selfreg-reject'), reason: reason });
+              await loadTeacherRequests();
+              showToast('Teacher registration rejected.');
+            } catch (e) { console.error(e); showToast(e.message || 'Could not reject teacher.'); btn.disabled = false; }
+          }
+        });
       });
     });
     body.querySelectorAll('[data-selfreg-suspend]').forEach(function(btn){
@@ -1394,8 +1464,7 @@
     var requestId = $('approveTeacherRequestId').value;
     var note = $('approveTeacherRequestNote').value.trim();
     if (!requestId) return;
-    if (!note) note = window.prompt('Enter the rejection reason (sent to the HOD):') || '';
-    if (!note.trim()) { if (msg) { msg.textContent = 'A rejection reason is required.'; msg.classList.add('error'); } return; }
+    if (!note.trim()) { if (msg) { msg.textContent = 'Enter the rejection reason in the field above before rejecting.'; msg.classList.add('error'); } return; }
     try {
       await invokeStaffAction('reject_teacher_request', { request_id: requestId, admin_note: note.trim() });
       showToast('Teacher request rejected.');
@@ -1553,8 +1622,7 @@
     var requestId = $('approveStudentRequestId').value;
     var note = $('approveStudentRequestNote').value.trim();
     if (!requestId) return;
-    if (!note) note = window.prompt('Enter the rejection reason (sent to the HOD):') || '';
-    if (!note.trim()) { if (msg) { msg.textContent = 'A rejection reason is required.'; msg.classList.add('error'); } return; }
+    if (!note.trim()) { if (msg) { msg.textContent = 'Enter the rejection reason in the field above before rejecting.'; msg.classList.add('error'); } return; }
     try {
       await invokeStaffAction('reject_student_request', { request_id: requestId, admin_note: note.trim() });
       showToast('Student request rejected.');
@@ -2312,6 +2380,15 @@
     if (cancelDeleteAppBtn) cancelDeleteAppBtn.addEventListener('click', closeDeleteApplicationConfirm);
     var confirmDeleteAppBtn = $('confirmDeleteApplicationBtn');
     if (confirmDeleteAppBtn) confirmDeleteAppBtn.addEventListener('click', confirmDeleteApplicationAction);
+    var cancelAdminReasonBtn = $('cancelAdminReasonBtn');
+    if (cancelAdminReasonBtn) cancelAdminReasonBtn.addEventListener('click', closeAdminReasonDialog);
+    var confirmAdminReasonBtn = $('confirmAdminReasonBtn');
+    if (confirmAdminReasonBtn) confirmAdminReasonBtn.addEventListener('click', confirmAdminReason);
+    document.querySelectorAll('dialog').forEach(function (dlg) {
+      dlg.addEventListener('click', function (ev) {
+        if (ev.target === dlg && dlg.open && typeof dlg.close === 'function') dlg.close();
+      });
+    });
     var cancelPermDelBtn = $('cancelPermanentDeleteStudentBtn');
     if (cancelPermDelBtn) cancelPermDelBtn.addEventListener('click', closePermanentDeleteStudentConfirm);
     var confirmPermDelBtn = $('confirmPermanentDeleteStudentBtn');

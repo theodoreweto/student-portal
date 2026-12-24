@@ -128,7 +128,11 @@
       $('sidebarUserEmail').textContent = h.email || '';
       $('sidebarDept').textContent = h.department ? (h.department + ' department') : 'Department workspace';
       if ($('classesDeptLabel')) $('classesDeptLabel').textContent = h.department ? (h.department + ' department') : 'your department';
-      loadAcademicOptions();
+      if ($('newClassProgramme') && h.department) $('newClassProgramme').value = h.department;
+      if ($('classProgramme') && h.department) $('classProgramme').value = h.department;
+      await loadAcademicOptions();
+      fillResultSubjects();
+      fillResultTerms();
       if (d.warning) setMsg('teachersMessage', d.warning, true);
       // store counts for overview
       window.__hodCounts = counts;
@@ -215,6 +219,9 @@
       renderClasses();
       fillFilters();
       fillAssignmentOptions();
+      fillStudentClassSelects();
+      fillResultSubjects();
+      fillResultTerms();
       fillDatalist('hodClassOptions', classNameOptions());
     } catch (e) {
       console.error(e);
@@ -233,8 +240,10 @@
     var form = $('createClassForm'); if (form) form.reset();
     if ($('classId')) $('classId').value = '';
     if ($('classStatus')) $('classStatus').value = 'active';
-    if ($('classProgramme')) $('classProgramme').value = ($('profileDept') && $('profileDept').textContent !== '—' ? $('profileDept').textContent : '') || '';
-    var btn = $('createClassButton'); if (btn) btn.textContent = 'Save class';
+    var dept = ($('profileDept') && $('profileDept').textContent !== '—' ? $('profileDept').textContent : '') || '';
+    if ($('newClassProgramme')) $('newClassProgramme').value = dept;
+    if ($('classProgramme')) $('classProgramme').value = dept;
+    var btn = $('createClassButton'); if (btn) btn.textContent = 'Create class';
   }
 
   async function saveClass(e) {
@@ -307,9 +316,26 @@
       else if (hodDept && hodDept !== '—' && depts.some(function (d) { return d.name === hodDept; })) sel.value = hodDept;
     });
     fillAssignmentOptions();
+    fillStudentClassSelects();
     fillDatalist('hodClassOptions', classNameOptions());
     fillDatalist('hodTermOptions', academicOptions.terms);
     fillDatalist('hodYearOptions', academicOptions.academic_years);
+  }
+
+  function activeDepartmentClasses() {
+    return (departmentClasses || []).filter(function (c) { return (c.status || (c.is_active === false ? 'inactive' : 'active')) === 'active'; });
+  }
+
+  function fillStudentClassSelects() {
+    var opts = activeDepartmentClasses().map(function (c) {
+      return '<option value="' + esc(c.name) + '">' + esc(c.name) + (c.level ? ' · ' + esc(c.level) : '') + (c.academic_year ? ' · ' + esc(c.academic_year) : '') + '</option>';
+    }).join('');
+    ['reqStudentClass', 'editStudentClass'].forEach(function (id) {
+      var sel = $(id); if (!sel) return;
+      var prev = sel.value;
+      sel.innerHTML = '<option value="">Select class</option>' + opts;
+      if (prev && activeDepartmentClasses().some(function (c) { return c.name === prev; })) sel.value = prev;
+    });
   }
 
   function fillAssignmentOptions() {
@@ -392,6 +418,7 @@
     try {
       var res = await invoke('list_student_requests', {});
       var rows = res.requests || [];
+      window.__hodStudentRequests = rows;
       if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No student requests yet.</td></tr>'; return; }
       body.innerHTML = rows.map(function(r){
         var when = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
@@ -406,37 +433,64 @@
     }
   }
 
+  function studentFormPayload() {
+    var dept = (($('reqStudentDepartment') || {}).value || '').trim();
+    return {
+      full_name: (($('reqStudentName') || {}).value || '').trim(),
+      date_of_birth: (($('reqStudentDob') || {}).value || '').trim(),
+      gender: (($('reqStudentGender') || {}).value || '').trim(),
+      department: dept,
+      programme: dept,
+      class_name: (($('reqStudentClass') || {}).value || '').trim(),
+      house: (($('reqStudentHouse') || {}).value || '').trim(),
+      phone: (($('reqStudentPhone') || {}).value || '').trim(),
+      contact_email: (($('reqStudentEmail') || {}).value || '').trim(),
+      hometown: (($('reqStudentHometown') || {}).value || '').trim(),
+      guardian_name: (($('reqStudentGuardianName') || {}).value || '').trim(),
+      guardian_phone: (($('reqStudentGuardianPhone') || {}).value || '').trim(),
+      guardian_email: (($('reqStudentGuardianEmail') || {}).value || '').trim(),
+      notes: (($('reqStudentNotes') || {}).value || '').trim()
+    };
+  }
+
+  function resetStudentForm() {
+    var form = $('studentRequestForm'); if (form) form.reset();
+    fillDepartmentSelects();
+  }
+
   async function submitStudentRequest(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     var btn = $('submitStudentRequestBtn');
     setMsg('studentRequestMessage', '', false);
     if (btn) btn.disabled = true;
     try {
-      var dept = ($('reqStudentDepartment').value || '').trim();
-      await invoke('submit_student_request', {
-        full_name: ($('reqStudentName').value || '').trim(),
-        date_of_birth: ($('reqStudentDob').value || '').trim(),
-        gender: ($('reqStudentGender').value || '').trim(),
-        department: dept,
-        programme: dept,
-        class_name: ($('reqStudentClass').value || '').trim(),
-        house: ($('reqStudentHouse').value || '').trim(),
-        phone: ($('reqStudentPhone').value || '').trim(),
-        contact_email: ($('reqStudentEmail').value || '').trim(),
-        hometown: ($('reqStudentHometown').value || '').trim(),
-        guardian_name: ($('reqStudentGuardianName').value || '').trim(),
-        guardian_phone: ($('reqStudentGuardianPhone').value || '').trim(),
-        guardian_email: ($('reqStudentGuardianEmail').value || '').trim(),
-        notes: ($('reqStudentNotes').value || '').trim()
-      });
-      $('studentRequestForm').reset();
-      fillDepartmentSelects();
+      await invoke('submit_student_request', studentFormPayload());
+      resetStudentForm();
       setMsg('studentRequestMessage', 'Student request submitted for admin approval.', false);
       toast('Student request submitted for admin approval.');
       await loadStudentRequests();
     } catch (err) {
       console.error(err);
       setMsg('studentRequestMessage', err.message || 'Could not submit student request.', true);
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  async function createStudent(e) {
+    e.preventDefault();
+    var btn = $('createStudentBtn');
+    setMsg('studentRequestMessage', '', false);
+    if (btn) btn.disabled = true;
+    try {
+      var res = await invoke('create_student', studentFormPayload());
+      resetStudentForm();
+      setMsg('studentRequestMessage', '', false);
+      toast('Student created with ID ' + res.student_id + '.');
+      showStudentCredentialDialog(res, studentFormPayload());
+      await loadDashboard();
+      await loadStudentRequests();
+    } catch (err) {
+      console.error(err);
+      setMsg('studentRequestMessage', err.message || 'Could not create student.', true);
     } finally { if (btn) btn.disabled = false; }
   }
 
@@ -451,7 +505,7 @@
     });
     if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No students to show.</td></tr>'; return; }
     tbody.innerHTML = list.map(function (s) {
-      return '<tr><td>' + esc(s.full_name) + '</td><td>' + esc(s.student_id) + '</td><td>' + esc(s.class_name || s.form || '') + '</td><td>' + esc(s.programme || '') + '</td><td>' + esc(s.house || '') + '</td><td><button class="button button-outline btn-sm" data-view-student="' + esc(s.user_id) + '">View profile</button></td></tr>';
+      return '<tr><td>' + esc(s.full_name) + '</td><td>' + esc(s.student_id) + '</td><td>' + esc(s.class_name || s.form || '') + '</td><td>' + esc(s.programme || '') + '</td><td>' + esc(s.house || '') + '</td><td><button class="button button-outline btn-sm" data-view-student="' + esc(s.user_id) + '">View profile</button> <button class="button button-outline btn-sm" data-edit-student="' + esc(s.user_id) + '">Edit</button></td></tr>';
     }).join('');
   }
 
@@ -484,21 +538,35 @@
     if (cf) cf.innerHTML = '<option value="all">All classes</option>' + classNames.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('');
   }
 
-  function fillResultSubjects() {
-    var cls = $('resClass').value; var sub = $('resSubject');
-    sub.innerHTML = '<option value="">Select subject</option>';
-    var seen = {};
-    classes.filter(function(c){ return !cls || c.class_name === cls; }).forEach(function(c){
-      if (c.subject && !seen[c.subject]) { seen[c.subject]=true; sub.innerHTML += '<option value="'+esc(c.subject)+'">'+esc(c.subject)+'</option>'; }
-    });
+  function departmentSubjectNames() {
+    var hodDept = ($('profileDept') && $('profileDept').textContent) || '';
+    var names = [];
+    var dept = (academicOptions.departments || []).find(function (d) { return d.name === hodDept; });
+    (dept && dept.subjects || []).forEach(function (s) { if (s.name) names.push(String(s.name)); });
+    (classes || []).forEach(function (c) { if (c.subject) names.push(String(c.subject)); });
+    return [...new Set(names)].sort();
   }
+
+  function fillResultSubjects() {
+    var sub = $('resSubject'); if (!sub) return;
+    var prev = sub.value;
+    var names = departmentSubjectNames();
+    sub.innerHTML = '<option value="">Select subject</option>' +
+      names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+    if (prev && names.indexOf(prev) !== -1) sub.value = prev;
+  }
+
   function fillResultTerms() {
-    var cls = $('resClass').value; var sub = $('resSubject').value; var term = $('resTerm');
-    term.innerHTML = '<option value="">Select term</option>';
-    var seen = {};
-    classes.filter(function(c){ return (!cls || c.class_name===cls) && (!sub || c.subject===sub); }).forEach(function(c){
-      var t=c.term_name||''; if (t && !seen[t]) { seen[t]=true; term.innerHTML += '<option value="'+esc(t)+'">'+esc(t)+'</option>'; }
-    });
+    var term = $('resTerm'); if (!term) return;
+    var prev = term.value;
+    var names = [...new Set((academicOptions.terms || []).concat(
+      (classes || []).map(function (c) { return c.term_name || ''; }),
+      ['First Term', 'Second Term', 'Third Term']
+    ).filter(Boolean))].sort();
+    term.innerHTML = '<option value="">Select term</option>' +
+      names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+    if (prev && names.indexOf(prev) !== -1) term.value = prev;
+    fillDatalist('hodTermOptions', names);
   }
 
   var currentResultRows = [];
@@ -644,6 +712,164 @@
   function closeStudentModal() { var m=$('studentProfileModal'); if(!m) return; m.hidden=true; m.style.display='none'; }
 
 
+  function openEditClassDialog(c) {
+    var dlg = $('editClassDialog'); if (!dlg || typeof dlg.showModal !== 'function') return;
+    setMsg('editClassMessage', '', false);
+    if ($('classId')) $('classId').value = c.id || '';
+    if ($('className')) $('className').value = c.name || '';
+    if ($('classAcademicYear')) $('classAcademicYear').value = c.academic_year || '';
+    if ($('classLevel')) $('classLevel').value = c.level || c.class_level || '';
+    if ($('classCapacity')) $('classCapacity').value = c.capacity == null ? '' : String(c.capacity);
+    if ($('classStream')) $('classStream').value = c.stream || '';
+    if ($('classStatus')) $('classStatus').value = c.status || (c.is_active === false ? 'inactive' : 'active');
+    if ($('classProgramme')) $('classProgramme').value = ($('profileDept') && $('profileDept').textContent !== '—' ? $('profileDept').textContent : '') || '';
+    if ($('editClassMeta')) $('editClassMeta').textContent = 'Update details for ' + (c.name || 'this class') + '.';
+    dlg.showModal();
+  }
+  function closeEditClassDialog() {
+    var dlg = $('editClassDialog');
+    if (dlg && dlg.open) dlg.close();
+    setMsg('editClassMessage', '', false);
+  }
+
+  function openEditStudentDialog(userId) {
+    var row = (students || []).find(function (s) { return s.user_id === userId; });
+    if (!row) { toast('Student not found in your department.'); return; }
+    var dlg = $('editStudentDialog'); if (!dlg || typeof dlg.showModal !== 'function') return;
+    setMsg('editStudentMessage', '', false);
+    if ($('editStudentUserId')) $('editStudentUserId').value = row.user_id || '';
+    if ($('editStudentName')) $('editStudentName').value = row.full_name || '';
+    if ($('editStudentDob')) $('editStudentDob').value = row.date_of_birth || '';
+    if ($('editStudentGender')) $('editStudentGender').value = row.gender || '';
+    if ($('editStudentHouse')) $('editStudentHouse').value = row.house || '';
+    if ($('editStudentPhone')) $('editStudentPhone').value = row.student_phone || '';
+    if ($('editStudentEmail')) $('editStudentEmail').value = row.contact_email || '';
+    if ($('editStudentHometown')) $('editStudentHometown').value = row.hometown || '';
+    if ($('editStudentGuardianName')) $('editStudentGuardianName').value = row.guardian_name || '';
+    if ($('editStudentGuardianPhone')) $('editStudentGuardianPhone').value = row.guardian_phone || '';
+    if ($('editStudentGuardianEmail')) $('editStudentGuardianEmail').value = row.guardian_email || '';
+    fillStudentClassSelects();
+    if ($('editStudentClass')) $('editStudentClass').value = row.class_name || row.form || '';
+    if ($('editStudentMeta')) $('editStudentMeta').textContent = 'Editing ' + (row.full_name || 'student') + (row.student_id ? ' (' + row.student_id + ')' : '') + '.';
+    dlg.showModal();
+  }
+  function closeEditStudentDialog() {
+    var dlg = $('editStudentDialog');
+    if (dlg && dlg.open) dlg.close();
+    setMsg('editStudentMessage', '', false);
+  }
+
+  async function saveStudentEdit(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMsg('editStudentMessage', '', false);
+    if (btn) btn.disabled = true;
+    try {
+      var res = await invoke('update_student', {
+        student_user_id: (($('editStudentUserId') || {}).value || '').trim(),
+        full_name: (($('editStudentName') || {}).value || '').trim(),
+        class_name: (($('editStudentClass') || {}).value || '').trim(),
+        date_of_birth: (($('editStudentDob') || {}).value || '').trim(),
+        gender: (($('editStudentGender') || {}).value || '').trim(),
+        house: (($('editStudentHouse') || {}).value || '').trim(),
+        phone: (($('editStudentPhone') || {}).value || '').trim(),
+        contact_email: (($('editStudentEmail') || {}).value || '').trim(),
+        hometown: (($('editStudentHometown') || {}).value || '').trim(),
+        guardian_name: (($('editStudentGuardianName') || {}).value || '').trim(),
+        guardian_phone: (($('editStudentGuardianPhone') || {}).value || '').trim(),
+        guardian_email: (($('editStudentGuardianEmail') || {}).value || '').trim()
+      });
+      closeEditStudentDialog();
+      toast('Student updated.');
+      if (res.parent_access && res.parent_access.issued) {
+        showStudentCredentialDialog({ parent_access: res.parent_access }, null, true);
+      }
+      await loadDashboard();
+    } catch (err) {
+      console.error(err);
+      setMsg('editStudentMessage', err.message || 'Could not update student.', true);
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  var pendingCredentialNotice = '';
+  function studentNoticeText(info) {
+    var lines = ['Anlo Technical Institute — Portal access', ''];
+    var studentName = info.full_name || info.studentName || 'Student';
+    if (studentName) lines.push('Student: ' + studentName + (info.student_id ? ' (' + info.student_id + ')' : ''));
+    if (info.login_email) lines.push('Student login email: ' + info.login_email);
+    if (info.temporary_password) lines.push('Student password: ' + info.temporary_password);
+    if (info.parent_access && info.parent_access.issued) {
+      lines.push('', 'Parent portal: ' + (info.parent_access.login_url || 'https://theodoreweto.github.io/student-portal/parent/'));
+      lines.push('Parent login email: ' + info.parent_access.email);
+      lines.push('Parent password: ' + info.parent_access.password);
+    }
+    lines.push('', 'Please share these credentials privately and change the password after first sign-in.');
+    return lines.join('\n');
+  }
+
+  function showStudentCredentialDialog(res, original, parentOnly) {
+    var dlg = $('studentCredentialDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    var body = $('studentCredentialBody');
+    if (!body) return;
+    var info = Object.assign({}, original || {}, res || {});
+    pendingCredentialNotice = studentNoticeText(info);
+    var rows = [];
+    if (!parentOnly && info.student_id) rows.push('<label>Student ID<input value="' + esc(info.student_id) + '" readonly></label>');
+    if (!parentOnly && info.login_email) rows.push('<label>Student login email<input value="' + esc(info.login_email) + '" readonly></label>');
+    if (!parentOnly && info.temporary_password) rows.push('<label>Student password<input value="' + esc(info.temporary_password) + '" readonly autocomplete="off"></label>');
+    var pa = res && res.parent_access;
+    if (pa && pa.issued) {
+      rows.push('<label>Parent login email<input value="' + esc(pa.email) + '" readonly></label>');
+      rows.push('<label>Parent password<input value="' + esc(pa.password) + '" readonly autocomplete="off"></label>');
+      rows.push('<label>Parent portal<input value="' + esc(pa.login_url || 'https://theodoreweto.github.io/student-portal/parent/') + '" readonly></label>');
+    } else {
+      rows.push('<p class="muted" style="margin:8px 0;">' + esc((pa && pa.reason) || 'No parent login was issued because no guardian email was provided.') + '</p>');
+    }
+    body.innerHTML = rows.join('');
+    dlg.showModal();
+  }
+
+  function openResubmitStudentDialog(requestId) {
+    var dlg = $('resubmitStudentDialog'); if (!dlg || typeof dlg.showModal !== 'function') return;
+    var r = (window.__hodStudentRequests || []).find(function (x) { return x.id === requestId; });
+    if (!r) { toast('Request not found.'); return; }
+    setMsg('resubmitStudentMessage', '', false);
+    if ($('resubmitRequestId')) $('resubmitRequestId').value = r.id;
+    if ($('resubmitFullName')) $('resubmitFullName').value = r.full_name || '';
+    if ($('resubmitClass')) $('resubmitClass').value = r.class_name || '';
+    if ($('resubmitGuardianPhone')) $('resubmitGuardianPhone').value = r.guardian_phone || '';
+    if ($('resubmitNotes')) $('resubmitNotes').value = r.notes || '';
+    dlg.showModal();
+  }
+  function closeResubmitStudentDialog() {
+    var dlg = $('resubmitStudentDialog');
+    if (dlg && dlg.open) dlg.close();
+    setMsg('resubmitStudentMessage', '', false);
+  }
+  async function submitResubmitStudent(e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type="submit"]');
+    setMsg('resubmitStudentMessage', '', false);
+    if (btn) btn.disabled = true;
+    try {
+      await invoke('resubmit_student_request', {
+        request_id: (($('resubmitRequestId') || {}).value || '').trim(),
+        full_name: (($('resubmitFullName') || {}).value || '').trim(),
+        class_name: (($('resubmitClass') || {}).value || '').trim() || null,
+        guardian_phone: (($('resubmitGuardianPhone') || {}).value || '').trim() || null,
+        notes: (($('resubmitNotes') || {}).value || '').trim() || null
+      });
+      closeResubmitStudentDialog();
+      toast('Student request resubmitted for admin approval.');
+      await loadStudentRequests();
+      await loadHodNotifications();
+    } catch (err) {
+      console.error(err);
+      setMsg('resubmitStudentMessage', err.message || 'Could not resubmit student request.', true);
+    } finally { if (btn) btn.disabled = false; }
+  }
+
   document.querySelectorAll('dialog.edit-record-dialog').forEach(function (dlg) {
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg && dlg.open) dlg.close(); });
   });
@@ -669,7 +895,20 @@
     var editClassForm = $('editClassForm'); if (editClassForm) editClassForm.addEventListener('submit', handleEditClass);
     var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', closeEditClassDialog);
     var closeEditClassBtn = $('closeEditClassBtn'); if (closeEditClassBtn) closeEditClassBtn.addEventListener('click', closeEditClassDialog);
-    var studentRequestForm = $('studentRequestForm'); if (studentRequestForm) studentRequestForm.addEventListener('submit', submitStudentRequest);
+    var studentRequestForm = $('studentRequestForm'); if (studentRequestForm) studentRequestForm.addEventListener('submit', createStudent);
+    var submitStudentRequestBtn = $('submitStudentRequestBtn'); if (submitStudentRequestBtn) submitStudentRequestBtn.addEventListener('click', submitStudentRequest);
+    var editStudentForm = $('editStudentForm'); if (editStudentForm) editStudentForm.addEventListener('submit', saveStudentEdit);
+    var closeEditStudentBtn = $('closeEditStudentBtn'); if (closeEditStudentBtn) closeEditStudentBtn.addEventListener('click', closeEditStudentDialog);
+    var cancelStudentEditBtn = $('cancelStudentEditBtn'); if (cancelStudentEditBtn) cancelStudentEditBtn.addEventListener('click', closeEditStudentDialog);
+    var closeStudentCredentialBtn = $('closeStudentCredentialBtn'); if (closeStudentCredentialBtn) closeStudentCredentialBtn.addEventListener('click', function(){ var d=$('studentCredentialDialog'); if(d && d.open) d.close(); });
+    var copyStudentCredentialBtn = $('copyStudentCredentialBtn'); if (copyStudentCredentialBtn) copyStudentCredentialBtn.addEventListener('click', async function(){
+      try { await navigator.clipboard.writeText(pendingCredentialNotice); toast('Notice copied. Share it privately.'); }
+      catch (err) { toast('Copy failed. Select and copy the notice manually.'); }
+    });
+    var printStudentCredentialBtn = $('printStudentCredentialBtn'); if (printStudentCredentialBtn) printStudentCredentialBtn.addEventListener('click', function(){ window.print(); });
+    var closeResubmitStudentBtn = $('closeResubmitStudentBtn'); if (closeResubmitStudentBtn) closeResubmitStudentBtn.addEventListener('click', closeResubmitStudentDialog);
+    var cancelResubmitStudentBtn = $('cancelResubmitStudentBtn'); if (cancelResubmitStudentBtn) cancelResubmitStudentBtn.addEventListener('click', closeResubmitStudentDialog);
+    var resubmitStudentForm = $('resubmitStudentForm'); if (resubmitStudentForm) resubmitStudentForm.addEventListener('submit', submitResubmitStudent);
     $('studentSearch').addEventListener('input', renderStudents);
     $('studentClassFilter').addEventListener('change', renderStudents);
     $('resClass').addEventListener('change', function(){ fillResultSubjects(); fillResultTerms(); });
@@ -693,35 +932,15 @@
     if (approveBtn) approveBtn.addEventListener('click', function(){ doResultAction('approve_results', { btnId:'approveResultsBtn', pending:'Approving results…', success:'Approved', confirm:'Approve all submitted/rejected results for this class/subject/term? You can then submit them to the administrator.' }); });
     var rejectBtn = $('rejectResultsBtn');
     if (rejectBtn) rejectBtn.addEventListener('click', function(){ doResultAction('reject_results', { btnId:'rejectResultsBtn', pending:'Rejecting results…', success:'Rejected', requireComment:true, confirm:'Reject these results and send them back to the teacher? A reason is required.' }); });
-    async function resubmitStudentRequest(requestId) {
-    try {
-      var res = await invoke('list_student_requests', {});
-      var r = (res.requests || []).find(function(x){ return x.id === requestId; });
-      if (!r) return;
-      var note = window.prompt('Correct and resubmit: full name | class | guardian phone | notes (leave blank to resubmit unchanged)', [r.full_name||'', r.class_name||'', r.guardian_phone||'', r.notes||''].join(' | '));
-      if (note === null) return;
-      var payload = { request_id: requestId };
-      if (note.trim()) {
-        var p = note.split('|').map(function(v){ return v.trim(); });
-        payload.full_name = p[0] || r.full_name;
-        payload.class_name = p[1] || null;
-        payload.guardian_phone = p[2] || null;
-        payload.notes = p[3] || null;
-      }
-      await invoke('resubmit_student_request', payload);
-      toast('Student request resubmitted for admin approval.');
-      await loadStudentRequests();
-      await loadHodNotifications();
-    } catch (err) { console.error(err); toast(err.message || 'Could not resubmit student request.'); }
-  }
-
   document.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('[data-view-student]');
       if (btn) { e.preventDefault(); openStudentModal(); viewStudentProfile(btn.getAttribute('data-view-student')); }
       if (e.target && e.target.id === 'closeStudentProfileBtn') closeStudentModal();
       if (e.target && e.target.id === 'studentProfileModal') closeStudentModal();
       var rs = e.target.closest && e.target.closest('[data-resubmit-student]');
-      if (rs) { resubmitStudentRequest(rs.getAttribute('data-resubmit-student')); return; }
+      if (rs) { openResubmitStudentDialog(rs.getAttribute('data-resubmit-student')); return; }
+      var editStudent = e.target.closest && e.target.closest('[data-edit-student]');
+      if (editStudent) { openEditStudentDialog(editStudent.getAttribute('data-edit-student')); return; }
       var readNote = e.target.closest && e.target.closest('[data-hod-read-notification]');
       if (readNote) invoke('mark_notification_read', { notification_id: readNote.getAttribute('data-hod-read-notification') }).then(loadHodNotifications).catch(function(err){ toast(err.message||'Could not mark read.'); });
       var editClass = e.target.closest && e.target.closest('[data-edit-class]');
@@ -742,8 +961,6 @@
           .finally(function(){ statusBtn.disabled = false; });
         return;
       }
-      var go = e.target.closest && e.target.closest('[data-go]');
-      if (go) { var v = go.getAttribute('data-go'); if (v) setView(v); }
     });
     restoreSession();
   });

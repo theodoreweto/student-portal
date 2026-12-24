@@ -103,6 +103,151 @@ Deno.serve(async (request: Request) => {
     return notify({ recipient_role: "admin", ...payload });
   }
 
+  // Provision a minimal parent login from the guardian email on an HOD-created/updated student.
+  // Credentials are returned once; only their hashed password is stored in Supabase Auth.
+  async function issueParentAccess(input: {
+    studentUserId: string;
+    studentId: string;
+    studentName: string;
+    guardianName?: string | null;
+    guardianEmail?: string | null;
+    guardianPhone?: string | null;
+  }) {
+    const email = String(input.guardianEmail || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { issued: false, reason: "No valid guardian email was provided, so parent access was not issued." };
+    }
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const password = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => alphabet[b % alphabet.length]).join("");
+    const parentName = String(input.guardianName || "").trim() || "Parent / Guardian";
+    const phone = String(input.guardianPhone || "").trim() || null;
+
+    const { data: existingParent } = await adminClient.from("parents")
+      .select("user_id, full_name, phone").ilike("email", email).maybeSingle();
+    let parentUserId = "";
+    let createdAccount = false;
+
+    if (existingParent?.user_id) {
+      parentUserId = existingParent.user_id;
+      const { error: upErr } = await adminClient.auth.admin.updateUserById(parentUserId, {
+        password,
+        user_metadata: {
+          full_name: existingParent.full_name || parentName,
+          role: "parent",
+          phone: phone || existingParent.phone || "",
+          must_change_password: true,
+        },
+      });
+      if (upErr) {
+        console.error("issueParentAccess update", upErr.message);
+        return { issued: false, reason: "Parent account exists but its password could not be updated." };
+      }
+    } else {
+      const { data: created, error: cErr } = await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: parentName, role: "parent", phone: phone || "", must_change_password: true },
+      });
+      if (cErr || !created?.user) {
+        console.error("issueParentAccess create", cErr?.message);
+        return { issued: false, reason: "Parent login could not be created. Contact the administrator." };
+      }
+      parentUserId = created.user.id;
+      createdAccount = true;
+    }
+
+    const { error: pErr } = await adminClient.from("parents").upsert({
+      user_id: parentUserId,
+      full_name: existingParent?.full_name || parentName,
+      email,
+      phone: phone || existingParent?.phone || null,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" });
+    if (pErr) {
+      console.error("issueParentAccess profile", pErr.message);
+      return { issued: false, reason: "Could not save the parent record." };
+    }
+    const { error: lErr } = await adminClient.from("parent_student_links").upsert({
+      parent_user_id: parentUserId,
+      student_user_id: input.studentUserId,
+      relationship: "Parent / Guardian",
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "parent_user_id,student_user_id" });
+    if (lErr) {
+      console.error("issueParentAccess link", lErr.message);
+      return { issued: false, reason: "Could not link the parent to this student." };
+    }
+    await notifyAdmins({
+      event_type: "parent_credentials_issued",
+      title: "Parent access issued",
+      body: `Parent login for ${input.studentName} (${input.studentId}) was issued to ${email}.`,
+      link_view: "students", related_entity_type: "student_profiles", related_entity_id: input.studentUserId,
+    });
+    return {
+      issued: true,
+      parent_user_id: parentUserId,
+      full_name: existingParent?.full_name || parentName,
+      email,
+      phone: phone || existingParent?.phone || "",
+      password,
+      is_new_parent: createdAccount,
+      login_url: "https://theodoreweto.github.io/student-portal/parent/",
+    };
+  }
+
+  // Ensure each student has an academic_terms row for the selected term so scores and
+  // HOD result review work even when terms were not pre-created in the database.
+  async function ensureTermsForStudents(termName: string, userIds: string[]) {
+    const map: Record<string, string> = {};
+    const ids = [...new Set(userIds.filter(Boolean))];
+    if (!termName || !ids.length) return map;
+    const { data: existing } = await adminClient.from("academic_terms")
+      .select("id, user_id").in("user_id", ids).eq("name", termName);
+    for (const row of (existing || []) as any[]) map[row.user_id] = row.id;
+    const missing = ids.filter((id) => !map[id]);
+    if (missing.length) {
+      const { data: inserted, error } = await adminClient.from("academic_terms")
+        .upsert(missing.map((uid) => ({ user_id: uid, name: termName, week: 1, total_weeks: 1, is_current: false })),
+          { onConflict: "user_id,name", ignoreDuplicates: true })
+        .select("id, user_id");
+      if (error) console.error("ensureTermsForStudents", error.message);
+      for (const row of (inserted || []) as any[]) map[row.user_id] = row.id;
+      if (Object.keys(map).length !== ids.length) {
+        const { data: refetched } = await adminClient.from("academic_terms")
+          .select("id, user_id").in("user_id", ids).eq("name", termName);
+        for (const row of (refetched || []) as any[]) map[row.user_id] = row.id;
+      }
+    }
+    return map;
+  }
+
+  async function allocateStudentId(admissionYear: number) {
+    for (let attempt = 0; attempt < 9999; attempt++) {
+      const { data: row } = await adminClient.from("admission_id_counters")
+        .select("last_sequence").eq("admission_year", admissionYear).maybeSingle();
+      const current = Number(row?.last_sequence || 0);
+      const { data: updated } = row
+        ? await adminClient.from("admission_id_counters")
+          .update({ last_sequence: current + 1, updated_at: new Date().toISOString() })
+          .eq("admission_year", admissionYear).eq("last_sequence", current)
+          .select("last_sequence").maybeSingle()
+        : await adminClient.from("admission_id_counters")
+          .insert({ admission_year: admissionYear, last_sequence: 1, updated_at: new Date().toISOString() })
+          .select("last_sequence").maybeSingle();
+      if (!updated) continue;
+      const candidate = `ATI-${admissionYear}-${String(Number(updated.last_sequence)).padStart(4, "0")}`;
+      const [{ data: pDup }, { data: aDup }] = await Promise.all([
+        adminClient.from("student_profiles").select("user_id").eq("student_id", candidate).maybeSingle(),
+        adminClient.from("admission_applications").select("id").eq("student_id", candidate).maybeSingle(),
+      ]);
+      if (!pDup && !aDup) return candidate;
+    }
+    return null;
+  }
+
   async function getApprovedTeacherMap(ids: string[]) {
     const map: Record<string, any> = {};
     if (!ids.length) return map;
@@ -154,21 +299,32 @@ Deno.serve(async (request: Request) => {
     return Object.keys(approvedMap);
   }
 
+  const STUDENT_PROFILE_FIELDS = "user_id, full_name, student_id, form, department, department_id, programme, current_level, house, gender, date_of_birth, hometown, student_phone, contact_email, guardian_name, guardian_phone, guardian_email, deleted_at";
+
   async function getDeptStudents(assignments: any[]) {
     const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
-    let q = adminClient.from("student_profiles").select("user_id, full_name, student_id, form, department, programme, deleted_at")
+    const safeDept = String(dept || "").replace(/[\\%_"]/g, "\\$&");
+    let q = adminClient.from("student_profiles").select(STUDENT_PROFILE_FIELDS)
       .is("deleted_at", null).order("full_name", { ascending: true });
-    if (dept) q = q.or(`department.eq.${dept},form.in.(${classNames.length ? classNames.map((c:string)=>`"${c}"`).join(',') : '"__none__"'})`);
-    let { data: students } = await q;
-    if (!students) students = [];
-    if (!students.length && classNames.length) {
+    if (hodDeptId) q = q.or(`department_id.eq.${hodDeptId},department.ilike."${safeDept}",form.in.(${classNames.length ? classNames.map((c: string) => `"${c.replace(/"/g, '\\"')}"`).join(",") : '"__none__"'})`);
+    else if (dept) q = q.ilike("department", safeDept);
+    let { data: students, error } = await q;
+    if (error) { console.error("getDeptStudents", error.message); students = []; }
+    let rows = students || [];
+    if (!rows.length && classNames.length) {
       const { data } = await adminClient.from("student_profiles")
-        .select("user_id, full_name, student_id, form, department, programme, deleted_at")
+        .select(STUDENT_PROFILE_FIELDS)
         .in("form", classNames).is("deleted_at", null).order("full_name", { ascending: true });
-      students = data || [];
+      rows = data || [];
     }
-    if (!dept && !classNames.length) return [];
-    return students.map((p: any) => ({ ...p, class_name: p.form }));
+    if (!hodDeptId && !dept && !classNames.length) return [];
+    // Never leak students outside this HOD's department.
+    rows = rows.filter((p: any) =>
+      (hodDeptId && p.department_id === hodDeptId) ||
+      (dept && String(p.department || "").trim().toLowerCase() === dept.toLowerCase()) ||
+      (p.form && classNames.includes(p.form))
+    );
+    return rows.map((p: any) => ({ ...p, class_name: p.form }));
   }
 
   async function listDeptClasses(includeInactive = false) {
@@ -359,6 +515,7 @@ Deno.serve(async (request: Request) => {
     if (pErr) return { error: "Could not load students.", status: 500, rows: [] as any[] };
     const students = (profs || []).filter((p: any) => !p.department || p.department === dept || inDeptClass(className, assignments));
     const userIds = students.map((s: any) => s.user_id);
+    await ensureTermsForStudents(termName, userIds);
     let terms: any[] = [];
     if (userIds.length) {
       const { data: tRows } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", userIds).eq("name", termName);
@@ -410,6 +567,7 @@ Deno.serve(async (request: Request) => {
     const students = (profs || []).filter((p: any) => !p.department || p.department === dept);
     const userIds = students.map((p: any) => p.user_id);
     if (!userIds.length) return { updated: 0 };
+    await ensureTermsForStudents(termName, userIds);
     const { data: tRows } = await adminClient.from("academic_terms").select("id,user_id").in("user_id", userIds).eq("name", termName);
     const termIds = (tRows || []).map((t: any) => t.id);
     if (!termIds.length) return { updated: 0 };
@@ -578,6 +736,10 @@ Deno.serve(async (request: Request) => {
       .from("student_profiles").select("form, programme, department").is("deleted_at", null).limit(1000);
     const { data: assignmentRows } = await adminClient
       .from("teacher_class_assignments").select("class_name, programme, term_name, academic_year").is("is_active", true).limit(1000);
+    const { data: termRows } = await adminClient.from("academic_terms").select("name").limit(500);
+    const { data: deptClassRows } = hodDeptId
+      ? await adminClient.from("department_classes").select("id, name, academic_year, level, status").eq("department_id", hodDeptId).order("name")
+      : { data: [] };
 
     const departments = (deptRows || []).map((d: any) => ({
       id: d.id,
@@ -588,11 +750,12 @@ Deno.serve(async (request: Request) => {
         .map((s: any) => ({ name: s.subject_name, code: s.subject_code || "", type: s.subject_type || "core" })),
     }));
     const collect = (...values: any[]) => [...new Set(values.map((v) => String(v || "").trim()).filter(Boolean))].sort();
-    const classes = collect(...(studentRows || []).map((r: any) => r.form), ...(assignmentRows || []).map((r: any) => r.class_name));
-    const terms = collect(...(assignmentRows || []).map((r: any) => r.term_name));
-    const academicYears = collect(...(assignmentRows || []).map((r: any) => r.academic_year));
+    const classes = collect(...(studentRows || []).map((r: any) => r.form), ...(assignmentRows || []).map((r: any) => r.class_name), ...(deptClassRows || []).map((c: any) => c.name));
+    const currentYear = new Date().getFullYear();
+    const terms = collect(...(assignmentRows || []).map((r: any) => r.term_name), ...(termRows || []).map((t: any) => t.name), "First Term", "Second Term", "Third Term");
+    const academicYears = collect(...(assignmentRows || []).map((r: any) => r.academic_year), ...(deptClassRows || []).map((c: any) => c.academic_year), `${currentYear}/${currentYear + 1}`);
     const programmes = collect(dept, ...(studentRows || []).map((r: any) => r.programme), ...(assignmentRows || []).map((r: any) => r.programme));
-    return jsonResponse({ departments, classes, terms, academic_years: academicYears, programmes }, 200, headers);
+    return jsonResponse({ departments, classes, terms, academic_years: academicYears, programmes, department_classes: deptClassRows || [] }, 200, headers);
   }
 
   if (["submit_teacher_request", "resubmit_teacher_request", "list_teacher_requests"].includes(action)) {
@@ -619,6 +782,7 @@ Deno.serve(async (request: Request) => {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
     const termName = String(body.term_name || "").trim() || null;
+    if (termName && termName.length > 80) return jsonResponse({ error: "Term name is too long." }, 400, headers);
     const academicYear = String(body.academic_year || "").trim() || null;
     if (!isUuid(teacherUserId)) return jsonResponse({ error: "Select an approved teacher." }, 400, headers);
     if (!className || !subject) return jsonResponse({ error: "Class and subject are required." }, 400, headers);
@@ -643,14 +807,10 @@ Deno.serve(async (request: Request) => {
       const allowed = (deptSubjects || []).some((s: any) => String(s.subject_name || "").trim().toLowerCase() === subject.toLowerCase());
       if (!allowed) return jsonResponse({ error: "Select an active subject for your department." }, 400, headers);
     }
-    if (termName) {
-      const { data: terms } = await adminClient.from("academic_terms").select("id").ilike("name", termName).limit(1);
-      if (!terms?.length) return jsonResponse({ error: "Select a valid academic term." }, 400, headers);
-    }
     const { data: dup } = await adminClient.from("teacher_class_assignments")
       .select("id").eq("teacher_user_id", teacherUserId).ilike("class_name", className)
       .ilike("subject", subject).eq("is_active", true)
-      .or(termName ? `term_name.ilike.${termName}` : "term_name.is.null").maybeSingle();
+      .or(termName ? `term_name.ilike."${termName.replace(/"/g, '\\"')}"` : "term_name.is.null").maybeSingle();
     if (dup) return jsonResponse({ error: "This teacher is already assigned to this class, subject, and term." }, 409, headers);
     const payload: Record<string, unknown> = {
       teacher_user_id: teacherUserId,
@@ -783,6 +943,236 @@ Deno.serve(async (request: Request) => {
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not load student requests." }, 500, headers); }
     return jsonResponse({ requests: data || [] }, 200, headers);
   }
+  if (action === "create_student") {
+    if (!hodDeptId || !dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const fullName = String(body.full_name || "").trim();
+    const className = String(body.class_name || "").trim();
+    const dateOfBirth = String(body.date_of_birth || "").trim() || null;
+    const gender = String(body.gender || "").trim() || null;
+    const phone = String(body.phone || "").trim() || null;
+    const contactEmail = String(body.contact_email || "").trim().toLowerCase() || null;
+    const hometown = String(body.hometown || "").trim() || null;
+    const guardianName = String(body.guardian_name || "").trim() || null;
+    const guardianPhone = String(body.guardian_phone || "").trim() || null;
+    const guardianEmail = String(body.guardian_email || "").trim().toLowerCase() || null;
+    const houseVal = String(body.house || "").trim() || null;
+    const notes = String(body.notes || "").trim() || null;
+    const admissionYear = new Date().getFullYear();
+    if (fullName.length < 2) return jsonResponse({ error: "Student full name is required." }, 400, headers);
+    if (!className) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
+    if (!(await activeClassNameAllowed(className))) return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return jsonResponse({ error: "Enter a valid contact email." }, 400, headers);
+    if (guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) return jsonResponse({ error: "Enter a valid guardian email." }, 400, headers);
+    if (houseVal && !["Axorlu", "Gbordzor", "Wenya", "Tamakloe"].includes(houseVal)) return jsonResponse({ error: "Select a valid house." }, 400, headers);
+
+    const { data: dupPending } = await adminClient.from("student_account_requests")
+      .select("id").ilike("full_name", fullName).eq("status", "pending").ilike("department", dept).maybeSingle();
+    if (dupPending) return jsonResponse({ error: "A pending student request with this name already exists for your department." }, 409, headers);
+    const { data: dupProfile } = await adminClient.from("student_profiles")
+      .select("user_id").ilike("full_name", fullName).eq("form", className).is("deleted_at", null).maybeSingle();
+    if (dupProfile) return jsonResponse({ error: "A student with this name already exists in " + className + "." }, 409, headers);
+
+    const studentId = await allocateStudentId(admissionYear);
+    if (!studentId) return jsonResponse({ error: "Could not allocate a student ID. Please try again." }, 500, headers);
+
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const temporaryPassword = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => alphabet[b % alphabet.length]).join("");
+    const loginEmail = `${studentId.toLowerCase()}@students.anlo.invalid`;
+    const { data: createdUser, error: cErr } = await adminClient.auth.admin.createUser({
+      email: loginEmail,
+      password: temporaryPassword,
+      email_confirm: true,
+      user_metadata: { full_name: fullName, role: "student" },
+    });
+    if (cErr || !createdUser?.user) {
+      console.error("create_student auth", cErr?.message);
+      return jsonResponse({ error: "Student login could not be created." }, 500, headers);
+    }
+    const studentUserId = createdUser.user.id;
+    const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+    const { data: clsRow } = await adminClient.from("department_classes")
+      .select("level, class_level, academic_year").eq("department_id", hodDeptId).ilike("name", className).maybeSingle();
+    const currentLevel = String(clsRow?.level || clsRow?.class_level || "").trim() || null;
+
+    let applicationId: string | null = null;
+    const cleanup = async () => {
+      try { await adminClient.auth.admin.deleteUser(studentUserId); } catch (_e) {}
+      if (applicationId) await adminClient.from("admission_applications").delete().eq("id", applicationId);
+      await adminClient.from("student_profiles").delete().eq("user_id", studentUserId);
+      await adminClient.from("student_account_requests").delete().eq("approved_student_user_id", studentUserId);
+    };
+
+    const { data: application, error: appErr } = await adminClient.from("admission_applications").insert({
+      applicant_name: fullName,
+      date_of_birth: dateOfBirth || "2000-01-01",
+      gender,
+      applicant_phone: phone,
+      applicant_email: contactEmail,
+      home_address: hometown,
+      guardian_name: guardianName,
+      guardian_phone: guardianPhone,
+      guardian_email: guardianEmail,
+      programme_choice: dept,
+      academic_results: { notes: "Student created by HOD" },
+      source: "staff",
+      status: "enrolled",
+      house: houseVal,
+      admission_year: admissionYear,
+      student_id: studentId,
+      student_user_id: studentUserId,
+      submitted_at: now,
+      created_at: now,
+      updated_at: now,
+      enrolled_at: now,
+      created_by: user.id,
+      reviewed_by: user.id,
+    }).select("id").single();
+    if (appErr || !application) {
+      console.error("create_student application", appErr?.message);
+      await cleanup();
+      return jsonResponse({ error: "Could not create the student admission record." }, 500, headers);
+    }
+    applicationId = application.id;
+
+    const { error: profErr } = await adminClient.from("student_profiles").insert({
+      user_id: studentUserId,
+      student_id: studentId,
+      full_name: fullName,
+      initials: fullName.charAt(0).toUpperCase(),
+      admission_date: today,
+      programme: dept,
+      current_level: currentLevel || "SHS 1",
+      form: className,
+      department: dept,
+      department_id: hodDeptId,
+      gender,
+      hometown,
+      date_of_birth: dateOfBirth,
+      student_phone: phone,
+      guardian_name: guardianName,
+      guardian_phone: guardianPhone,
+      guardian_email: guardianEmail,
+      contact_email: contactEmail || guardianEmail,
+      house: houseVal,
+    });
+    if (profErr) {
+      console.error("create_student profile", profErr.message);
+      await cleanup();
+      return jsonResponse({ error: "Could not create the student profile." }, 500, headers);
+    }
+
+    await adminClient.from("admission_status_events").insert({
+      application_id: applicationId, actor_user_id: user.id, previous_status: "submitted",
+      new_status: "enrolled", note: `Student created directly by HOD ${hod.full_name || dept} (${className})`,
+    });
+    await adminClient.from("student_account_requests").insert({
+      requested_by: user.id, hod_department: dept, full_name: fullName, date_of_birth: dateOfBirth,
+      gender, phone, contact_email: contactEmail, hometown, guardian_name: guardianName,
+      guardian_phone: guardianPhone, guardian_email: guardianEmail, department: dept, programme: dept,
+      class_name: className, house: houseVal, notes, status: "approved",
+      reviewed_by: user.id, reviewed_at: now, approved_student_user_id: studentUserId,
+      approved_student_id: studentId, updated_at: now,
+    });
+
+    const parentAccess = await issueParentAccess({
+      studentUserId, studentId, studentName: fullName, guardianName, guardianEmail, guardianPhone,
+    });
+    await notifyAdmins({
+      event_type: "student_created_by_hod",
+      title: "Student created by HOD",
+      body: `${hod.full_name || dept} created ${fullName} (${studentId}) in ${className}.`,
+      link_view: "applications", related_entity_type: "student_profiles", related_entity_id: studentUserId,
+    });
+    return jsonResponse({
+      ok: true, student_id: studentId, user_id: studentUserId,
+      temporary_password: temporaryPassword, login_email: loginEmail, parent_access: parentAccess,
+    }, 200, headers);
+  }
+
+  if (action === "update_student") {
+    if (!hodDeptId || !dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const studentUserId = String(body.student_user_id || "").trim();
+    if (!isUuid(studentUserId)) return jsonResponse({ error: "A valid student ID is required." }, 400, headers);
+    const { data: profile } = await adminClient.from("student_profiles").select("*")
+      .eq("user_id", studentUserId).is("deleted_at", null).maybeSingle();
+    if (!profile) return jsonResponse({ error: "Student not found." }, 404, headers);
+    const inDept = (hodDeptId && profile.department_id === hodDeptId) ||
+      (profile.department && profile.department === dept) ||
+      (profile.form && (await activeClassNameAllowed(profile.form)));
+    if (!inDept) return jsonResponse({ error: "You can only edit students in your department." }, 403, headers);
+
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const appPatch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const setIfProvided = (field: string, appField?: string, transform?: (v: string) => unknown) => {
+      if (body[field] === undefined) return;
+      const val = String(body[field] || "").trim();
+      patch[field] = transform ? transform(val) : (val || null);
+      if (appField) appPatch[appField] = patch[field];
+    };
+    setIfProvided("full_name", "applicant_name");
+    setIfProvided("date_of_birth", "date_of_birth");
+    setIfProvided("gender", "gender");
+    setIfProvided("hometown", "home_address");
+    setIfProvided("student_phone", "applicant_phone");
+    setIfProvided("contact_email", "applicant_email", (v) => v.toLowerCase() || null);
+    setIfProvided("guardian_name", "guardian_name");
+    setIfProvided("guardian_phone", "guardian_phone");
+    setIfProvided("guardian_email", "guardian_email", (v) => v.toLowerCase() || null);
+    setIfProvided("house", "house");
+    if (body.class_name !== undefined || body.form !== undefined) {
+      const className = String(body.class_name || body.form || "").trim();
+      if (!className || !(await activeClassNameAllowed(className))) {
+        return jsonResponse({ error: "Select an active class from your department classes." }, 400, headers);
+      }
+      patch.form = className;
+      const { data: clsRow } = await adminClient.from("department_classes")
+        .select("level, class_level").eq("department_id", hodDeptId).ilike("name", className).maybeSingle();
+      patch.current_level = String(clsRow?.level || clsRow?.class_level || "").trim() || (profile.current_level || "SHS 1");
+    }
+    patch.department = dept;
+    patch.department_id = hodDeptId;
+    patch.programme = dept;
+
+    if (patch.full_name !== undefined && String(patch.full_name || "").length < 2) {
+      return jsonResponse({ error: "Student full name is required." }, 400, headers);
+    }
+    if (patch.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(patch.contact_email))) {
+      return jsonResponse({ error: "Enter a valid contact email." }, 400, headers);
+    }
+    if (patch.guardian_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(patch.guardian_email))) {
+      return jsonResponse({ error: "Enter a valid guardian email." }, 400, headers);
+    }
+    if (patch.house && !["Axorlu", "Gbordzor", "Wenya", "Tamakloe"].includes(String(patch.house))) {
+      return jsonResponse({ error: "Select a valid house." }, 400, headers);
+    }
+    if (patch.full_name) patch.initials = String(patch.full_name).charAt(0).toUpperCase();
+
+    const { data: updated, error: uErr } = await adminClient.from("student_profiles")
+      .update(patch).eq("user_id", studentUserId).select("*").maybeSingle();
+    if (uErr || !updated) {
+      console.error("update_student profile", uErr?.message);
+      return jsonResponse({ error: "Could not update student profile." }, 500, headers);
+    }
+    await adminClient.from("admission_applications").update(appPatch).eq("student_user_id", studentUserId);
+
+    let parentAccess: any = null;
+    const newGuardianEmail = String(updated.guardian_email || "").trim().toLowerCase() || null;
+    if (body.guardian_email !== undefined && newGuardianEmail && newGuardianEmail !== String(profile.guardian_email || "").trim().toLowerCase()) {
+      parentAccess = await issueParentAccess({
+        studentUserId, studentId: String(updated.student_id || ""), studentName: String(updated.full_name || "Student"),
+        guardianName: updated.guardian_name, guardianEmail: newGuardianEmail, guardianPhone: updated.guardian_phone,
+      });
+    }
+    await notifyAdmins({
+      event_type: "student_updated_by_hod",
+      title: "Student updated by HOD",
+      body: `${hod.full_name || dept} updated the profile of ${updated.full_name} (${updated.student_id || ""}).`,
+      link_view: "applications", related_entity_type: "student_profiles", related_entity_id: studentUserId,
+    });
+    return jsonResponse({ ok: true, student: updated, parent_access: parentAccess }, 200, headers);
+  }
+
   if (action === "get_student_profile") {
     if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const studentUserId = String(body.user_id || "").trim();
@@ -791,7 +1181,8 @@ Deno.serve(async (request: Request) => {
     const classNames = new Set(assignments.map((a: any) => a.class_name));
     const { data: profile } = await adminClient.from("student_profiles").select("*").eq("user_id", studentUserId).is("deleted_at", null).maybeSingle();
     if (!profile) return jsonResponse({ error: "Student not found." }, 404, headers);
-    const allowed = (profile.department && profile.department === dept) || (profile.form && classNames.has(profile.form));
+    const allowed = (hodDeptId && profile.department_id === hodDeptId) ||
+      (profile.department && profile.department === dept) || (profile.form && classNames.has(profile.form));
     if (!allowed) return jsonResponse({ error: "You are not allowed to view this student profile." }, 403, headers);
     return jsonResponse({ profile }, 200, headers);
   }

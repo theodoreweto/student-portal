@@ -1899,24 +1899,29 @@ Deno.serve(async (request: Request) => {
       const { data: dup } = await adminClient.from("departments").select("id").ilike("name", name).neq("id", id).maybeSingle();
       if (dup) return jsonResponse({ error: "Another department/programme with this name already exists." }, 409, headers);
       const usedBy: string[] = [];
-      const safeOld = oldName.replace(/[\%_]/g, "\$&");
-      const [hods, teachers, students, classes, assignments, studentReqs, teacherReqs, submissions] = await Promise.all([
-        adminClient.from("hods").select("user_id").or(`department_id.eq.${id},department.ilike.${safeOld}`).limit(1),
-        adminClient.from("teachers").select("user_id").or(`department_id.eq.${id},department.ilike.${safeOld}`).limit(1),
-        adminClient.from("student_profiles").select("user_id").or(`department_id.eq.${id},department.ilike.${safeOld}`).is("deleted_at", null).limit(1),
+      const safeOld = oldName.replace(/[\\%_]/g, "\\$&");
+      const [hodsByLink, hodsByName, teachersByLink, teachersByName, studentsByLink, studentsByName, classes, assignments, studentReqsDept, studentReqsHod, teacherReqsDept, teacherReqsHod, submissions] = await Promise.all([
+        adminClient.from("hods").select("user_id").eq("department_id", id).limit(1),
+        adminClient.from("hods").select("user_id").ilike("department", safeOld).limit(1),
+        adminClient.from("teachers").select("user_id").eq("department_id", id).limit(1),
+        adminClient.from("teachers").select("user_id").ilike("department", safeOld).limit(1),
+        adminClient.from("student_profiles").select("user_id").eq("department_id", id).is("deleted_at", null).limit(1),
+        adminClient.from("student_profiles").select("user_id").ilike("department", safeOld).is("deleted_at", null).limit(1),
         adminClient.from("department_classes").select("id").eq("department_id", id).limit(1),
         safeOld ? adminClient.from("teacher_class_assignments").select("id").ilike("department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
-        safeOld ? adminClient.from("student_account_requests").select("id").or(`department.ilike.${safeOld},hod_department.ilike.${safeOld}`).limit(1) : Promise.resolve({ data: [] as any[] }),
-        safeOld ? adminClient.from("teacher_account_requests").select("id").or(`department.ilike.${safeOld},hod_department.ilike.${safeOld}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("student_account_requests").select("id").ilike("department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("student_account_requests").select("id").ilike("hod_department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("teacher_account_requests").select("id").ilike("department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
+        safeOld ? adminClient.from("teacher_account_requests").select("id").ilike("hod_department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
         safeOld ? adminClient.from("result_submissions").select("id").ilike("hod_department", safeOld).limit(1) : Promise.resolve({ data: [] as any[] }),
       ]);
-      if (hods.data?.length) usedBy.push("HOD accounts");
-      if (teachers.data?.length) usedBy.push("teachers");
-      if (students.data?.length) usedBy.push("students");
+      if (hodsByLink.data?.length || hodsByName.data?.length) usedBy.push("HOD accounts");
+      if (teachersByLink.data?.length || teachersByName.data?.length) usedBy.push("teachers");
+      if (studentsByLink.data?.length || studentsByName.data?.length) usedBy.push("students");
       if (classes.data?.length) usedBy.push("department classes");
       if (assignments.data?.length) usedBy.push("teacher assignments");
-      if (studentReqs.data?.length) usedBy.push("student requests");
-      if (teacherReqs.data?.length) usedBy.push("teacher requests");
+      if (studentReqsDept.data?.length || studentReqsHod.data?.length) usedBy.push("student requests");
+      if (teacherReqsDept.data?.length || teacherReqsHod.data?.length) usedBy.push("teacher requests");
       if (submissions.data?.length) usedBy.push("result submissions");
       if (usedBy.length) return jsonResponse({ error: `Cannot rename "${oldName}" because it is referenced by ${usedBy.join(", ")}. Update those records first, or create a new department instead.` }, 409, headers);
     }
@@ -1972,7 +1977,7 @@ Deno.serve(async (request: Request) => {
     if (nameChanged) {
       const { data: dup } = await adminClient.from("department_subjects").select("id").eq("department_id", subject.department_id).ilike("subject_name", subjectName).neq("id", id).maybeSingle();
       if (dup) return jsonResponse({ error: "Another subject with this name already exists in the selected department." }, 409, headers);
-      const safeOld = oldName.replace(/[\%_]/g, "\$&");
+      const safeOld = oldName.replace(/[\\%_]/g, "\\$&");
       const [assign, grades, submissions] = await Promise.all([
         adminClient.from("teacher_class_assignments").select("id").ilike("subject", safeOld).limit(1),
         adminClient.from("student_grades").select("id").ilike("subject", safeOld).limit(1),
@@ -2028,7 +2033,7 @@ Deno.serve(async (request: Request) => {
     const { data: dept } = await adminClient.from("departments").select("id, name").eq("id", id).maybeSingle();
     if (!dept) return jsonResponse({ error: "Department was not found." }, 404, headers);
     const safeName = String(dept.name || "").replace(/[\\%_]/g, "\\$&");
-    const [subjects, classes, hodsByLink, hodsByName, teachersByLink, teachersByName, studentsByLink, studentsByName, assignments, studentReqs, teacherReqs, submissions] = await Promise.all([
+    const [subjects, classes, hodsByLink, hodsByName, teachersByLink, teachersByName, studentsByLink, studentsByName, assignments, studentReqsDept, studentReqsHod, teacherReqsDept, teacherReqsHod, submissions] = await Promise.all([
       adminClient.from("department_subjects").select("id").eq("department_id", id).limit(1),
       adminClient.from("department_classes").select("id").eq("department_id", id).limit(1),
       adminClient.from("hods").select("user_id").eq("department_id", id).limit(1),
@@ -2038,9 +2043,11 @@ Deno.serve(async (request: Request) => {
       adminClient.from("student_profiles").select("user_id").eq("department_id", id).is("deleted_at", null).limit(1),
       safeName ? adminClient.from("student_profiles").select("user_id").ilike("department", safeName).is("deleted_at", null).limit(1) : Promise.resolve({ data: [] as any[] }),
       safeName ? adminClient.from("teacher_class_assignments").select("id").ilike("department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
-      safeName ? adminClient.from("student_account_requests").select("id").or(`department.ilike.${safeName},hod_department.ilike.${safeName}`).limit(1) : Promise.resolve({ data: [] as any[] }),
-      safeName ? adminClient.from("teacher_account_requests").select("id").or(`department.ilike.${safeName},hod_department.ilike.${safeName}`).limit(1) : Promise.resolve({ data: [] as any[] }),
-      safeName ? adminClient.from("result_submissions").select("id").or(`hod_department.ilike.${safeName}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("student_account_requests").select("id").ilike("department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("student_account_requests").select("id").ilike("hod_department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("teacher_account_requests").select("id").ilike("department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("teacher_account_requests").select("id").ilike("hod_department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
+      safeName ? adminClient.from("result_submissions").select("id").ilike("hod_department", safeName).limit(1) : Promise.resolve({ data: [] as any[] }),
     ]);
     const blockers: string[] = [];
     if (subjects.data?.length) blockers.push("subjects/courses");
@@ -2049,8 +2056,8 @@ Deno.serve(async (request: Request) => {
     if (teachersByLink.data?.length || teachersByName.data?.length) blockers.push("teacher department assignments");
     if (studentsByLink.data?.length || studentsByName.data?.length) blockers.push("students");
     if (assignments.data?.length) blockers.push("teacher class assignments");
-    if (studentReqs.data?.length) blockers.push("student requests");
-    if (teacherReqs.data?.length) blockers.push("teacher requests");
+    if (studentReqsDept.data?.length || studentReqsHod.data?.length) blockers.push("student requests");
+    if (teacherReqsDept.data?.length || teacherReqsHod.data?.length) blockers.push("teacher requests");
     if (submissions.data?.length) blockers.push("result submissions");
     if (blockers.length) {
       return jsonResponse({

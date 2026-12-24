@@ -4,6 +4,7 @@
   var client = config.url && config.publishableKey && window.supabase ? window.supabase.createClient(config.url, config.publishableKey) : null;
   var classes = [];
   var students = [];
+  var academicOptions = { departments: [], classes: [], terms: [], academic_years: [] };
 
   function $(id) { return document.getElementById(id); }
   function setMsg(id, text, isError) {
@@ -50,7 +51,26 @@
   function openSidebar() { var s=$('sidebar'), b=$('sidebarBackdrop'); if(s) s.classList.add('is-open'); if(b) b.hidden=false; }
   function closeSidebar() { var s=$('sidebar'), b=$('sidebarBackdrop'); if(s) s.classList.remove('is-open'); if(b) b.hidden=true; }
 
+  var SIDEBAR_STATE_KEY = 'atiTeacherSidebarGroups';
+  var collapsedSidebarGroups = {};
+  try { collapsedSidebarGroups = JSON.parse(localStorage.getItem(SIDEBAR_STATE_KEY) || '{}') || {}; } catch (e) { collapsedSidebarGroups = {}; }
+  function saveSidebarGroups() { try { localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(collapsedSidebarGroups)); } catch (e) {} }
+  function applySidebarGroups() {
+    document.querySelectorAll('[data-sidebar-group]').forEach(function (group) {
+      var key = group.getAttribute('data-sidebar-group'); var collapsed = !!collapsedSidebarGroups[key];
+      group.classList.toggle('is-collapsed', collapsed);
+      var toggle = group.querySelector('.sidebar-group-toggle'); if (toggle) toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  }
+  function ensureSidebarGroupVisible(view) {
+    var link = document.querySelector('[data-nav="' + view + '"]'); var group = link && link.closest('[data-sidebar-group]');
+    if (group && collapsedSidebarGroups[group.getAttribute('data-sidebar-group')]) {
+      collapsedSidebarGroups[group.getAttribute('data-sidebar-group')] = false; applySidebarGroups(); saveSidebarGroups();
+    }
+  }
+
   function setView(view) {
+    ensureSidebarGroupVisible(view);
     document.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== view; });
     document.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-nav') === view); });
     var titles = {
@@ -87,6 +107,12 @@
       $('ovTerm').textContent = d.current_term || '—';
       classes = d.classes || [];
       students = d.students || [];
+      academicOptions = {
+        departments: d.departments || [],
+        classes: (d.classes || []).map(function (c) { return c.class_name; }).filter(Boolean),
+        terms: d.terms || [],
+        academic_years: d.academic_years || [],
+      };
       renderClasses();
       renderStudents();
       fillScoreSelectors();
@@ -123,30 +149,102 @@
     tbody.querySelectorAll('[data-student-profile]').forEach(function(btn){ btn.addEventListener('click', function(){ openStudentProfile(btn.getAttribute('data-student-profile')); }); });
   }
 
+  function assignedDepartments() {
+    return [...new Set(classes.map(function (c) { return String(c.department || '').trim(); }).filter(Boolean))].sort();
+  }
+
+  function subjectsForDepartments(departments) {
+    var allowAll = !departments || !departments.length;
+    var out = [];
+    (academicOptions.departments || []).forEach(function (d) {
+      if (!allowAll && departments.indexOf(d.name) === -1) return;
+      (d.subjects || []).forEach(function (s) {
+        if (!out.some(function (x) { return x.name === s.name && x.department === d.name; })) {
+          out.push({ name: s.name, code: s.code || '', department: d.name });
+        }
+      });
+    });
+    // Include subjects from legacy assignments when department records are unavailable.
+    classes.forEach(function (c) {
+      if (c.subject && (allowAll || !c.department || departments.indexOf(c.department) !== -1)) {
+        if (!out.some(function (x) { return x.name === c.subject; })) out.push({ name: c.subject, code: '', department: c.department || '' });
+      }
+    });
+    return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+
   function fillScoreSelectors() {
+    var year = $('scoreYear'); var dept = $('scoreDepartment');
     var cls = $('scoreClass'); var sub = $('scoreSubject'); var term = $('scoreTerm');
+    var prevYear = year && year.value;
+    var prevDept = dept && dept.value;
+    var prevClass = cls && cls.value;
+    var prevTerm = term && term.value;
+    var prevSub = sub && sub.value;
+
+    if (year) {
+      var years = [...new Set((academicOptions.academic_years || []).concat(
+        classes.map(function (c) { return c.academic_year || ''; })
+      ).filter(Boolean))].sort();
+      year.innerHTML = '<option value="">Select academic year</option>' +
+        years.map(function (y) { return '<option value="' + escapeHtml(y) + '">' + escapeHtml(y) + '</option>'; }).join('');
+      if (prevYear && years.indexOf(prevYear) !== -1) year.value = prevYear;
+    }
+    if (dept) {
+      var depts = assignedDepartments();
+      dept.innerHTML = '<option value="">All assigned departments</option>' +
+        depts.map(function (d) { return '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>'; }).join('');
+      if (prevDept && depts.indexOf(prevDept) !== -1) dept.value = prevDept;
+    }
     if (cls) {
       var seen = {}; cls.innerHTML = '<option value="">Select class</option>';
-      classes.forEach(function (c) { if (c.class_name && !seen[c.class_name]) { seen[c.class_name]=true; cls.innerHTML += '<option value="'+escapeHtml(c.class_name)+'">'+escapeHtml(c.class_name)+'</option>'; } });
+      classes.forEach(function (c) {
+        if (c.class_name && !seen[c.class_name]) {
+          seen[c.class_name] = true;
+          cls.innerHTML += '<option value="'+escapeHtml(c.class_name)+'">'+escapeHtml(c.class_name)+(c.department ? ' · '+escapeHtml(c.department) : '')+'</option>';
+        }
+      });
+      if (prevClass && seen[prevClass]) cls.value = prevClass;
     }
     if (term) {
-      var seenT = {}; term.innerHTML = '<option value="">Select term</option>';
-      classes.forEach(function (c) { var t=c.term||''; if (t && !seenT[t]) { seenT[t]=true; term.innerHTML += '<option value="'+escapeHtml(t)+'">'+escapeHtml(t)+'</option>'; } });
-      if (term.options.length === 1) term.innerHTML += '<option value="" disabled>No term set on assignments</option>';
+      var terms = [...new Set((academicOptions.terms || []).concat(
+        classes.map(function (c) { return c.term || ''; }),
+        ['First Term', 'Second Term', 'Third Term']
+      ).filter(Boolean))].sort();
+      term.innerHTML = '<option value="">Select term</option>' +
+        terms.map(function (t) { return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>'; }).join('');
+      if (prevTerm && terms.indexOf(prevTerm) !== -1) term.value = prevTerm;
     }
     var cf = $('studentClassFilter');
     if (cf) {
       var seenC = {}; cf.innerHTML = '<option value="all">All classes</option>';
       classes.forEach(function(c){ if (c.class_name && !seenC[c.class_name]) { seenC[c.class_name]=true; cf.innerHTML += '<option value="'+escapeHtml(c.class_name)+'">'+escapeHtml(c.class_name)+'</option>'; } });
     }
+    fillSubjectsForClass();
+    if (sub && prevSub) {
+      var found = Array.prototype.some.call(sub.options, function (o) { return o.value === prevSub; });
+      if (found) sub.value = prevSub;
+    }
   }
 
   function fillSubjectsForClass() {
-    var cls = $('scoreClass'); var sub = $('scoreSubject'); if(!cls||!sub) return;
-    var val = cls.value; sub.innerHTML = '<option value="">Select subject</option>';
-    classes.filter(function(c){ return c.class_name === val; }).forEach(function(c){
-      sub.innerHTML += '<option value="'+escapeHtml(c.subject)+'">'+escapeHtml(c.subject)+'</option>';
-    });
+    var cls = $('scoreClass'); var deptSel = $('scoreDepartment'); var sub = $('scoreSubject');
+    if (!cls || !sub) return;
+    var val = cls.value;
+    var classRows = classes.filter(function (c) { return !val || c.class_name === val; });
+    var departments = deptSel && deptSel.value ? [deptSel.value] : [...new Set(classRows.map(function (c) { return c.department || ''; }).filter(Boolean))];
+    var subjects = subjectsForDepartments(departments);
+    if (val) {
+      // Also keep explicit assigned subjects for the selected class.
+      classRows.forEach(function (c) {
+        if (c.subject && !subjects.some(function (s) { return s.name === c.subject; })) subjects.push({ name: c.subject, code: '', department: c.department || '' });
+      });
+      subjects.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    }
+    sub.innerHTML = '<option value="">Select subject</option>' +
+      subjects.map(function (s) {
+        return '<option value="' + escapeHtml(s.name) + '">' + escapeHtml(s.name) + (s.code ? ' (' + escapeHtml(s.code) + ')' : '') + '</option>';
+      }).join('');
   }
 
   function statusBadge(status) {
@@ -354,6 +452,8 @@
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
     $('studentSearch').addEventListener('input', renderStudents);
     $('studentClassFilter').addEventListener('change', renderStudents);
+    var scoreYear = $('scoreYear'); if (scoreYear) scoreYear.addEventListener('change', function(){ fillScoreSelectors(); });
+    var scoreDepartment = $('scoreDepartment'); if (scoreDepartment) scoreDepartment.addEventListener('change', function(){ fillSubjectsForClass(); loadScores(); });
     $('scoreClass').addEventListener('change', function(){ fillSubjectsForClass(); loadScores(); });
     $('scoreSubject').addEventListener('change', loadScores);
     $('scoreTerm').addEventListener('change', loadScores);

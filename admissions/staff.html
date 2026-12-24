@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612232600">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612232600">
+  <link rel="stylesheet" href="staff.css?v=202612241200">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612241200">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612232600" defer></script>
-  <script src="staff.js?v=202612232600" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612241200" defer></script>
+  <script src="staff.js?v=202612241200" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -680,6 +680,20 @@
     </div>
   </dialog>
 
+
+  <dialog id="adminReasonDialog" class="application-dialog confirm-dialog">
+    <div class="confirm-dialog-body">
+      <div class="eyebrow confirm-eyebrow">Reason required</div>
+      <h2 class="confirm-title" id="adminReasonTitle">Provide a reason</h2>
+      <p class="muted confirm-text" id="adminReasonDesc">This reason is recorded and sent to the requester.</p>
+      <label>Reason<textarea id="adminReasonText" rows="3" maxlength="1000" style="width:100%;box-sizing:border-box;margin:8px 0 6px;padding:8px;border:1px solid var(--line);border-radius:8px;" placeholder="Enter the reason"></textarea></label>
+      <p id="adminReasonError" class="message error" role="alert"></p>
+      <div class="confirm-actions">
+        <button type="button" class="button button-outline" id="cancelAdminReasonBtn">Cancel</button>
+        <button type="button" class="button button-primary" id="confirmAdminReasonBtn">Submit</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="submissionReviewDialog" class="application-dialog">
     <form method="dialog" class="dialog-close-row"><button class="button button-outline" aria-label="Close">Close</button></form>
