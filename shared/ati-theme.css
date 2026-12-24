@@ -304,6 +304,41 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
   .confirm-dialog-body, .application-dialog, .parent-dialog { padding: 18px 16px !important; }
 }
 
+/* Shared Data Manager & Recycle Bin — school colour and phone layout */
+.ati-dm-tab.active { background: var(--navy); border-color: var(--navy); }
+.ati-dm-type { background: var(--brand-tint); color: var(--navy-dark); }
+@media (max-width: 680px) {
+  .ati-dm-controls label { min-width: 0; width: 100%; }
+  .ati-dm-grid { grid-template-columns: 1fr; }
+  .ati-dm-dialog { width: calc(100% - 20px); max-width: calc(100% - 20px); max-height: 90dvh; }
+  .ati-dm-dialog-inner { max-height: 90dvh; padding: 16px; }
+  .ati-dm-dialog-actions { flex-direction: column; }
+  .ati-dm-dialog-actions .button, .ati-dm-dialog-actions .ati-dm-btn { width: 100%; }
+  .ati-dm-table-wrap { overflow: visible; }
+  .ati-dm-table-wrap table, .ati-dm-table-wrap tbody, .ati-dm-table-wrap tr, .ati-dm-table-wrap td {
+    display: block; width: 100%;
+  }
+  .ati-dm-table-wrap thead { display: none; }
+  .ati-dm-table-wrap tbody { display: grid; gap: 10px; }
+  .ati-dm-table-wrap tr {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 11px; padding: 8px 12px;
+  }
+  .ati-dm-table-wrap td {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    border-bottom: 1px solid #eef2f6; padding: 8px 0; text-align: right;
+  }
+  .ati-dm-table-wrap td:last-child { border-bottom: 0; }
+  .ati-dm-table-wrap td::before {
+    content: attr(data-label);
+    flex: 0 0 auto; max-width: 46%;
+    color: var(--text-muted); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; text-align: left;
+  }
+  .ati-dm-table-wrap td[colspan]::before, .ati-dm-table-wrap td[data-label=""]::before { display: none; }
+  .ati-dm-actions { justify-content: flex-end; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }

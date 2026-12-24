@@ -3,7 +3,7 @@
   'use strict';
 
   function labelTables(root) {
-    (root || document).querySelectorAll('.table-wrap > table').forEach(function (table) {
+    (root || document).querySelectorAll('.table-wrap > table, .ati-dm-table-wrap > table').forEach(function (table) {
       if (table._atiLabeled) return;
       table._atiLabeled = true;
       var heads = Array.prototype.slice.call(table.querySelectorAll('thead th')).map(function (th) {
