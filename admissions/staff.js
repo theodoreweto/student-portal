@@ -2125,15 +2125,16 @@
     if (summary) summary.textContent = rows.length + ' submission(s) in this view.';
     if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="muted">No matching result submissions.</td></tr>'; return; }
     body.innerHTML = rows.map(function (s) {
-      var statusClass = s.status === 'approved' ? 'approved' : (s.status === 'rejected' ? 'rejected' : 'pending');
-      var statusLabel = s.status === 'approved' ? 'Approved by admin' : (s.status === 'rejected' ? 'Rejected' : 'Pending approval');
+      var isPublished = s.status === 'published' || !!s.published_at;
+      var statusClass = isPublished ? 'approved' : (s.status === 'approved' ? 'approved' : (s.status === 'rejected' ? 'rejected' : 'pending'));
+      var statusLabel = isPublished ? 'Published' : (s.status === 'approved' ? 'Approved by admin' : (s.status === 'rejected' ? 'Rejected' : 'Pending approval'));
       var pub = s.published_at ? '<span class="badge approved">Published ' + escapeHtml(new Date(s.published_at).toLocaleDateString()) + '</span>'
         : (s.status === 'approved' ? '<span class="muted">Not published</span>' : '<span class="muted">—</span>');
       var actions = '<button class="button button-outline btn-sm" data-sub-view="' + escapeHtml(s.id) + '">View scores</button>';
       if (s.status === 'pending') {
         actions += ' <button class="button button-primary btn-sm" data-sub-approve="' + escapeHtml(s.id) + '">Approve</button>' +
           ' <button class="button button-outline btn-sm" data-sub-reject="' + escapeHtml(s.id) + '">Reject</button>';
-      } else if (s.status === 'approved') {
+      } else if (s.status === 'approved' && !s.published_at) {
         actions += ' <button class="button button-primary btn-sm" data-sub-publish="' + escapeHtml(s.id) + '">Authorize publication</button>';
       }
       var reason = (s.status === 'rejected' && s.review_comment) ? '<div class="muted" style="font-size:12px;">Reason: ' + escapeHtml(s.review_comment) + '</div>' : '';

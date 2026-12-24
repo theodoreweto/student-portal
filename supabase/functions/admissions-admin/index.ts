@@ -1747,9 +1747,26 @@ Deno.serve(async (request: Request) => {
           is_published: true, submission_id: submissionId, updated_at: now,
         }).in("id", gradeIds);
         if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Could not publish results." }, 500, headers); }
+
+        // Make the published term the student's current term so the student portal
+        // shows the results immediately under the Current tab.
+        const publishedTerms = new Map<string, string>();
+        for (const g of (grades || []) as any[]) {
+          if (g.user_id && g.term_id) publishedTerms.set(g.user_id, g.term_id);
+        }
+        for (const [uid, termId] of publishedTerms) {
+          const { error: clearErr } = await adminClient.from("academic_terms")
+            .update({ is_current: false })
+            .eq("user_id", uid).eq("is_current", true).neq("id", termId);
+          if (clearErr) console.error("clear current term", clearErr.message);
+          const { error: setErr } = await adminClient.from("academic_terms")
+            .update({ is_current: true })
+            .eq("user_id", uid).eq("id", termId);
+          if (setErr) console.error("set current term", setErr.message);
+        }
       }
       const { error: subErr } = await adminClient.from("result_submissions").update({
-        published_by: userResult.user.id, published_at: now, updated_at: now,
+        status: "published", published_by: userResult.user.id, published_at: now, updated_at: now,
       }).eq("id", submissionId);
       if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
       await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "published", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || "Official publication authorized" });

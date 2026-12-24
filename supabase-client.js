@@ -68,7 +68,18 @@
     var assignments = requests[9].data || [];
     var preferences = requests[10].data || {};
     var subjectRows = (!requests[11].error && Array.isArray(requests[11].data)) ? requests[11].data : [];
-    var currentTerm = terms.find(function (term) { return term.is_current; }) || terms[0] || null;
+    // Prefer the marked current term; if none is marked, use the term with the
+    // most recently published grades so published results are never hidden.
+    var latestPublishedByTerm = {};
+    grades.forEach(function (grade) {
+      var stamp = String(grade.published_at || grade.updated_at || '');
+      if (!latestPublishedByTerm[grade.term_id] || stamp > latestPublishedByTerm[grade.term_id]) {
+        latestPublishedByTerm[grade.term_id] = stamp;
+      }
+    });
+    var gradedTerms = terms.filter(function (term) { return latestPublishedByTerm[term.id]; })
+      .sort(function (a, b) { return String(latestPublishedByTerm[b.id]).localeCompare(String(latestPublishedByTerm[a.id])); });
+    var currentTerm = terms.find(function (term) { return term.is_current; }) || gradedTerms[0] || terms[0] || null;
 
     function mapGrade(row) {
       return {

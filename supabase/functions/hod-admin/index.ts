@@ -209,8 +209,11 @@ Deno.serve(async (request: Request) => {
     for (const row of (existing || []) as any[]) map[row.user_id] = row.id;
     const missing = ids.filter((id) => !map[id]);
     if (missing.length) {
+      const { data: currentRows } = await adminClient.from("academic_terms")
+        .select("user_id").in("user_id", missing).eq("is_current", true);
+      const hasCurrent = new Set((currentRows || []).map((r: any) => r.user_id));
       const { data: inserted, error } = await adminClient.from("academic_terms")
-        .upsert(missing.map((uid) => ({ user_id: uid, name: termName, week: 1, total_weeks: 1, is_current: false })),
+        .upsert(missing.map((uid) => ({ user_id: uid, name: termName, week: 1, total_weeks: 1, is_current: !hasCurrent.has(uid) })),
           { onConflict: "user_id,name", ignoreDuplicates: true })
         .select("id, user_id");
       if (error) console.error("ensureTermsForStudents", error.message);
