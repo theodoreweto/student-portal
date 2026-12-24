@@ -256,20 +256,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
     grid-row: auto;
   }
   .col-actions { text-align: left; }
-  .table-wrap { overflow: visible; }
-  .table-wrap > table, .table-wrap > table tbody, .table-wrap > table tr, .table-wrap > table td {
-    display: block;
-    width: 100%;
-  }
-  .table-wrap > table thead { display: none; }
-  .table-wrap > table tbody { display: grid; gap: 10px; }
-  .table-wrap > table tr {
+  .table-wrap, .ati-dm-table-wrap { overflow: visible; }
+  table, table tbody, table tr, table td { display: block; width: 100%; }
+  table thead { display: none; }
+  table tbody { display: grid; gap: 10px; }
+  table tr {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 11px;
     padding: 8px 12px;
   }
-  .table-wrap > table td {
+  table td {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -281,8 +278,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
     text-align: right;
     white-space: normal;
   }
-  .table-wrap > table td:last-child { border-bottom: 0; }
-  .table-wrap > table td::before {
+  table td:last-child { border-bottom: 0; }
+  table td::before {
     content: attr(data-label);
     flex: 0 0 auto;
     max-width: 46%;
@@ -293,8 +290,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
     text-transform: uppercase;
     text-align: left;
   }
-  .table-wrap > table td[colspan]::before, .table-wrap > table td[data-label=""]::before { display: none; }
-  .table-wrap > table td input, .table-wrap > table td select { width: auto; max-width: 110px; }
+  table td[colspan]::before, table td[data-label=""]::before { display: none; }
+  table td[colspan] { justify-content: flex-start; text-align: left; color: var(--text-muted); }
+  table td input, table td select { width: auto; max-width: 110px; }
   dialog, .confirm-dialog, .application-dialog, .edit-record-dialog, .credentials-dialog, .parent-dialog {
     max-width: calc(100% - 20px) !important;
     width: calc(100% - 20px) !important;
@@ -314,28 +312,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--navy-2); box-sha
   .ati-dm-dialog-inner { max-height: 90dvh; padding: 16px; }
   .ati-dm-dialog-actions { flex-direction: column; }
   .ati-dm-dialog-actions .button, .ati-dm-dialog-actions .ati-dm-btn { width: 100%; }
-  .ati-dm-table-wrap { overflow: visible; }
-  .ati-dm-table-wrap table, .ati-dm-table-wrap tbody, .ati-dm-table-wrap tr, .ati-dm-table-wrap td {
-    display: block; width: 100%;
-  }
-  .ati-dm-table-wrap thead { display: none; }
-  .ati-dm-table-wrap tbody { display: grid; gap: 10px; }
-  .ati-dm-table-wrap tr {
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: 11px; padding: 8px 12px;
-  }
-  .ati-dm-table-wrap td {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-    border-bottom: 1px solid #eef2f6; padding: 8px 0; text-align: right;
-  }
-  .ati-dm-table-wrap td:last-child { border-bottom: 0; }
-  .ati-dm-table-wrap td::before {
-    content: attr(data-label);
-    flex: 0 0 auto; max-width: 46%;
-    color: var(--text-muted); font-size: 10px; font-weight: 700;
-    letter-spacing: 0.06em; text-transform: uppercase; text-align: left;
-  }
-  .ati-dm-table-wrap td[colspan]::before, .ati-dm-table-wrap td[data-label=""]::before { display: none; }
   .ati-dm-actions { justify-content: flex-end; }
 }
 
