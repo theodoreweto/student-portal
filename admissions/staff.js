@@ -337,6 +337,7 @@
       '<p class="muted">Reference: ' + escapeHtml(application.id) + '</p>' +
       (canEdit ? '<button type="button" class="button button-outline" id="editApplicationDetailsBtn" style="margin-bottom:12px;">Edit details</button>' : '') +
       (application.student_user_id ? '<button type="button" class="button button-outline" id="viewStudentProfileBtn" style="margin-bottom:12px;margin-left:8px;">View student profile</button>' : '') +
+      (application.student_user_id ? '<button type="button" class="button button-outline" id="issueStudentCredentialsBtn" style="margin-bottom:12px;margin-left:8px;">Student access notice</button>' : '') +
       (application.student_user_id ? '<button type="button" class="button button-outline" id="issueParentCredentialsBtn" style="margin-bottom:12px;margin-left:8px;">Parent access notice</button>' : '') +
       '<div class="detail-grid">' +
         detailItem('Date of birth', displayDate(application.date_of_birth)) +
@@ -402,6 +403,8 @@
     if (editBtn) editBtn.addEventListener('click', function () { openEditApplicationForm(application); });
     var viewProfileBtn = $('viewStudentProfileBtn');
     if (viewProfileBtn) viewProfileBtn.addEventListener('click', function () { viewStudentProfile(application); });
+    var studentAccessBtn = $('issueStudentCredentialsBtn');
+    if (studentAccessBtn) studentAccessBtn.addEventListener('click', function () { issueStudentCredentials(application, false); });
     var parentAccessBtn = $('issueParentCredentialsBtn');
     if (parentAccessBtn) parentAccessBtn.addEventListener('click', function () { issueParentCredentials(application); });
     var removeStudentBtn = $('removeStudentFromAppBtn');
@@ -965,6 +968,84 @@
     } catch (error) {
       console.error('Could not issue parent credentials', error);
       showToast(error.message || 'Could not issue parent credentials.');
+    }
+  }
+
+  var pendingStudentAccessNotice = '';
+  var activeStudentAccessApplication = null;
+
+  function studentAccessNoticeText(info) {
+    return 'Anlo Technical Institute — Student Portal\n\n' +
+      'Student: ' + (info.studentName || 'Student') + (info.studentId ? ' (' + info.studentId + ')' : '') + '\n' +
+      'Student ID: ' + (info.studentId || '') + '\n' +
+      'Login email: ' + (info.loginEmail || '') + '\n' +
+      'Student password: ' + (info.password || '') + '\n' +
+      'Portal: ' + (info.login_url || 'https://theodoreweto.github.io/student-portal/') + '\n\n' +
+      'Sign in with your Student ID and password. Please change your password after first sign-in.';
+  }
+
+  function showStudentAccessDialog(studentAccess, info) {
+    var dlg = $('studentCredentialDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    var fields = $('studentCredentialFields');
+    var note = $('studentCredentialNote');
+    var title = $('studentCredentialTitle');
+    if (!studentAccess || !studentAccess.password) {
+      if (title) title.textContent = 'Student access not available';
+      if (fields) fields.hidden = true;
+      if (note) {
+        note.textContent = (studentAccess && studentAccess.reason) || 'No student login is available for this record.';
+        note.hidden = false;
+      }
+      dlg.showModal();
+      return;
+    }
+    if (title) title.textContent = studentAccess.reissued ? 'Student login issued' : 'Student access notice';
+    if (note) { note.textContent = ''; note.hidden = true; }
+    if (fields) fields.hidden = false;
+    var data = Object.assign({}, studentAccess, info || {});
+    if (!data.studentName) data.studentName = data.full_name || 'Student';
+    if (!data.studentId) data.studentId = data.student_id || '';
+    if (!data.loginEmail) data.loginEmail = data.login_email || '';
+    pendingStudentAccessNotice = studentAccessNoticeText(data);
+    if ($('studentCredentialStudent')) $('studentCredentialStudent').value = [data.studentName, data.studentId ? '(' + data.studentId + ')' : ''].filter(Boolean).join(' ');
+    if ($('studentCredentialId')) $('studentCredentialId').value = data.studentId || '';
+    if ($('studentCredentialEmail')) $('studentCredentialEmail').value = data.loginEmail || '';
+    if ($('studentCredentialPassword')) $('studentCredentialPassword').value = data.password || '';
+    if ($('studentCredentialUrl')) $('studentCredentialUrl').value = data.login_url || 'https://theodoreweto.github.io/student-portal/';
+    var wa = $('whatsappStudentAccessLink');
+    if (wa) {
+      var digits = String((activeStudentAccessApplication && (activeStudentAccessApplication.guardian_phone || activeStudentAccessApplication.applicant_phone)) || '').replace(/[^0-9]/g, '');
+      if (digits) {
+        wa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(pendingStudentAccessNotice);
+        wa.removeAttribute('aria-disabled');
+        wa.style.pointerEvents = ''; wa.style.opacity = ''; wa.title = '';
+      } else {
+        wa.removeAttribute('href'); wa.setAttribute('aria-disabled', 'true');
+        wa.style.pointerEvents = 'none'; wa.style.opacity = '.5'; wa.title = 'No phone number on record';
+      }
+    }
+    var mail = $('emailStudentAccessLink');
+    if (mail) {
+      mail.href = 'mailto:' + encodeURIComponent(String((activeStudentAccessApplication && (activeStudentAccessApplication.guardian_email || activeStudentAccessApplication.applicant_email)) || '')) +
+        '?subject=' + encodeURIComponent('Anlo Technical Institute — Student Portal login') +
+        '&body=' + encodeURIComponent(pendingStudentAccessNotice);
+    }
+    dlg.showModal();
+  }
+
+  async function issueStudentCredentials(application, reset) {
+    if (!application || !application.student_user_id) return;
+    activeStudentAccessApplication = application;
+    try {
+      var res = await invokeStaffAction('issue_student_credentials', {
+        student_user_id: application.student_user_id,
+        reset: reset === true
+      });
+      showStudentAccessDialog(res.student_access, { studentName: application.applicant_name, studentId: application.student_id });
+    } catch (error) {
+      console.error('Could not load student access notice', error);
+      showToast(error.message || 'Could not load student access notice.');
     }
   }
 
@@ -2430,6 +2511,29 @@
     });
     var printParentBtn = $('printParentCredentialsButton');
     if (printParentBtn) printParentBtn.addEventListener('click', function () { window.print(); });
+    var copyStudentAccessBtn = $('copyStudentAccessButton');
+    if (copyStudentAccessBtn) copyStudentAccessBtn.addEventListener('click', async function () {
+      try {
+        await navigator.clipboard.writeText(pendingStudentAccessNotice);
+        showToast('Student notice copied. Share it privately.');
+      } catch (error) {
+        showToast('Copy failed. Select and copy the notice manually.');
+      }
+    });
+    var printStudentAccessBtn = $('printStudentAccessButton');
+    if (printStudentAccessBtn) printStudentAccessBtn.addEventListener('click', function () { window.print(); });
+    var resetStudentAccessBtn = $('resetStudentAccessButton');
+    if (resetStudentAccessBtn) resetStudentAccessBtn.addEventListener('click', function () {
+      if (activeStudentAccessApplication) issueStudentCredentials(activeStudentAccessApplication, true);
+    });
+    var studentCredDialog = $('studentCredentialDialog');
+    if (studentCredDialog) studentCredDialog.addEventListener('close', function () {
+      pendingStudentAccessNotice = '';
+      if ($('studentCredentialPassword')) $('studentCredentialPassword').value = '';
+      if ($('studentCredentialId')) $('studentCredentialId').value = '';
+      if ($('studentCredentialStudent')) $('studentCredentialStudent').value = '';
+      if ($('studentCredentialEmail')) $('studentCredentialEmail').value = '';
+    });
     var cancelRemoveBtn = $('cancelRemoveStudentBtn');
     if (cancelRemoveBtn) cancelRemoveBtn.addEventListener('click', closeRemoveStudentConfirm);
     var confirmRemoveBtn = $('confirmRemoveStudentBtn');

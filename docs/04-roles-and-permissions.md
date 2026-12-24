@@ -26,6 +26,7 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 | **Publish result submission** | ✅ **only** | ❌ | ❌ | — | — | — |
 | See unpublished grades | ✅ (admin review) | ✅ own dept | ✅ own rows | ❌ | ❌ | — |
 | See **published** grades | ✅ | ✅ | ✅ | ✅ own only | ✅ linked children only | — |
+| View / reissue student one-time access notice | ✅ (Admin application detail) | ✅ (on create/edit) | — | — | — | — |
 | Issue / reissue parent credentials | ✅ | ✅ (on create/edit) | — | — | — | — |
 | View notifications / mark read | ✅ | ✅ dept-scoped | ❌ (receives) | ✅ in-app | — | — |
 | Shared Data Manager (view/edit/delete records) | ✅ global | ✅ dept-scoped | ✅ assigned-scoped | — | — | — |
@@ -37,7 +38,7 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 
 **What the Admin can do (grouped by menu):**
 - **Overview:** dashboard statistics (HOD count, pending teacher approvals, pending/approved/rejected/published submissions, grade status counts, active teachers, unread notifications), activity feed, approval history, notifications (list / mark read / mark all read).
-- **Applications & student approval:** create staff applications (`create_application`), edit applications (`admin_update_application`), set status (`set_status`: `submitted → under_review | rejected`, `under_review → accepted | rejected`, `accepted|rejected → under_review`), view/download documents via 5-minute signed URLs (`get_document_url`), delete applications (`delete_application_admin`, `delete_admission_record`), approve/reject HOD student requests (`list_student_requests`, `approve_student_request`, `reject_student_request`), issue/reissue parent credentials (`issue_parent_credentials`). The Admin application detail panel explicitly directs that **student accounts are created by the HOD**; the backend also retains `assign_student_id`, `enroll_student` and `quick_enroll_student` actions, but they are not exposed as buttons in the current Admin UI.
+- **Applications & student approval:** create staff applications (`create_application`), edit applications (`admin_update_application`), set status (`set_status`: `submitted → under_review | rejected`, `under_review → accepted | rejected`, `accepted|rejected → under_review`), view/download documents via 5-minute signed URLs (`get_document_url`), delete applications (`delete_application_admin`, `delete_admission_record`), approve/reject HOD student requests (`list_student_requests`, `approve_student_request`, `reject_student_request`), issue/reissue parent credentials (`issue_parent_credentials`), and reopen or reissue the one-time student password (`issue_student_credentials`, exposed as **Student access notice** on enrolled applications; `reset: true` / "Issue new password" generates a replacement). The Admin application detail panel explicitly directs that **student accounts are created by the HOD**; the backend also retains `assign_student_id`, `enroll_student` and `quick_enroll_student` actions, but they are not exposed as buttons in the current Admin UI.
 - **Students in the recycle bin:** soft-delete (`remove_student`), list (`list_deleted_students`), restore (`restore_student`), permanently delete (`permanently_delete_student`), read-only profile (`get_student_profile`). **Admins do not have an "Add Student" button or score-entry controls.**
 - **Departments & subjects:** list/create/update/toggle/delete departments and subjects (`list_departments`, `create_department`, `update_department`, `set_department_status`, `delete_department`, `add_department_subject`, `update_department_subject`, `set_department_subject_status`, `delete_department_subject`). Deletion/renaming is blocked with HTTP 409 when records reference the department or subject (13 reference checks for departments; class assignments, grades and submissions for subjects).
 - **Staff & access:** create/update/activate/deactivate/soft-delete/restore HOD accounts (`create_hod_account`, `update_hod_account`, `set_hod_status`, `delete_hod_account`, `restore_hod_account`), create/update/activate teachers (`create_teacher_account`, `update_teacher_account`, `set_teacher_status`), add/end teacher assignments (`add_teacher_assignment`, `end_teacher_assignment`).
@@ -84,6 +85,14 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 `issueParentAccess` generates a 12-character random password, creates or resets the Auth user by guardian email, upserts `parents` and `parent_student_links` (`relationship = 'Parent / Guardian'`), and returns the plaintext password **once** in the same credential notice as the student password. A new parent has `must_change_password = true`; `parent/parent.js` forces a password change before dashboard use.
 
 **Read-only access:** `parents-admin` exposes only `dashboard`, `get_student_results` (checks the active `parent_student_links` row, then returns `student_grades` where `is_published = true`, grouped by term) and `change_password`.
+
+## 6b. One-time student password notice recovery
+
+When a student account is created (HOD direct creation, Admin approval of an HOD request, or backend enrollment actions), the generated 10-character password is saved as AES-256-GCM ciphertext in the service-role-only `student_access_credentials` table. The key is derived from `SUPABASE_SERVICE_ROLE_KEY` and the student's `user_id`, so no new secret is required and the browser never receives the key or ciphertext.
+
+- **Student access notice** (`issue_student_credentials`, Admin `admissions-admin`): decrypts and returns the **same** password if the dialog was closed by mistake (`reissued: false`); if no copy exists (e.g. the student already changed their password) or `reset: true` is passed, it generates a new password via Supabase Auth Admin API and stores its encrypted copy (`reissued: true`). Only active admissions staff can call it.
+- `change_temporary_password` (student's own password change) deletes the encrypted copy so an admin can no longer view a password the student now controls.
+- Parent passwords are **not** stored; if a parent notice is lost, use **Parent access notice** (`issue_parent_credentials`) to issue a new one.
 
 ## 7. Public Applicant
 

@@ -85,7 +85,7 @@ flowchart LR
 | Admin / HOD / Teacher role checks | Edge Functions verify the Auth JWT and the active role table before any write; portal UI hides unauthorized views but is **not** the security boundary |
 | HOD department isolation | `hods.department_id` checked against target class/student/subject/department; name fallback and backfill for legacy HOD rows |
 | Teacher class/subject isolation | `teacher_class_assignments` (`is_active = true`) checked on every score/profile action |
-| Passwords | Only Supabase Auth handles hashing; plaintext temporary passwords exist only in the one-time response of the issuance actions and are never stored in tables |
+| Passwords | Only Supabase Auth handles hashing; generated passwords are returned in the notice response. For students, an AES-256-GCM encrypted copy (`student_access_credentials.encrypted_password`, key derived from `SUPABASE_SERVICE_ROLE_KEY` + `user_id`) lets Admin reopen the same notice; the table is service-role only and the row is deleted when the student changes their own password. Parent passwords are reissued (not stored). |
 | Public application uploads | Short-lived (2-hour) hashed upload tokens + signed upload URLs to a private bucket; file type, size and count enforced server-side; 5-minute signed download URLs for staff |
 
 ## File map

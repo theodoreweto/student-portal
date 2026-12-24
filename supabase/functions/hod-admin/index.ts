@@ -12,6 +12,40 @@ const adminClient = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
   : null;
 
+// Stores a recoverable, encrypted copy of the one-time student password for the
+// Admin Student access notice. Uses the same key derivation as admissions-admin.
+async function saveStudentAccessCredential(userId: string, studentId: string, password: string, issuedBy: string) {
+  try {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`ati-student-access:${serviceRoleKey || ""}:${userId}`),
+    );
+    const key = await crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt"]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = new Uint8Array(await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv }, key, new TextEncoder().encode(password),
+    ));
+    const combined = new Uint8Array(iv.length + cipher.length);
+    combined.set(iv, 0);
+    combined.set(cipher, iv.length);
+    let binary = "";
+    for (const byte of combined) binary += String.fromCharCode(byte);
+    const encryptedPassword = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    const now = new Date().toISOString();
+    await adminClient!.from("student_access_credentials").upsert({
+      user_id: userId,
+      student_id: studentId,
+      login_email: `${studentId.toLowerCase()}@students.anlo.invalid`,
+      encrypted_password: encryptedPassword,
+      issued_by: issuedBy,
+      issued_at: now,
+      updated_at: now,
+    }, { onConflict: "user_id" });
+  } catch (err) {
+    console.error("saveStudentAccessCredential", (err as Error)?.message);
+  }
+}
+
 function responseHeaders(origin: string | null) {
   const headers = new Headers({
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -1081,6 +1115,7 @@ Deno.serve(async (request: Request) => {
     const parentAccess = await issueParentAccess({
       studentUserId, studentId, studentName: fullName, guardianName, guardianEmail, guardianPhone,
     });
+    await saveStudentAccessCredential(studentUserId, studentId, temporaryPassword, user.id);
     await notifyAdmins({
       event_type: "student_created_by_hod",
       title: "Student created by HOD",

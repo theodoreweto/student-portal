@@ -1,6 +1,6 @@
 # 03 — Data model & entity relationships
 
-The schema is built by **27 numbered additive migrations** in `supabase/migrations/` (December 2026) and contains **37 tables** in the PostgreSQL `public` schema of Supabase project `hnhuxbtsbzzcqujhlado`. Every table has **Row Level Security (RLS) enabled**. Most staff-managed tables have no policies for the public/publishable key and are reachable only through the Edge Functions using the `service_role` key. There are **no SQL views**; the only view-like object is the `get_my_subjects_and_teachers()` RPC.
+The schema is built by **28 numbered additive migrations** in `supabase/migrations/` (December 2026) and contains **38 tables** in the PostgreSQL `public` schema of Supabase project `hnhuxbtsbzzcqujhlado`. Every table has **Row Level Security (RLS) enabled**. Most staff-managed tables have no policies for the public/publishable key and are reachable only through the Edge Functions using the `service_role` key. There are **no SQL views**; the only view-like object is the `get_my_subjects_and_teachers()` RPC.
 
 ## 1. Entity relationship map
 
@@ -101,6 +101,7 @@ erDiagram
 | `teacher_self_registrations` | PK `id`; UNIQUE + FK `user_id → auth.users CASCADE`; `reviewed_by → auth.users SET NULL`. `full_name`, `staff_id`, `email`, `phone`, `status`, `admin_note`, `reviewed_at`. | Tracks self-registration review (no department/class/subject preselection). |
 | `parents` | PK `user_id → auth.users CASCADE`. `full_name`, `email`, `phone`, `is_active`. | Minimal parent account provisioned by staff, never self-registered. |
 | `parent_student_links` | PK `id`; UNIQUE `(parent_user_id, student_user_id)`; FKs to `parents CASCADE` and `student_profiles CASCADE`. `relationship`, `is_active`. | Read-only parent → child access. |
+| `student_access_credentials` | PK `user_id → auth.users(id) CASCADE`; `issued_by → auth.users(id) SET NULL`. `student_id`, `login_email`, `encrypted_password`, `issued_at`, `updated_at`. RLS enabled; **all privileges revoked from `anon`/`authenticated`**, service-role only. | AES-256-GCM encrypted copy of the one-time student password so Admin can reopen the same access notice after closing the dialog by mistake; deleted when the student changes their own password. |
 
 ### 3.4 Academic structure, results workflow, requests & audit
 

@@ -78,6 +78,59 @@ async function sha256Hex(value: string): Promise<string> {
     .join("");
 }
 
+// One-time student passwords are kept recoverable for the Admin access notice as
+// AES-256-GCM ciphertext using a key derived from the service-role key. The
+// browser never receives this key, and Auth remains the password authority.
+async function studentCredentialKey(userId: string): Promise<CryptoKey> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`ati-student-access:${serviceRoleKey || ""}:${userId}`),
+  );
+  return await crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptStudentPassword(userId: string, password: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await studentCredentialKey(userId);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, key, new TextEncoder().encode(password),
+  ));
+  const combined = new Uint8Array(iv.length + cipher.length);
+  combined.set(iv, 0);
+  combined.set(cipher, iv.length);
+  return base64Url(combined);
+}
+
+async function decryptStudentPassword(userId: string, blob: string): Promise<string> {
+  const padded = blob.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+  const iv = raw.slice(0, 12);
+  const cipher = raw.slice(12);
+  const key = await studentCredentialKey(userId);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+  return new TextDecoder().decode(plain);
+}
+
+async function saveStudentAccessCredential(input: {
+  userId: string;
+  studentId: string;
+  password: string;
+  issuedBy?: string | null;
+}) {
+  const encryptedPassword = await encryptStudentPassword(input.userId, input.password);
+  const now = new Date().toISOString();
+  const { error } = await adminClient!.from("student_access_credentials").upsert({
+    user_id: input.userId,
+    student_id: input.studentId,
+    login_email: `${String(input.studentId).toLowerCase()}@students.anlo.invalid`,
+    encrypted_password: encryptedPassword,
+    issued_by: input.issuedBy || null,
+    issued_at: now,
+    updated_at: now,
+  }, { onConflict: "user_id" });
+  if (error) console.error("saveStudentAccessCredential", error.message);
+}
+
 function cleanFilename(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.replace(/[\\/]+/g, "_").replace(/[\u0000-\u001f]/g, "").trim()
@@ -384,6 +437,9 @@ Deno.serve(async (request: Request) => {
       console.error("Could not change student password", error.status);
       return jsonResponse({ error: "The password could not be changed. Please try again." }, 500, headers);
     }
+    // The student now controls their own password; retire the one-time notice copy.
+    await adminClient.from("student_access_credentials")
+      .delete().eq("user_id", userResult.user.id);
     return jsonResponse({ password_changed: true }, 200, headers);
   }
 
@@ -614,6 +670,12 @@ Deno.serve(async (request: Request) => {
       await adminClient.from("admission_applications").delete().eq("id", applicationId);
       return jsonResponse({ error: "Enrollment failed. No account was created." }, 500, headers);
     }
+    await saveStudentAccessCredential({
+      userId: createdUser.user.id,
+      studentId: String(studentId),
+      password: temporaryPassword,
+      issuedBy: userResult.user.id,
+    });
     return jsonResponse({
       student_id: studentId,
       temporary_password: temporaryPassword,
@@ -752,6 +814,12 @@ Deno.serve(async (request: Request) => {
           : "Student enrollment failed. No login credentials were issued.",
       }, statusCode, headers);
     }
+    await saveStudentAccessCredential({
+      userId: createdUser.user.id,
+      studentId: String(studentId),
+      password: temporaryPassword,
+      issuedBy: userResult.user.id,
+    });
     const parentAccess = await issueParentAccess({
       studentUserId: createdUser.user.id,
       studentId: String(studentId),
@@ -798,6 +866,70 @@ Deno.serve(async (request: Request) => {
     });
     if (!parentAccess.issued) return jsonResponse({ error: parentAccess.reason || "Could not issue parent access." }, 400, headers);
     return jsonResponse({ ok: true, parent_access: parentAccess }, 200, headers);
+  }
+
+  // Reissue the student's one-time login password for an on-screen access notice.
+  // Passwords are hashed by Supabase Auth; the new plaintext password is returned once.
+  if (body.action === "issue_student_credentials") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const studentUserId = typeof body.student_user_id === "string" ? body.student_user_id.trim() : "";
+    if (!isUuid(studentUserId)) return jsonResponse({ error: "Select a valid enrolled student." }, 400, headers);
+    const { data: student } = await adminClient.from("student_profiles")
+      .select("user_id, full_name, student_id").eq("user_id", studentUserId).is("deleted_at", null).maybeSingle();
+    if (!student) return jsonResponse({ error: "Enrolled student was not found." }, 404, headers);
+
+    const forceNew = body.reset === true;
+    const { data: stored } = await adminClient.from("student_access_credentials")
+      .select("encrypted_password").eq("user_id", student.user_id).maybeSingle();
+
+    let password = "";
+    let reissued = false;
+    if (stored?.encrypted_password && !forceNew) {
+      // Reopen the original one-time notice (e.g. admin closed the dialog by mistake).
+      try {
+        password = await decryptStudentPassword(student.user_id, stored.encrypted_password);
+      } catch (err) {
+        console.error("issue_student_credentials decrypt", (err as Error)?.message);
+      }
+    }
+    if (!password) {
+      const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+      password = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => passwordAlphabet[b % passwordAlphabet.length]).join("");
+      const { error: updateError } = await adminClient.auth.admin.updateUserById(student.user_id, { password });
+      if (updateError) {
+        console.error("issue_student_credentials", updateError.message);
+        return jsonResponse({ error: "Student login could not be reset. Contact the portal administrator." }, 500, headers);
+      }
+      await saveStudentAccessCredential({
+        userId: student.user_id,
+        studentId: String(student.student_id),
+        password,
+        issuedBy: userResult.user.id,
+      });
+      reissued = true;
+      await notify({
+        recipient_role: "admin",
+        event_type: "student_credentials_issued",
+        title: "Student access issued",
+        body: `A new student login password for ${student.full_name} (${student.student_id}) was issued.`,
+        link_view: "applications",
+        related_entity_type: "student_profiles",
+        related_entity_id: student.user_id,
+      });
+    }
+    return jsonResponse({
+      ok: true,
+      student_access: {
+        student_user_id: student.user_id,
+        full_name: student.full_name,
+        student_id: student.student_id,
+        login_email: `${String(student.student_id).toLowerCase()}@students.anlo.invalid`,
+        password,
+        login_url: "https://theodoreweto.github.io/student-portal/",
+        reissued,
+      },
+    }, 200, headers);
   }
 
   if (body.action === "set_status") {
@@ -1509,6 +1641,12 @@ Deno.serve(async (request: Request) => {
       await adminClient.from("admission_applications").delete().eq("id", applicationId);
       return jsonResponse({ error: "Student enrollment failed. No account was created." }, 500, headers);
     }
+    await saveStudentAccessCredential({
+      userId: createdUser.user.id,
+      studentId: String(studentId),
+      password: temporaryPassword,
+      issuedBy: userResult.user.id,
+    });
 
     const profileUpdates: Record<string, unknown> = {
       programme: programmeChoice,

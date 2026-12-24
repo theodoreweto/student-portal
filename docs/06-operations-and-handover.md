@@ -64,15 +64,16 @@ The Supabase CLI is linked to the project via `supabase/.temp/linked-project.jso
 | Approve a teacher | Teacher self-registers in the Teacher portal; administrator approves (or rejects/suspends) the `teacher_account_requests` record. Only approved, active teachers can enter marks. |
 | Review an application and create a student | Administrator reviews the public application and sets its status (`under_review` → `accepted`). The HOD then creates the student account directly or submits a `student_account_requests` row; when the Administrator approves the request, the backend allocates `ATI-YYYY-NNNN`, creates the student Auth account, `student_profiles` and parent account (if guardian email present), then shows the **one-time** notice with both student and parent passwords. |
 | Create a student directly | HOD uses "Create student account" in the HOD portal; the same backend issues the Student ID, student Auth login, optional parent access, and shows both passwords in the one-time notice. HOD can also "Submit for admin approval instead" which creates a `student_account_requests` row for the administrator. |
-| Reissue parent credentials | Staff use `issue_parent_credentials` (`parents-admin`) to create a new parent password when a guardian needs access again; the new password is shown once. |
-| Reset a student or staff password | Use Supabase Auth (Dashboard → Authentication → Users) to send a password reset or set a new password via the Auth Admin API; never store plaintext passwords in a spreadsheet. |
+| Reopen a student access notice | Admin opens the enrolled application on `/admissions/staff.html` and clicks **Student access notice** (`issue_student_credentials`). This shows the **same** one-time student password again (decrypted from the service-role-only `student_access_credentials` table) if the dialog was closed by mistake. Use **Issue new password** (`reset: true`) to deliberately replace it. Once the student changes their own password, the encrypted copy is deleted and only a new password can be issued. |
+| Reissue parent credentials | Staff use `issue_parent_credentials` (`parents-admin`) to create a new parent password when a guardian needs access again; the new password is shown once. Parent plaintext passwords are not stored. |
+| Reset a student or staff password | Use Supabase Auth (Dashboard → Authentication → Users) to send a password reset or set a new password via the Auth Admin API; never store plaintext passwords in a spreadsheet. Resetting a student password directly in Auth does not update the encrypted notice copy; if the notice is needed, use **Issue new password** so Auth and the notice stay in sync. |
 | Change your own password | Every portal has a Password option (student settings, HOD profile, teacher profile, admin profile, parent password dialog). Requires current password where applicable; minimum 8 characters. |
 
 ## 5. Backups, privacy and retention
 
 - Enable Supabase daily database backups; the database is the single source of truth. Browser storage only holds session tokens and preferences.
 - Private admission documents live in the `admission-documents` bucket; back up Storage separately if the school requires long-term document retention.
-- Passwords are hashed by Supabase Auth. Plaintext temporary passwords are only displayed once in the credential notice dialog and should be handed to the student/parent through a private channel.
+- Passwords are hashed by Supabase Auth. Generated passwords are displayed only in the private credential notice dialog and should be handed to the student/parent through a private channel. For student notice recovery, an AES-256-GCM encrypted copy is stored in `student_access_credentials` (service-role only, key derived from `SUPABASE_SERVICE_ROLE_KEY` + `user_id`); it is deleted as soon as the student changes their own password. Parent passwords are not stored.
 - Deleting a student permanently removes linked applications, documents, profile (cascading terms, grades, attendance, fees, parent links, assignments, preferences, timetable), account requests and recycle-bin entries, and then deletes the Auth user. Confirm with the school's retention policy before permanent deletion.
 - Before widely publishing the public application form, add rate limiting or a CAPTCHA; the function currently has a hidden honeypot field only.
 
@@ -90,6 +91,8 @@ The Supabase CLI is linked to the project via `supabase/.temp/linked-project.jso
 | "student could not be permantly deleted" | Deletion previously attempted Auth user cleanup before removing dependent rows | Current `admissions-admin` (`permanently_delete_student`) and `recycle-bin` delete linked documents/profile/cascades first and treat Auth cleanup as non-blocking; redeploy if an older version is live. |
 | Upload rejected | Wrong MIME type, file > 10 MB, > 6 files, or expired upload token (2 hours) | Re-open the application form and upload allowed PDF/JPEG/PNG files under 10 MB each. |
 | Parent sees no results | No `parent_student_links` row, parent not linked to that student, or no published grades yet | Check `parent_student_links`, `parents` record, and `student_grades.is_published`. |
+| Student access notice shows "Student login issued" instead of the original password | The student already changed their password, or the encrypted copy was retired | This is expected: a new password was generated. Share the new notice; the old password no longer works. |
+| Public application submission fails with 500 | `create_public_admission_application` / `admission_public_upload_tokens` missing | Apply `supabase/migrations/20261207180000_public_admissions.sql` (already applied to the live project). |
 
 ## 7. Known technical caveats for a future maintainer
 
@@ -102,7 +105,7 @@ The Supabase CLI is linked to the project via `supabase/.temp/linked-project.jso
 - [ ] School has administrator credentials and can sign in to `/admissions/staff.html`.
 - [ ] Departments, subjects, academic years/terms and HOD accounts are entered and verified.
 - [ ] At least one test student, one approved teacher and one parent have completed the full marks → publication → student/parent visibility cycle with test data, then test records were removed.
-- [ ] School understands that only administrators publish results and that plaintext passwords are shown once.
+- [ ] School understands that only administrators publish results; student and parent credentials are shared privately, and Admin can reopen the same student access notice until the student changes their password.
 - [ ] School has a private procedure for distributing credential notices and a password-reset procedure for students/staff/parents.
 - [ ] Supabase backups and billing/ownership are under school control.
 - [ ] This documentation set and the repository are handed over with write access to the school's developer/IT contact.
