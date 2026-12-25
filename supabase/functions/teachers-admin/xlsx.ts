@@ -347,19 +347,25 @@ function extractAttribute(tagText: string, name: string): string {
   return match ? decodeXmlEntities(match[1]) : "";
 }
 
-function parseSharedStrings(xml: string): string[] {
-  assertSafeXml(xml);
-  const items: string[] = [];
-  const siRegex = /<si(?:\s[^>]*)?>([\s\S]*?)<\/si>/g;
+function readDefinedName(content: string, name: string): string {
+  const re = /<definedName\b([^>]*)>([\s\S]*?)<\/definedName>/gi;
   let m: RegExpExecArray | null;
-  while ((m = siRegex.exec(xml))) {
-    const texts: string[] = [];
-    const tRegex = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
-    let t: RegExpExecArray | null;
-    while ((t = tRegex.exec(m[1]))) texts.push(decodeXmlEntities(t[1]));
-    items.push(texts.join(""));
+  let fallback = "";
+  const candidates: string[] = [];
+  while ((m = re.exec(content))) {
+    const attrs = m[1] || "";
+    const attrName = extractAttribute(`<d ${attrs}>`, "name");
+    const value = decodeXmlEntities(m[2] || "").replace(/^'+|'+$/g, "").trim();
+    if (!value) continue;
+    if (attrName === name) return value;
+    candidates.push(value);
+    if (!fallback && !value.includes("!") && !attrName.startsWith("_xlnm.")) fallback = value;
   }
-  return items;
+  for (const v of candidates) {
+    if (/^[A-Za-z0-9_\-]+=*$/.test(v) && v.length > 20) return v;
+  }
+  const any = content.match(/[A-Za-z0-9_\-]{24,}={0,2}/);
+  return any ? any[0] : fallback;
 }
 
 export async function parseXlsx(
@@ -444,7 +450,7 @@ export async function parseXlsx(
   const workbookXml = parts.get("xl/workbook.xml") || "";
   if (!workbookXml) throw new Error("The uploaded file is not a valid .xlsx workbook.");
   assertSafeXml(workbookXml);
-  const contextToken = decodeXmlEntities(readXmlTag(workbookXml, "definedName"));
+  const contextToken = readDefinedName(workbookXml, "ATI_Context");
 
   let sheetPath = "xl/worksheets/sheet1.xml";
   const relsXml = parts.get("xl/_rels/workbook.xml.rels") || "";
