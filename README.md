@@ -40,7 +40,8 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 ## Documentation
 
 - Markdown docs: `docs/` (see `docs/05-workflows.md` for workflows).
-- PDF handover copy: `docs/ATI-Student-Portal-Documentation.pdf`.
+- Full system handover PDF (technical): `docs/ATI-Student-Portal-Documentation.pdf`.
+- Full portal user manual PDF: `docs/ATI-Student-Portal-User-Manual.pdf`.
 
 ## Excel result workflow
 
