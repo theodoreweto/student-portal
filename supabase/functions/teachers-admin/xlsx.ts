@@ -368,6 +368,27 @@ function readDefinedName(content: string, name: string): string {
   return any ? any[0] : fallback;
 }
 
+function parseSharedStrings(xml: string): string[] {
+  assertSafeXml(xml);
+  const out: string[] = [];
+  const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = siRe.exec(xml))) {
+    const block = m[1] || "";
+    const texts: string[] = [];
+    const tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/gi;
+    let tm: RegExpExecArray | null;
+    while ((tm = tRe.exec(block))) texts.push(decodeXmlEntities(tm[1] || ""));
+    // Fallback for plain <si><t> or unusual forms
+    if (!texts.length) {
+      const plain = readXmlTag(block, "t");
+      if (plain) texts.push(decodeXmlEntities(plain));
+    }
+    out.push(texts.join(""));
+  }
+  return out;
+}
+
 export async function parseXlsx(
   bytes: Uint8Array,
   limits: { maxCompressed: number; maxUncompressed: number; maxEntries: number } = {
