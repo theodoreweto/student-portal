@@ -206,9 +206,10 @@ export function buildXlsxTemplate(input: XlsxTemplateInput): Uint8Array {
   }).join("");
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
-    `<sheetFormatPr defaultRowHeight="18"/>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<dimension ref="A1:G${Math.max(2, lastRow)}"/>` +
+    `<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<sheetFormatPr defaultRowHeight="18" customHeight="1"/>` +
     `<cols>` +
     `<col min="1" max="1" width="18" customWidth="1"/>` +
     `<col min="2" max="2" width="30" customWidth="1"/>` +
@@ -216,13 +217,12 @@ export function buildXlsxTemplate(input: XlsxTemplateInput): Uint8Array {
     `<col min="5" max="5" width="20" customWidth="1"/>` +
     `<col min="6" max="7" width="15" customWidth="1"/>` +
     `</cols>` +
-    `<sheetData><row r="1" ht="26" customHeight="1">${headerCells}</row>${rowsXml}</sheetData>` +
+    `<sheetData><row r="1" ht="24" customHeight="1">${headerCells}</row>${rowsXml}</sheetData>` +
     `<autoFilter ref="A1:G${Math.max(2, lastRow)}"/>` +
-    `<sheetProtection sheet="1" objects="1" scenarios="1" formatCells="0" formatColumns="0" formatRows="0" insertRows="0" deleteRows="0"/>` +
     `<dataValidations count="3">` +
-    `<dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" errorTitle="Invalid class score" error="Enter a class score between 0 and ${input.assessmentMax}." sqref="C2:C${Math.max(2, lastRow)}"><formula1>0</formula1><formula2>${input.assessmentMax}</formula2></dataValidation>` +
-    `<dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" errorTitle="Invalid examination score" error="Enter an examination score between 0 and ${input.examinationMax}." sqref="D2:D${Math.max(2, lastRow)}"><formula1>0</formula1><formula2>${input.examinationMax}</formula2></dataValidation>` +
-    `<dataValidation type="list" allowBlank="0" showErrorMessage="1" errorTitle="Invalid examination status" error="Choose Present, Absent, Excused or Pending." sqref="E2:E${Math.max(2, lastRow)}"><formula1>"${statusList}"</formula1></dataValidation>` +
+    `<dataValidation type="decimal" operator="between" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Invalid class score" error="Enter a class score between 0 and ${input.assessmentMax}." sqref="C2:C${Math.max(2, lastRow)}"><formula1>0</formula1><formula2>${input.assessmentMax}</formula2></dataValidation>` +
+    `<dataValidation type="decimal" operator="between" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Invalid examination score" error="Enter an examination score between 0 and ${input.examinationMax}." sqref="D2:D${Math.max(2, lastRow)}"><formula1>0</formula1><formula2>${input.examinationMax}</formula2></dataValidation>` +
+    `<dataValidation type="list" allowBlank="1" showDropDown="0" showInputMessage="1" showErrorMessage="1" errorTitle="Invalid examination status" error="Choose Present, Absent, Excused or Pending." sqref="E2:E${Math.max(2, lastRow)}"><formula1>"${statusList}"</formula1></dataValidation>` +
     `</dataValidations>` +
     `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>` +
     `</worksheet>`;
@@ -248,10 +248,33 @@ export function buildXlsxTemplate(input: XlsxTemplateInput): Uint8Array {
 
   const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<workbookPr defaultThemeVersion="166925"/>` +
+    `<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="20000" windowHeight="12000"/></bookViews>` +
     `<sheets><sheet name="${escapeXml(sheetName)}" sheetId="1" r:id="rId1"/></sheets>` +
     `<definedNames><definedName name="ATI_Context">${escapeXml(input.contextToken)}</definedName></definedNames>` +
     `<calcPr calcId="191029" fullCalcOnLoad="1"/>` +
     `</workbook>`;
+
+  const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` +
+    `<dc:title>ATI Result Upload Template</dc:title>` +
+    `<dc:creator>ATI Student Portal</dc:creator>` +
+    `<cp:lastModifiedBy>ATI Student Portal</cp:lastModifiedBy>` +
+    `</cp:coreProperties>`;
+
+  const appXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">` +
+    `<Application>Microsoft Excel</Application>` +
+    `<DocSecurity>0</DocSecurity>` +
+    `<ScaleCrop>false</ScaleCrop>` +
+    `<HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>1</vt:i4></vt:variant></vt:vector></HeadingPairs>` +
+    `<TitlesOfParts><vt:vector size="1" baseType="lpstr"><vt:lpstr>${escapeXml(sheetName)}</vt:lpstr></vt:vector></TitlesOfParts>` +
+    `<Company>ATI</Company>` +
+    `<LinksUpToDate>false</LinksUpToDate>` +
+    `<SharedDoc>false</SharedDoc>` +
+    `<HyperlinksChanged>false</HyperlinksChanged>` +
+    `<AppVersion>16.0300</AppVersion>` +
+    `</Properties>`;
 
   return buildZip([
     { name: "[Content_Types].xml", content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
@@ -261,11 +284,17 @@ export function buildXlsxTemplate(input: XlsxTemplateInput): Uint8Array {
       `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
       `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
       `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+      `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>` +
+      `<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>` +
       `</Types>` },
     { name: "_rels/.rels", content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
       `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+      `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>` +
+      `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>` +
       `</Relationships>` },
+    { name: "docProps/core.xml", content: coreXml },
+    { name: "docProps/app.xml", content: appXml },
     { name: "xl/workbook.xml", content: workbookXml },
     { name: "xl/_rels/workbook.xml.rels", content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
