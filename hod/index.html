@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612242300">
+  <link rel="stylesheet" href="hod.css?v=202612252145">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242300">
   <link rel="stylesheet" href="../shared/ati-theme.css?v=202612242300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612242300" defer></script>
   <script src="../shared/ati-mobile.js?v=202612242300" defer></script>
-  <script src="hod.js?v=202612242300" defer></script>
+  <script src="hod.js?v=202612252145" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -275,9 +275,15 @@
             <p id="resultsMessage" class="message" role="status"></p>
             <div class="table-wrap" style="margin-top:14px;">
               <table>
-                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Total</th><th>Status / comment</th><th>Action</th></tr></thead>
-                <tbody id="resultsRows"><tr><td colspan="7" class="muted">Select filters and load results.</td></tr></tbody>
+                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Exam status</th><th>Total</th><th>Grade</th><th>Status / comment</th><th>Action</th></tr></thead>
+                <tbody id="resultsRows"><tr><td colspan="9" class="muted">Select filters and load results.</td></tr></tbody>
               </table>
+            </div>
+
+            <div class="card" style="margin-top:16px;padding:12px;border:1px solid #e5ddf5;">
+              <div class="card-heading" style="margin-bottom:8px;"><div><h3 style="margin:0;font-size:1rem;">Excel upload batches</h3><p class="muted">Review teacher Excel submissions. Approve to forward to administrator, or return with a reason.</p></div><button id="refreshBatchesBtn" class="button button-outline btn-sm" type="button">Refresh batches</button></div>
+              <p id="batchMessage" class="message" role="status"></p>
+              <div class="table-wrap"><table class="data-table"><thead><tr><th>Submitted</th><th>Teacher/Class/Subject/Term</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th><th>Action</th></tr></thead><tbody id="batchRows"><tr><td colspan="7" class="muted">No batches loaded.</td></tr></tbody></table></div>
             </div>
           </section>
         </section>

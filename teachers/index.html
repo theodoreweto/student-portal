@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612242300">
+  <link rel="stylesheet" href="teachers.css?v=202612252145">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242300">
   <link rel="stylesheet" href="../shared/ati-theme.css?v=202612242300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612242300" defer></script>
   <script src="../shared/ati-mobile.js?v=202612242300" defer></script>
-  <script src="teachers.js?v=202612242300" defer></script>
+  <script src="teachers.js?v=202612252145" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -246,15 +246,34 @@
             <p id="scoresMessage" class="message" role="status"></p>
             <div class="table-wrap" style="margin-top:14px;">
               <table>
-                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Total</th><th>Status</th><th>Profile</th></tr></thead>
-                <tbody id="scoresRows"><tr><td colspan="7" class="muted">Select a class and subject to load students.</td></tr></tbody>
+                <thead><tr><th>Student</th><th>Student ID</th><th>Class score</th><th>Exam score</th><th>Exam status</th><th>Total</th><th>Grade</th><th>Status / action</th></tr></thead>
+                <tbody id="scoresRows"><tr><td colspan="8" class="muted">Select a class and subject to load students.</td></tr></tbody>
               </table>
             </div>
-            <div class="form-actions" style="margin-top:14px; gap:10px; display:flex; flex-wrap:wrap;">
+            <div class="form-actions" style="margin-top:14px; gap:10px; display:flex; flex-wrap:wrap; align-items:center;">
               <button id="saveScoresBtn" class="button button-outline" type="button" disabled>Save draft</button>
               <button id="submitScoresBtn" class="button button-primary" type="button" disabled>Submit for HOD review</button>
+              <span style="flex-basis:100%;height:0"></span>
+              <button id="downloadTemplateBtn" class="button button-outline" type="button">Download Excel template</button>
+              <label class="button button-outline" style="margin:0;cursor:pointer;">Upload .xlsx<input type="file" id="uploadResultFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;"></label>
+              <button id="validateUploadBtn" class="button button-outline" type="button">Validate file</button>
+              <button id="saveUploadDraftBtn" class="button button-primary" type="button">Save upload draft</button>
+              <button id="submitUploadBtn" class="button button-primary" type="button">Submit upload to HOD</button>
             </div>
-            <p class="muted" style="margin-top:8px;font-size:12px;">Draft saves your work. Submit sends the result for HOD review. Published results are locked.</p>
+            <p class="muted" style="margin-top:8px;font-size:12px;">Draft saves your work. Submit sends the result for HOD review. Published results are locked. For Excel: download the template, fill scores offline, then upload/validate/save/submit. Present requires an exam score (0 allowed). Absent/Excused/Pending must leave exam score empty.</p>
+            <div id="uploadPreviewCard" class="card" style="display:none;margin-top:14px;padding:12px;border:1px solid #e5ddf5;background:#fbf9ff;">
+              <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+                <div><strong id="uploadPreviewTitle">Upload preview</strong><div class="muted" id="uploadPreviewMeta"></div></div>
+                <span class="status" id="uploadPreviewStatus">No file</span>
+              </div>
+              <div id="uploadPreviewSummary" class="muted" style="margin-top:8px;"></div>
+              <div id="uploadPreviewErrors" style="margin-top:8px;"></div>
+            </div>
+
+            <div class="card" style="margin-top:14px;padding:12px;border:1px solid #e5ddf5;">
+              <div class="card-heading" style="margin-bottom:8px;"><div><h3 style="margin:0;font-size:1rem;">Upload history</h3><p class="muted">Drafts, submissions, returns, and approvals for your Excel uploads.</p></div><button class="button button-outline btn-sm" type="button" id="refreshUploadsBtn">Refresh history</button></div>
+              <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Class / Subject / Term</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th></tr></thead><tbody id="uploadHistoryRows"><tr><td colspan="6" class="muted">No uploads yet.</td></tr></tbody></table></div>
+            </div>
           </section>
         </section>
 

@@ -600,14 +600,16 @@ function enhancePasswordInputs(root) {
                           i ? ' active' : '' ) + '" data-tab="h' + i + '">' +
                           esc(t.term) + '</button>' ; }).join(''); var body='' ;
                           if (state.gradesTab==='current' ) {
-                          body=data.grades.map(function (g) { if
-                          (g.score===null) {
+                          body=data.grades.map(function (g) {
+                          var examStatus = g.examStatus || (g.exam === null && g.score === null && g.ca !== null ? 'Pending' : 'Present');
+                          if (g.score===null) {
+                          var label = (examStatus && examStatus !== 'Present') ? examStatus : (g.grade || 'Pending');
                           return '<div class="grade-row"><div class="grade-top"><span class="grade-name-wrap"><span class="grade-badge pending">'
-                          + esc(g.grade) + '</span><span class="grade-name">'
+                          + esc(label) + '</span><span class="grade-name">'
                           + esc(g.subject) + '</span></span>'
-                          + '<span class="grade-total pending">' + esc(g.grade)
+                          + '<span class="grade-total pending">' + esc(label)
                           + '</span></div>'
-                          + '<div class="grade-sub">Assessment result awaiting publication</div></div>'
+                          + '<div class="grade-sub">' + ((examStatus && examStatus !== 'Present') ? ('Examination status: ' + esc(examStatus) + '. Total/grade not published for this status.') : 'Assessment result awaiting publication') + '</div></div>'
                           ; } var low=g.score < 60;
                           return '<div class="grade-row" data-subject="' +
                           esc(g.subject) + '">'
@@ -619,7 +621,7 @@ function enhancePasswordInputs(root) {
                           + '% <span class="grade-arrow">›</span></span></div>'
                           + '<div class="grade-sub">' + esc(g.grade) + ' · Assessment '
                           + g.ca + '/' + g.caMax + ' · Examination ' + g.exam + '/' +
-                          g.examMax + '</div>'
+                          g.examMax + ((examStatus && examStatus !== 'Present') ? (' · ' + esc(examStatus)) : '') + '</div>'
                           + '<div class="bar"><span class="' + (low ? 'low' : ''
                           ) + '" style="width:' + g.score
                           + '%"></span></div></div>' ; }).join(''); } else { var
@@ -649,15 +651,24 @@ function enhancePasswordInputs(root) {
                               + '<div class="grades-stat warn"><span class="k">Needs Attention</span><span class="v">'+graded.filter(function(g){return g.score<60;}).length+'</span></div>'
                               + '</div>'
                             : '';
-                          el.innerHTML='<div class="page-head"><h1>Academic Grades</h1><p>'+esc(data.term.name)+' · Assessment and examination performance</p></div>'
+                          el.innerHTML='<div class="page-head" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;"><div><h1>Academic Grades</h1><p>'+esc(data.term.name)+' · Assessment and examination performance</p></div><button type="button" class="button button-outline btn-sm" id="printResultSlipBtn">Print / Download result slip</button></div>'
                           + '<div class="tabs">' + tabs + '</div>'
                           + summary
-                          + '<div class="card grades-card">' + body + '</div>'
+                          + '<div class="card grades-card" id="gradesSlipCard">' + body + '</div>'
                           + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">'
                           + (state.gradesTab==='current'
-                          ? 'Tap a subject to see the detailed breakdown. WAEC scale: A1 (75–100), B2 (70–74), B3 (65–69), C4–C6 (50–64), D7–F9 (&lt;50).'
+                          ? 'Tap a subject to see the detailed breakdown. WAEC scale: A1 (75–100), B2 (70–74), B3 (65–69), C4–C6 (50–64), D7–F9 (&lt;50). Absent/Excused/Pending subjects show status and no fabricated total/grade.'
                           : 'Aggregate reflects best six subjects. Past terms are archived and cannot be edited.'
                           ) + '</p>' ;
+                          var printBtn = $('printResultSlipBtn');
+                          if (printBtn) printBtn.addEventListener('click', function(){
+                            var card = $('gradesSlipCard');
+                            var w = window.open('', '_blank');
+                            if (!w) { window.print(); return; }
+                            var head = '<h2 style="margin:0 0 6px;">Anlo Technical Institute (ATI) - Result Slip</h2><p style="margin:0 0 12px;color:#444;">'+esc(data.profile.name||'Student')+' · '+esc(data.profile.studentId||'')+' · '+esc(data.profile.course||data.profile.programme||'')+' · '+esc(data.term.name||'')+'</p>';
+                            w.document.write('<html><head><title>ATI Result Slip</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#1f1633;} .grade-row{border-bottom:1px solid #ddd;padding:10px 0;} .grade-top{display:flex;justify-content:space-between;gap:10px;font-weight:600;} .grade-sub{font-size:12px;color:#444;margin-top:4px;} .bar{display:none;}</style></head><body>'+head+(card?card.innerHTML:'')+'<p style="margin-top:14px;font-size:12px;color:#444;">Only officially published results are shown.</p></body></html>');
+                            w.document.close(); w.focus(); w.print();
+                          });
                           el.querySelectorAll('.tab').forEach(function (t) {
                           t.addEventListener('click', function () {
                           state.gradesTab=t.getAttribute('data-tab');

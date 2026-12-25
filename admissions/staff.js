@@ -126,6 +126,15 @@
     return result.data;
   }
 
+  function wireResultBatchUi() {
+    var refreshResultBatchesBtn = $('refreshResultBatchesBtn'); if (refreshResultBatchesBtn) refreshResultBatchesBtn.addEventListener('click', loadResultBatches);
+    var saveResultSettingsBtn = $('saveResultSettingsBtn'); if (saveResultSettingsBtn) saveResultSettingsBtn.addEventListener('click', saveResultSettings);
+    document.addEventListener('click', function(e){
+      var b = e.target && e.target.closest ? e.target.closest('[data-admin-batch]') : null;
+      if (b) { e.preventDefault(); adminReviewBatch(b.getAttribute('data-batch-id'), b.getAttribute('data-admin-batch')); }
+    });
+  }
+
   async function restoreSession() {
     if (!client) {
       setMessage('loginError', 'Admissions portal configuration is missing.', true);
@@ -1122,6 +1131,8 @@
     else if (['hod-submissions', 'pending-results', 'approved-results', 'rejected-results', 'published-results'].indexOf(viewId) !== -1) {
       mountSubmissionsView(viewId);
       loadSubmissions();
+      loadResultBatches();
+      loadResultSettings();
     }
     else if (viewId === 'approval-history') loadApprovalHistory();
     else if (viewId === 'notifications') loadAdminNotifications();
@@ -2230,6 +2241,87 @@
         '<td style="white-space:nowrap;">' + actions + '</td>' +
       '</tr>';
     }).join('');
+  }
+
+  async function loadResultBatches() {
+    var body = $('resultBatchesRows'); if (!body) return;
+    setMessage('resultBatchesMessage','Loading batches…',false);
+    try {
+      var res = await invokeStaffAction('list_result_batches', {});
+      var rows = res.batches || [];
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="muted">No Excel upload batches found.</td></tr>'; setMessage('resultBatchesMessage','',false); return; }
+      body.innerHTML = rows.map(function(b){
+        var when = b.submitted_to_hod_at || b.created_at || b.updated_at;
+        var sum = b.summary_json || {};
+        var summary = 'Rows '+(b.valid_row_count||0)+'/'+(b.row_count||0)+(b.error_count?(', errors '+b.error_count):'') + (sum.present_count!=null ? (' · P:'+(sum.present_count||0)+' A:'+(sum.absent_count||0)+' E:'+(sum.excused_count||0)+' N:'+(sum.pending_count||0)) : '');
+        var comment = b.admin_comment || b.hod_comment || '—';
+        var status = String(b.status||'');
+        var actions = '';
+        if (status === 'HOD Approved' || status === 'Returned by Administrator') actions += '<button class="button button-outline btn-sm" data-admin-batch="approve" data-batch-id="'+escapeHtml(b.id)+'">Approve</button> ';
+        if (status === 'Admin Approved' || status === 'HOD Approved') actions += '<button class="button button-primary btn-sm" data-admin-batch="publish" data-batch-id="'+escapeHtml(b.id)+'">Publish</button> ';
+        if (status !== 'Published') actions += '<button class="button button-outline btn-sm" data-admin-batch="return" data-batch-id="'+escapeHtml(b.id)+'">Return</button>';
+        if (!actions) actions = '<span class="muted">Published</span>';
+        return '<tr><td>'+escapeHtml(when?new Date(when).toLocaleString():'—')+'</td><td>'+escapeHtml((b.department||'')+' / '+(b.class_name||'')+' / '+(b.subject||'')+' / '+(b.term_name||''))+'</td><td>'+escapeHtml(b.file_name||'—')+'</td><td><span class="badge '+(status==='Published'?'approved':(status.indexOf('Returned')>=0?'rejected':'pending'))+'">'+escapeHtml(status||'—')+'</span></td><td>'+escapeHtml(summary)+'</td><td>'+escapeHtml(comment)+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+      }).join('');
+      setMessage('resultBatchesMessage', rows.length + ' batch(es).', false);
+    } catch (e) { console.error(e); body.innerHTML = '<tr><td colspan="7" class="message error">Could not load batches.</td></tr>'; setMessage('resultBatchesMessage', e.message || 'Could not load batches.', true); }
+  }
+
+  async function adminReviewBatch(batchId, decision) {
+    var comment = '';
+    if (decision === 'return') {
+      comment = window.prompt('Reason for returning this batch (required):', '') || '';
+      if (!comment.trim()) { showToast('Return reason is required.'); return; }
+    } else if (decision === 'publish') {
+      if (!window.confirm('Publish this approved batch? Only published results become visible to students/parents.')) return;
+    } else {
+      if (!window.confirm('Approve this batch for publication?')) return;
+    }
+    try {
+      await invokeStaffAction('admin_review_result_batch', { batch_id: batchId, decision: decision, comment: comment.trim() || undefined });
+      showToast(decision === 'publish' ? 'Batch published.' : (decision === 'approve' ? 'Batch approved.' : 'Batch returned.'));
+      await loadResultBatches();
+      await loadSubmissions();
+    } catch (e) { console.error(e); showToast(e.message || 'Could not update batch.'); }
+  }
+
+  async function loadResultSettings() {
+    try {
+      var res = await invokeStaffAction('get_result_settings', {});
+      var s = res.setting || { assessment_max: 30, examination_max: 70 };
+      if ($('settingAssessmentMax')) $('settingAssessmentMax').value = s.assessment_max;
+      if ($('settingExaminationMax')) $('settingExaminationMax').value = s.examination_max;
+      var bands = res.bands || [];
+      var body = $('resultBandsRows');
+      if (body) body.innerHTML = bands.map(function(b, idx){
+        return '<tr><td><input data-band="grade_code" data-idx="'+idx+'" value="'+escapeHtml(b.grade_code||'')+'" style="width:70px;"></td><td><input data-band="min_score" data-idx="'+idx+'" type="number" value="'+escapeHtml(String(b.min_score))+'" style="width:80px;"></td><td><input data-band="max_score" data-idx="'+idx+'" type="number" value="'+escapeHtml(String(b.max_score))+'" style="width:80px;"></td><td><input data-band="remark" data-idx="'+idx+'" value="'+escapeHtml(b.remark||'')+'" style="width:160px;"></td></tr>';
+      }).join('') || '<tr><td colspan="4" class="muted">No bands configured.</td></tr>';
+      window.__resultBands = bands;
+    } catch (e) { console.error(e); setMessage('resultSettingsMessage', e.message || 'Could not load result settings.', true); }
+  }
+
+  async function saveResultSettings() {
+    var assessmentMax = Number(($('settingAssessmentMax')||{}).value);
+    var examinationMax = Number(($('settingExaminationMax')||{}).value);
+    var bands = [];
+    var rows = document.querySelectorAll('#resultBandsRows tr');
+    rows.forEach(function(row){
+      var g = row.querySelector('[data-band="grade_code"]');
+      if (!g) return;
+      var idx = g.getAttribute('data-idx');
+      bands.push({
+        grade_code: (row.querySelector('[data-band="grade_code"][data-idx="'+idx+'"]')||{}).value || '',
+        min_score: Number((row.querySelector('[data-band="min_score"][data-idx="'+idx+'"]')||{}).value),
+        max_score: Number((row.querySelector('[data-band="max_score"][data-idx="'+idx+'"]')||{}).value),
+        remark: (row.querySelector('[data-band="remark"][data-idx="'+idx+'"]')||{}).value || ''
+      });
+    });
+    setMessage('resultSettingsMessage','Saving settings…',false);
+    try {
+      await invokeStaffAction('save_result_settings', { assessment_max: assessmentMax, examination_max: examinationMax, bands: bands });
+      setMessage('resultSettingsMessage','Result settings saved. New calculations will use these settings.',false);
+      await loadResultSettings();
+    } catch (e) { console.error(e); setMessage('resultSettingsMessage', e.message || 'Could not save settings.', true); }
   }
 
   async function loadSubmissions() {

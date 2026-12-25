@@ -659,6 +659,59 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ ok: true, ...out }, 200, headers);
   }
 
+  if (action === "list_result_batches") {
+    const { data, error } = await adminClient.from("result_upload_batches").select("id,teacher_user_id,department,class_name,subject,term_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at").eq("department", dept).in("status", ["Submitted to HOD","Returned by HOD","HOD Approved","Returned by Administrator","Admin Approved","Published","Draft"]).order("created_at",{ascending:false}).limit(100);
+    if (error) return jsonResponse({ error: "Could not load result batches." }, 500, headers);
+    return jsonResponse({ batches: data || [] }, 200, headers);
+  }
+
+  if (action === "review_result_batch") {
+    const batchId = String(body.batch_id || "").trim();
+    const decision = String(body.decision || "").trim(); // approve | return
+    const comment = String(body.comment || "").trim() || null;
+    if (!isUuid(batchId) || !["approve","return"].includes(decision)) return jsonResponse({ error: "batch_id and a valid decision are required." }, 400, headers);
+    if (decision === "return" && !comment) return jsonResponse({ error: "A reason/comment is required when returning a batch." }, 400, headers);
+    const { data: batch } = await adminClient.from("result_upload_batches").select("*").eq("id", batchId).eq("department", dept).maybeSingle();
+    if (!batch) return jsonResponse({ error: "Batch not found." }, 404, headers);
+    if (!inDeptClass(batch.class_name, await getDeptAssignments())) return jsonResponse({ error: "You are not allowed to access this class/department." }, 403, headers);
+    if (!["Submitted to HOD","Returned by Administrator","Draft"].includes(String(batch.status))) return jsonResponse({ error: `This batch is ${batch.status} and cannot be reviewed now.` }, 409, headers);
+    const now = new Date().toISOString();
+    if (decision === "approve") {
+      const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
+      const ids = (profs||[]).map((p:any)=>p.user_id); await ensureTermsForStudents(batch.term_name, ids);
+      const { data: tRows } = ids.length ? await adminClient.from("academic_terms").select("id").in("user_id", ids).eq("name", batch.term_name) : { data: [] as any[] };
+      const termIds = (tRows||[]).map((t:any)=>t.id);
+      if (termIds.length) {
+        const { data: affected } = await adminClient.from("student_grades").select("id").in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["submitted","draft","rejected","under_review"]);
+        await adminClient.from("student_grades").update({ status: "approved", hod_approved_at: now, hod_approved_by: user.id, reviewed_at: now, reviewed_by: user.id, review_comment: comment, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["submitted","draft","rejected","under_review"]);
+        // best-effort audit
+        try { await adminClient.from("result_audit_logs").insert({ actor_user_id: user.id, actor_role: "hod", action: "hod_approved_batch", entity_type: "result_upload_batch", entity_id: batchId, details: { affected: (affected||[]).length, subject: batch.subject, class_name: batch.class_name, term_name: batch.term_name } }); } catch {}
+      }
+      await adminClient.from("result_upload_batches").update({ status: "HOD Approved", hod_reviewed_at: now, hod_reviewed_by: user.id, hod_comment: comment, updated_at: now }).eq("id", batchId);
+      // keep result_submissions in sync for admin approvals page
+      const { data: profs2 } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
+      const ids2 = (profs2||[]).map((p:any)=>p.user_id); const { data: t2 } = ids2.length ? await adminClient.from("academic_terms").select("id,user_id").in("user_id", ids2).eq("name", batch.term_name) : { data: [] as any[] };
+      const termIds2 = (t2||[]).map((t:any)=>t.id); const termByUser:any = {}; (t2||[]).forEach((t:any)=>{ termByUser[t.user_id]=t.id; });
+      const { data: grades } = termIds2.length ? await adminClient.from("student_grades").select("id,user_id,assessment_score,examination_score,score,grade_code,status").in("term_id", termIds2).eq("subject", batch.subject).eq("upload_batch_id", batchId) : { data: [] as any[] };
+      if ((grades||[]).length) {
+        const { data: sub } = await adminClient.from("result_submissions").upsert({ department: dept, department_id: hodDeptId, class_name: batch.class_name, subject: batch.subject, term_name: batch.term_name, submitted_by: batch.teacher_user_id, status: "approved", reviewed_by: user.id, reviewed_at: now, admin_note: comment, updated_at: now }, { onConflict: "class_name,subject,term_name" }).select("id").single();
+        if (sub?.id) {
+          const items = (grades||[]).map((g:any)=>({ submission_id: sub.id, grade_id: g.id, user_id: g.user_id, term_id: termByUser[g.user_id], assessment_score: g.assessment_score, examination_score: g.examination_score, score: g.score, grade_code: g.grade_code, status: "approved" }));
+          await adminClient.from("result_submission_items").upsert(items, { onConflict: "submission_id,grade_id" });
+        }
+      }
+    } else {
+      const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
+      const ids = (profs||[]).map((p:any)=>p.user_id); await ensureTermsForStudents(batch.term_name, ids);
+      const { data: tRows } = ids.length ? await adminClient.from("academic_terms").select("id").in("user_id", ids).eq("name", batch.term_name) : { data: [] as any[] };
+      const termIds = (tRows||[]).map((t:any)=>t.id);
+      if (termIds.length) await adminClient.from("student_grades").update({ status: "rejected", reviewed_at: now, reviewed_by: user.id, review_comment: comment, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).in("status", ["submitted","under_review","approved","draft"]).eq("upload_batch_id", batchId);
+      await adminClient.from("result_upload_batches").update({ status: "Returned by HOD", hod_reviewed_at: now, hod_reviewed_by: user.id, hod_comment: comment, updated_at: now }).eq("id", batchId);
+    }
+    if (batch.teacher_user_id) await notify({ recipient_role: "teacher", recipient_user_id: batch.teacher_user_id, recipient_department: dept, event_type: decision === "approve" ? "result_batch_approved" : "result_batch_returned", title: decision === "approve" ? "Result batch approved by HOD" : "Result batch returned by HOD", body: `${batch.subject} (${batch.class_name}, ${batch.term_name}) was ${decision === "approve" ? "approved" : "returned"} by HOD.${comment ? " Comment: " + comment : ""}`, link_view: "scores", related_entity_type: "result_upload_batches", related_entity_id: batchId });
+    return jsonResponse({ ok: true, status: decision === "approve" ? "HOD Approved" : "Returned by HOD" }, 200, headers);
+  }
+
   if (action === "submit_results_to_admin") {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();

@@ -35,3 +35,13 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 - **Database changes:** additive numbered SQL files in `supabase/migrations/` (never destroy existing tables or records).
 - **Edge Functions:** `admissions-admin`, `hod-admin`, `teachers-admin`, `parents-admin`, `recycle-bin`.
 - **Golden rules:** student accounts are created by HODs (directly or via requests approved by Admin), not by Admin directly; only administrators publish results; only published results are visible to students and parents; students belong to one department/programme class with no A/B/C divisions; no parent self-registration; passwords are hashed by Supabase Auth and shown in a private one-time notice (the Admin can reopen the same student password from the encrypted copy until the student changes it).
+
+
+## Excel result workflow
+
+- Teachers download an official `.xlsx` template per assigned class/subject/term (prefilled roster; Student ID/Name locked) and upload completed files.
+- Template columns: `Student ID, Student Name, Class Score, Examination Score, Examination Status, Total Score, Grade`.
+- `Examination Status`: `Present`, `Absent`, `Excused`, `Pending`. Present requires exam score (`0` allowed). Non-present statuses must leave exam score empty and do not get fabricated totals/grades.
+- Uploads are fully validated before import (file/template/assignment/roster/duplicate/range/status/locked-row checks). Invalid files return row/student errors and no partial import.
+- Workflow states include Draft, Submitted to HOD, Returned by HOD, HOD Approved, Returned by Administrator, Admin Approved, Published. Only Admin publishes; only published results are visible to students/parents.
+- Assessment weighting and grade bands are admin-configurable in DB (`result_settings`, `result_grade_bands`).

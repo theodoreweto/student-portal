@@ -1772,6 +1772,73 @@ Deno.serve(async (request: Request) => {
       return map;
     }
 
+    if (body.action === "get_result_settings") {
+      const { data: setting } = await adminClient.from("result_settings").select("id,name,assessment_max,examination_max,is_active").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const bands = setting?.id ? (await adminClient.from("result_grade_bands").select("grade_code,min_score,max_score,remark,sort_order").eq("setting_id", setting.id).order("min_score", { ascending: false })).data || [] : [];
+      return jsonResponse({ setting: setting || { assessment_max: 30, examination_max: 70 }, bands }, 200, headers);
+    }
+
+    if (body.action === "save_result_settings") {
+      const assessmentMax = Number(body.assessment_max);
+      const examinationMax = Number(body.examination_max);
+      const bands = Array.isArray(body.bands) ? body.bands : [];
+      if (!Number.isFinite(assessmentMax) || !Number.isFinite(examinationMax) || assessmentMax < 0 || examinationMax <= 0 || (assessmentMax + examinationMax) !== 100) {
+        return jsonResponse({ error: "Assessment and examination weights must total 100." }, 400, headers);
+      }
+      if (!bands.length) return jsonResponse({ error: "At least one grade band is required." }, 400, headers);
+      const cleaned = bands.map((b: any, i: number) => ({ grade_code: String(b.grade_code||'').trim(), min_score: Number(b.min_score), max_score: Number(b.max_score), remark: String(b.remark||'').trim()||null, sort_order: i+1 }));
+      for (const b of cleaned) {
+        if (!b.grade_code) return jsonResponse({ error: "Each grade band needs a grade code." }, 400, headers);
+        if (!Number.isFinite(b.min_score) || !Number.isFinite(b.max_score) || b.min_score < 0 || b.max_score > 100 || b.min_score > b.max_score) return jsonResponse({ error: `Invalid score range for ${b.grade_code}.` }, 400, headers);
+      }
+      await adminClient.from("result_settings").update({ is_active: false, updated_at: new Date().toISOString() }).eq("is_active", true);
+      const { data: created, error: cErr } = await adminClient.from("result_settings").insert({ name: String(body.name||'Default ATI Result Policy'), assessment_max: assessmentMax, examination_max: examinationMax, is_active: true, created_by: user.id, updated_at: new Date().toISOString() }).select("id,name,assessment_max,examination_max,is_active").single();
+      if (cErr || !created) return jsonResponse({ error: "Could not save result settings." }, 500, headers);
+      const { error: bErr } = await adminClient.from("result_grade_bands").insert(cleaned.map((b: any) => ({ ...b, setting_id: created.id })));
+      if (bErr) return jsonResponse({ error: "Could not save grade bands." }, 500, headers);
+      return jsonResponse({ ok: true, setting: created, bands: cleaned }, 200, headers);
+    }
+
+    if (body.action === "list_result_batches") {
+      const statusFilter = String(body.status || "").trim();
+      let q = adminClient.from("result_upload_batches").select("id,teacher_user_id,department,class_name,subject,term_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at,hod_reviewed_at").order("created_at", { ascending: false }).limit(150);
+      if (statusFilter) q = q.eq("status", statusFilter);
+      const { data, error } = await q;
+      if (error) return jsonResponse({ error: "Could not load result batches." }, 500, headers);
+      return jsonResponse({ batches: data || [] }, 200, headers);
+    }
+
+    if (body.action === "admin_review_result_batch") {
+      const batchId = String(body.batch_id || "").trim();
+      const decision = String(body.decision || "").trim(); // approve | return | publish
+      const comment = String(body.comment || "").trim() || null;
+      if (!isUuid(batchId) || !["approve","return","publish"].includes(decision)) return jsonResponse({ error: "batch_id and a valid decision are required." }, 400, headers);
+      if (decision === "return" && !comment) return jsonResponse({ error: "A reason/comment is required when returning a batch." }, 400, headers);
+      const { data: batch } = await adminClient.from("result_upload_batches").select("*").eq("id", batchId).maybeSingle();
+      if (!batch) return jsonResponse({ error: "Batch not found." }, 404, headers);
+      const now = new Date().toISOString();
+      const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
+      const ids = (profs||[]).map((p:any)=>p.user_id);
+      await ensureTermsForStudents(batch.term_name, ids);
+      const { data: tRows } = ids.length ? await adminClient.from("academic_terms").select("id").in("user_id", ids).eq("name", batch.term_name) : { data: [] as any[] };
+      const termIds = (tRows||[]).map((t:any)=>t.id);
+      if (decision === "approve") {
+        if (!["HOD Approved","Admin Approved","Returned by Administrator"].includes(String(batch.status))) return jsonResponse({ error: `This batch is ${batch.status} and cannot be approved now.` }, 409, headers);
+        if (termIds.length) await adminClient.from("student_grades").update({ status: "approved", admin_approved_at: now, admin_approved_by: user.id, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["approved","submitted","under_review"]);
+        await adminClient.from("result_upload_batches").update({ status: "Admin Approved", admin_reviewed_at: now, admin_reviewed_by: user.id, admin_comment: comment, updated_at: now }).eq("id", batchId);
+      } else if (decision === "publish") {
+        if (!["Admin Approved","HOD Approved","Published"].includes(String(batch.status))) return jsonResponse({ error: `This batch is ${batch.status} and cannot be published now.` }, 409, headers);
+        if (termIds.length) await adminClient.from("student_grades").update({ status: "published", is_published: true, published_at: now, published_by: user.id, admin_approved_at: now, admin_approved_by: user.id, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["approved","published"]);
+        await adminClient.from("result_upload_batches").update({ status: "Published", published_at: now, published_by: user.id, admin_reviewed_at: now, admin_reviewed_by: user.id, admin_comment: comment, updated_at: now }).eq("id", batchId);
+      } else {
+        if (["Published"].includes(String(batch.status))) return jsonResponse({ error: "Published batches cannot be returned by upload overwrite; use correction workflow." }, 409, headers);
+        if (termIds.length) await adminClient.from("student_grades").update({ status: "rejected", is_published: false, review_comment: comment, reviewed_at: now, reviewed_by: user.id, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).neq("status", "published");
+        await adminClient.from("result_upload_batches").update({ status: "Returned by Administrator", admin_reviewed_at: now, admin_reviewed_by: user.id, admin_comment: comment, updated_at: now }).eq("id", batchId);
+      }
+      try { await adminClient.from("result_audit_logs").insert({ actor_user_id: user.id, actor_role: "admin", action: `admin_${decision}_batch`, entity_type: "result_upload_batch", entity_id: batchId, details: { comment, status: batch.status, class_name: batch.class_name, subject: batch.subject, term_name: batch.term_name } }); } catch {}
+      return jsonResponse({ ok: true }, 200, headers);
+    }
+
     if (body.action === "list_result_submissions") {
       let q = adminClient.from("result_submissions")
         .select("id, submitted_by, hod_department, department_id, class_name, subject, term_name, academic_year, grade_count, status, review_comment, reviewed_at, published_at, created_at, updated_at")

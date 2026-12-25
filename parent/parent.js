@@ -140,7 +140,9 @@
           '<span class="status-chip published">Published</span></div>' +
           '<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Class score (30)</th><th>Exam score (70)</th><th>Total (100)</th><th>Grade</th><th>Remark</th></tr></thead><tbody>' +
           rows.map(function(r){
-            return '<tr><td>'+escapeHtml(r.subject||'')+'</td><td>'+escapeHtml(r.assessment_score == null ? '—' : r.assessment_score)+'</td><td>'+escapeHtml(r.examination_score == null ? '—' : r.examination_score)+'</td><td>'+(r.score==null?'—':escapeHtml(String(r.score)))+'</td><td>'+(r.grade_code?'<span class="grade-pill">'+escapeHtml(r.grade_code)+'</span>':'—')+'</td><td>'+escapeHtml(r.remark||'—')+'</td></tr>';
+            var examStatus = r.examination_status || 'Present';
+            var present = examStatus === 'Present';
+            return '<tr><td>'+escapeHtml(r.subject||'')+'</td><td>'+escapeHtml(r.assessment_score == null ? '—' : r.assessment_score)+'</td><td>'+escapeHtml(!present ? '—' : (r.examination_score == null ? '—' : r.examination_score))+'</td><td>'+escapeHtml(!present ? examStatus : (r.score==null?'—':String(r.score)))+'</td><td>'+(present ? (r.grade_code?'<span class="grade-pill">'+escapeHtml(r.grade_code)+'</span>':'—') : escapeHtml(examStatus))+'</td><td>'+escapeHtml(!present ? examStatus : (r.remark||'—'))+'</td></tr>';
           }).join('') + '</tbody></table></div></div>';
       }).join('');
     } catch (e) {
@@ -242,3 +244,15 @@
     restoreSession();
   });
 })();
+
+
+document.addEventListener('click', function(e){
+  var btn = e.target && e.target.closest ? e.target.closest('[data-print-slip]') : null;
+  if (!btn) return;
+  var card = btn.closest('.card');
+  if (!card) return window.print();
+  var w = window.open('', '_blank');
+  if (!w) return window.print();
+  w.document.write('<html><head><title>ATI Result Slip</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#1f1633;} table{width:100%;border-collapse:collapse;} th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:13px;} h2,h3,p{margin:0 0 8px;} .muted{color:#555;}</style></head><body>'+card.innerHTML+'</body></html>');
+  w.document.close(); w.focus(); w.print();
+});

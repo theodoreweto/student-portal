@@ -248,14 +248,27 @@
   }
 
   function statusBadge(status) {
-    var map = { draft:['Draft','#6b7280'], submitted:['Submitted','#2563eb'], under_review:['Under review','#d97706'], rejected:['Rejected','#dc2626'], approved:['Approved','#059669'], published:['Published','#0f766e'] };
-    var s = map[status] || map.draft;
+    var raw = String(status||'draft');
+    var key = raw.toLowerCase().replace(/ /g,'_');
+    var map = { draft:['Draft','#6b7280'], submitted:['Submitted','#2563eb'], under_review:['Under review','#d97706'], rejected:['Rejected','#dc2626'], approved:['Approved','#059669'], published:['Published','#0f766e'], submitted_to_hod:['Submitted to HOD','#2563eb'], returned_by_hod:['Returned by HOD','#dc2626'], hod_approved:['HOD Approved','#059669'], returned_by_administrator:['Returned by Admin','#dc2626'], admin_approved:['Admin Approved','#7c3aed'], failed_validation:['Failed Validation','#b91c1c'] };
+    var s = map[key] || [raw, '#6b7280'];
     return '<span style="display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:'+s[1]+'1a;color:'+s[1]+';">'+s[0]+'</span>';
   }
 
+  var selectedUploadFile = null;
+  var lastUploadValidation = null;
+  function readFileAsBase64(file){return new Promise(function(resolve,reject){var r=new FileReader();r.onerror=function(){reject(new Error('Could not read the selected file.'));};r.onload=function(){var x=String(r.result||'');resolve(x.indexOf(',')>=0?x.split(',').pop():x);};r.readAsDataURL(file);});}
+  function downloadBase64File(base64,fileName,contentType){var bin=atob(base64);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);var blob=new Blob([bytes],{type:contentType||'application/octet-stream'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=fileName||'download.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
+  function currentScoreContext(){return {class_name:($('scoreClass')||{}).value||'',subject:($('scoreSubject')||{}).value||'',term_name:($('scoreTerm')||{}).value||'',academic_year:($('scoreYear')||{}).value||''};}
+  function renderUploadPreview(result,fileName){var card=$('uploadPreviewCard'); if(!card) return; card.style.display='block'; var ok=!!(result&&result.ok); $('uploadPreviewStatus').textContent=ok?'Valid':'Has errors'; $('uploadPreviewStatus').className='status '+(ok?'status-approved':'status-rejected'); $('uploadPreviewMeta').textContent=(fileName||'Workbook') + ((result&&result.summary) ? (' · '+(result.summary.total_students||0)+' student(s)') : ''); var s=(result&&result.summary)||{}; $('uploadPreviewSummary').textContent=(result&&result.summary) ? ('Valid rows: '+(s.valid_rows||0)+'/'+(s.total_students||0)+'. Present: '+(s.present_count||0)+', Absent: '+(s.absent_count||0)+', Excused: '+(s.excused_count||0)+', Pending: '+(s.pending_count||0)+'. Max scores: CA '+(s.assessment_max==null?'-':s.assessment_max)+' / Exam '+(s.examination_max==null?'-':s.examination_max)+'.') : 'No validation result yet.'; var errs=(result&&Array.isArray(result.errors))?result.errors:[]; $('uploadPreviewErrors').innerHTML = !errs.length ? (ok?'<p class="muted" style="margin:0;color:#166534;">No errors found. You can save draft or submit to HOD.</p>':'') : '<div style="color:#991b1b;"><strong>'+errs.length+' error(s) found. No data was imported.</strong><ul style="margin:6px 0 0 18px;">'+errs.slice(0,30).map(function(e){return '<li><strong>'+(e.row?('Row '+e.row):'File')+(e.student_id?(' ('+escapeHtml(e.student_id)+')'):'')+':</strong> '+escapeHtml(e.message||'Invalid value.')+'</li>';}).join('')+'</ul>'+(errs.length>30?'<p class="muted" style="margin-top:6px;">Showing first 30 errors.</p>':'')+'</div>'; }
+  async function downloadTemplate(){ var ctx=currentScoreContext(); if(!ctx.class_name||!ctx.subject||!ctx.term_name){ setMsg('scoresMessage','Select class, subject, and term before downloading the template.',true); return; } setMsg('scoresMessage','Preparing Excel template…',false); try { var result=await invoke('download_result_template',ctx); downloadBase64File(result.file_base64,result.file_name,result.content_type); setMsg('scoresMessage','Template downloaded for '+ctx.class_name+' · '+ctx.subject+' · '+ctx.term_name+'. Fill it offline, then upload for validation.',false); } catch(e){ setMsg('scoresMessage',e.message||'Could not download template.',true); } }
+  async function validateSelectedUpload(){ var ctx=currentScoreContext(); if(!ctx.class_name||!ctx.subject||!ctx.term_name){ setMsg('scoresMessage','Select class, subject, and term before validating an upload.',true); return null; } var file=selectedUploadFile || (($('uploadResultFile')||{}).files||[])[0]; if(!file){ setMsg('scoresMessage','Choose an .xlsx file to validate.',true); return null; } setMsg('scoresMessage','Validating workbook. No data will be imported until validation passes…',false); try { var file_base64=await readFileAsBase64(file); var result=await invoke('validate_result_upload',Object.assign({},ctx,{file_name:file.name,file_base64:file_base64})); lastUploadValidation=Object.assign({},result,{file_name:file.name,file_base64:file_base64,ctx:ctx}); renderUploadPreview(result,file.name); setMsg('scoresMessage', result.ok?'Validation passed. You can save draft or submit to HOD.':'Validation failed. Fix the listed issues and upload again. No data was imported.', !result.ok); loadUploadHistory().catch(function(){}); return lastUploadValidation; } catch(e){ lastUploadValidation=null; renderUploadPreview({ok:false,errors:[{row:null,message:e.message||'Validation failed.'}],summary:null},file.name); setMsg('scoresMessage',e.message||'Could not validate workbook.',true); return null; } }
+  async function saveOrSubmitUpload(submit){ var ctx=currentScoreContext(); if(!ctx.class_name||!ctx.subject||!ctx.term_name){ setMsg('scoresMessage','Select class, subject, and term first.',true); return; } var file=selectedUploadFile || (($('uploadResultFile')||{}).files||[])[0]; if(!file){ setMsg('scoresMessage','Choose an .xlsx file first.',true); return; } if(!lastUploadValidation || lastUploadValidation.file_name !== file.name || !lastUploadValidation.ok){ var v=await validateSelectedUpload(); if(!v||!v.ok) return; } if(submit && !confirm('Submit this validated workbook to the HOD? Locked/approved rows cannot be overwritten by upload.')) return; setMsg('scoresMessage', submit ? 'Submitting validated workbook to HOD…' : 'Saving validated workbook as draft…', false); try { var file_base64 = (lastUploadValidation&&lastUploadValidation.file_base64) || await readFileAsBase64(file); var result = await invoke(submit ? 'submit_result_upload' : 'save_result_upload_draft', Object.assign({},ctx,{file_name:file.name,file_base64:file_base64})); setMsg('scoresMessage', submit ? ('Workbook submitted to HOD ('+(result.saved||0)+' row(s)).') : ('Workbook draft saved ('+(result.saved||0)+' row(s)).'), false); await loadScores(); await loadUploadHistory(); } catch(e){ setMsg('scoresMessage', e.message||'Could not save workbook.', true); } }
+  async function loadUploadHistory(){ var body=$('uploadHistoryRows'); if(!body) return; try { var result=await invoke('list_result_uploads',{}); var rows=Array.isArray(result.uploads)?result.uploads:[]; if(!rows.length){ body.innerHTML='<tr><td colspan="6" class="muted">No uploads yet.</td></tr>'; return; } body.innerHTML = rows.map(function(r){ var when=r.created_at?new Date(r.created_at).toLocaleString():'—'; var sum=r.summary_json||{}; var summary='Rows '+(r.valid_row_count||0)+'/'+(r.row_count||0)+(r.error_count?(', errors '+r.error_count):'')+(sum.present_count!=null?(' · P:'+(sum.present_count||0)+' A:'+(sum.absent_count||0)+' E:'+(sum.excused_count||0)+' N:'+(sum.pending_count||0)):''); var comment=r.admin_comment||r.hod_comment||'—'; return '<tr><td>'+escapeHtml(when)+'</td><td>'+escapeHtml(r.class_name||'')+' · '+escapeHtml(r.subject||'')+' · '+escapeHtml(r.term_name||'')+'</td><td>'+escapeHtml(r.file_name||'')+'</td><td>'+statusBadge(String(r.status||'Draft'))+'<div class="muted">'+escapeHtml(r.status||'')+'</div></td><td>'+escapeHtml(summary)+'</td><td>'+escapeHtml(comment)+'</td></tr>'; }).join(''); } catch(e){ body.innerHTML='<tr><td colspan="6" class="muted">Could not load upload history.</td></tr>'; } }
+
   async function loadScores() {
     var cls = $('scoreClass').value; var sub = $('scoreSubject').value; var term = $('scoreTerm').value;
-    if (!cls || !sub || !term) { $('scoresRows').innerHTML = '<tr><td colspan="7" class="muted">Select a class, subject, and term.</td></tr>'; $('saveScoresBtn').disabled = true; $('submitScoresBtn').disabled = true; return; }
+    if (!cls || !sub || !term) { $('scoresRows').innerHTML = '<tr><td colspan="8" class="muted">Select a class, subject, and term.</td></tr>'; $('saveScoresBtn').disabled = true; $('submitScoresBtn').disabled = true; return; }
     setMsg('scoresMessage', 'Loading students…', false);
     try {
       var res = await invoke('list_scores', { class_name: cls, subject: sub, term_name: term });
@@ -263,18 +276,21 @@
       var canEdit = rows.some(function(r){ return !r.status || r.status === 'draft' || r.status === 'rejected'; });
       $('saveScoresBtn').disabled = rows.length === 0;
       $('submitScoresBtn').disabled = rows.length === 0;
-      if (!rows.length) { $('scoresRows').innerHTML = '<tr><td colspan="7" class="muted">No students found for this class.</td></tr>'; setMsg('scoresMessage','',false); return; }
+      if (!rows.length) { $('scoresRows').innerHTML = '<tr><td colspan="8" class="muted">No students found for this class.</td></tr>'; setMsg('scoresMessage','',false); return; }
       $('scoresRows').innerHTML = rows.map(function (r) {
         var st = r.status || 'draft';
         var locked = !(st === 'draft' || st === 'rejected' || st === 'submitted');
         var note = r.review_comment ? '<div style="font-size:11px;color:#b45309;margin-top:4px;">HOD: '+escapeHtml(r.review_comment)+'</div>' : '';
+        var examStatus = r.examination_status || 'Present';
+        var examDisabled = locked || examStatus !== 'Present';
         return '<tr data-user-id="'+escapeHtml(r.user_id)+'" data-term-id="'+escapeHtml(r.term_id||'')+'" data-status="'+escapeHtml(st)+'">' +
           '<td>'+escapeHtml(r.full_name) + note + '</td><td>'+escapeHtml(r.student_id)+'</td>' +
           '<td><input type="number" min="0" max="30" step="0.5" class="score-in ca" value="'+(r.assessment_score==null?'':escapeHtml(String(r.assessment_score)))+'" style="width:90px" '+(locked?'disabled':'')+'></td>' +
-          '<td><input type="number" min="0" max="70" step="0.5" class="score-in ex" value="'+(r.examination_score==null?'':escapeHtml(String(r.examination_score)))+'" style="width:90px" '+(locked?'disabled':'')+'></td>' +
+          '<td><input type="number" min="0" max="70" step="0.5" class="score-in ex" value="'+(r.examination_score==null?'':escapeHtml(String(r.examination_score)))+'" style="width:90px" '+(examDisabled?'disabled':'')+'></td>' +
+          '<td><select class="exam-status" style="min-width:110px" '+(locked?'disabled':'')+'>'+['Present','Absent','Excused','Pending'].map(function(o){return '<option value="'+o+'"'+(o===examStatus?' selected':'')+'>'+o+'</option>';}).join('')+'</select></td>' +
           '<td class="total-cell">'+(r.score==null?'—':escapeHtml(String(r.score)))+'</td>' +
-          '<td>'+statusBadge(st)+'</td>' +
-          '<td><button type="button" class="button button-outline btn-sm" data-view-profile="'+escapeHtml(r.user_id)+'">View</button></td></tr>';
+          '<td class="grade-cell">'+escapeHtml(r.grade_code==null||r.grade_code===''?'—':String(r.grade_code))+'</td>' +
+          '<td>'+statusBadge(st)+' <button type="button" class="button button-outline btn-sm" data-view-profile="'+escapeHtml(r.user_id)+'" style="margin-left:6px;">View</button></td></tr>';
       }).join('');
       $('scoresRows').querySelectorAll('input').forEach(function(inp){ inp.addEventListener('input', recalcTotals); });
       $('scoresRows').querySelectorAll('[data-view-profile]').forEach(function(btn){ btn.addEventListener('click', function(){ openStudentProfile(btn.getAttribute('data-view-profile')); }); });
@@ -287,8 +303,21 @@
     $('scoresRows').querySelectorAll('tr[data-user-id]').forEach(function (tr) {
       var ca = tr.querySelector('.ca').value; var ex = tr.querySelector('.ex').value;
       var caN = ca === '' ? null : Number(ca); var exN = ex === '' ? null : Number(ex);
-      var total = (caN!=null && !isNaN(caN) && exN!=null && !isNaN(exN)) ? (caN+exN) : null;
+      var examStatus = (tr.querySelector('.exam-status') || {}).value || 'Present';
+      var total = (examStatus === 'Present' && caN!=null && !isNaN(caN) && exN!=null && !isNaN(exN)) ? (caN+exN) : null;
       tr.querySelector('.total-cell').textContent = total == null ? '—' : String(total);
+    });
+    $('scoresRows').querySelectorAll('.exam-status').forEach(function(sel){
+      sel.addEventListener('change', function(){
+        var tr = sel.closest('tr'); if(!tr) return;
+        var ex = tr.querySelector('.ex');
+        if (sel.value !== 'Present') { ex.value=''; ex.disabled = true; } else { ex.disabled = false; }
+        var ca = tr.querySelector('.ca').value;
+        var caN = ca === '' ? null : Number(ca); var exN = ex.value === '' ? null : Number(ex.value);
+        var total = (sel.value === 'Present' && caN!=null && !isNaN(caN) && exN!=null && !isNaN(exN)) ? (caN+exN) : null;
+        tr.querySelector('.total-cell').textContent = total == null ? '—' : String(total);
+        var gc = tr.querySelector('.grade-cell'); if (gc) gc.textContent = '—';
+      });
     });
   }
 
@@ -297,12 +326,15 @@
     var payload = [];
     $('scoresRows').querySelectorAll('tr[data-user-id]').forEach(function (tr) {
       var ca = tr.querySelector('.ca').value; var ex = tr.querySelector('.ex').value;
+      var examStatus = (tr.querySelector('.exam-status') || {}).value || 'Present';
+      if (examStatus !== 'Present') ex = '';
       payload.push({
         user_id: tr.getAttribute('data-user-id'),
         term_id: tr.getAttribute('data-term-id') || null,
         class_name: cls, subject: sub, term_name: term,
         assessment_score: ca === '' ? null : Number(ca),
-        examination_score: ex === '' ? null : Number(ex)
+        examination_score: ex === '' ? null : Number(ex),
+        examination_status: examStatus
       });
     });
     return { cls: cls, sub: sub, term: term, rows: payload };
@@ -312,8 +344,12 @@
     var p = collectScorePayload();
     if (!p.sub || !p.term || !p.cls || !p.rows.length) return;
     if (submitForReview) {
-      var missing = p.rows.some(function(r){ return r.assessment_score === null || isNaN(r.assessment_score) || r.examination_score === null || isNaN(r.examination_score); });
-      if (missing) { setMsg('scoresMessage', 'Fill all class and exam scores before submitting for review.', true); return; }
+      var missing = p.rows.some(function(r){
+        var caMissing = r.assessment_score === null || isNaN(r.assessment_score);
+        var exMissing = r.examination_status === 'Present' && (r.examination_score === null || isNaN(r.examination_score));
+        return caMissing || exMissing;
+      });
+      if (missing) { setMsg('scoresMessage', 'Fill all class scores and exam scores for Present students before submitting for review. Absent/Excused/Pending must not have exam scores.', true); return; }
       if (!confirm('Submit these results to the HOD for review? You can only edit again if the HOD rejects them.')) return;
     }
     var saveBtn = $('saveScoresBtn'); var submitBtn = $('submitScoresBtn');
@@ -459,6 +495,12 @@
     $('scoreTerm').addEventListener('change', loadScores);
     $('saveScoresBtn').addEventListener('click', function(){ saveScores(false); });
     var submitBtn = $('submitScoresBtn'); if (submitBtn) submitBtn.addEventListener('click', function(){ saveScores(true); });
+    var dlBtn = $('downloadTemplateBtn'); if (dlBtn) dlBtn.addEventListener('click', downloadTemplate);
+    var upFile = $('uploadResultFile'); if (upFile) upFile.addEventListener('change', function(e){ selectedUploadFile = (e.target.files||[])[0] || null; lastUploadValidation = null; if (selectedUploadFile) { setMsg('scoresMessage','File selected: '+selectedUploadFile.name+'. Click Validate file before saving or submitting.', false); if ($('uploadPreviewCard')) { renderUploadPreview({ok:false, summary:null, errors:[]}, selectedUploadFile.name); $('uploadPreviewStatus').textContent='Not validated'; $('uploadPreviewStatus').className='status'; } } });
+    var valBtn = $('validateUploadBtn'); if (valBtn) valBtn.addEventListener('click', validateSelectedUpload);
+    var saveUp = $('saveUploadDraftBtn'); if (saveUp) saveUp.addEventListener('click', function(){ saveOrSubmitUpload(false); });
+    var subUp = $('submitUploadBtn'); if (subUp) subUp.addEventListener('click', function(){ saveOrSubmitUpload(true); });
+    var refUp = $('refreshUploadsBtn'); if (refUp) refUp.addEventListener('click', loadUploadHistory);
     var closePm = $('closeProfileModal'); if (closePm) closePm.addEventListener('click', function(){ $('profileModal').style.display='none'; });
     var pm = $('profileModal'); if (pm) pm.addEventListener('click', function(e){ if (e.target === pm) pm.style.display='none'; });
     restoreSession();

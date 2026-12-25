@@ -82,6 +82,7 @@
     if (view === 'teachers') { loadClasses(); loadApprovedTeachers(); }
     if (view === 'students') loadStudentRequests();
     if (view === 'notifications') loadHodNotifications();
+    if (view === 'results') { loadBatches().catch(function(){}); }
     if (view === 'data-manager') {
       if (window.ATI_DATA_MANAGER) {
         if (!window.__atiDataManager) {
@@ -588,9 +589,12 @@
       currentResultRows = rows;
       if (!rows.length) { $('resultsRows').innerHTML = '<tr><td colspan="7" class="muted">No students/results found for this selection.</td></tr>'; setMsg('resultsMessage','No rows found.', false); return; }
       $('resultsRows').innerHTML = rows.map(function(r){
-        var total = (r.score == null ? '—' : esc(String(r.score)));
+        var examStatus = r.examination_status || 'Present';
+        var present = examStatus === 'Present';
+        var total = (!present || r.score == null) ? (present ? '—' : examStatus) : esc(String(r.score));
+        var grade = (!present || r.grade_code == null || r.grade_code === '') ? (present ? '—' : examStatus) : esc(String(r.grade_code));
         var comment = r.review_comment ? '<div class="muted" style="font-size:12px;white-space:normal;max-width:220px;">'+esc(r.review_comment)+'</div>' : '';
-        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.student_id)+'</td><td>'+esc(r.assessment_score==null?'':String(r.assessment_score))+'</td><td>'+esc(r.examination_score==null?'':String(r.examination_score))+'</td><td>'+total+'</td><td>'+statusBadge(r.status, r.is_published)+comment+'</td><td><button class="button button-outline btn-sm" data-view-student="'+esc(r.user_id)+'">View profile</button></td></tr>';
+        return '<tr><td>'+esc(r.full_name)+'</td><td>'+esc(r.student_id)+'</td><td>'+esc(r.assessment_score==null?'':String(r.assessment_score))+'</td><td>'+esc(present ? (r.examination_score==null?'':String(r.examination_score)) : '')+'</td><td>'+esc(examStatus)+'</td><td>'+total+'</td><td>'+grade+'</td><td>'+statusBadge(r.status, r.is_published)+comment+'</td><td><button class="button button-outline btn-sm" data-view-student="'+esc(r.user_id)+'">View profile</button></td></tr>';
       }).join('');
       var by = {}; rows.forEach(function(r){ var s=r.status || (r.is_published?'published':'draft'); by[s]=(by[s]||0)+1; });
       var hasSubmitted = (by.submitted||0) > 0;
@@ -640,6 +644,50 @@
       await loadResults();
       loadDashboard();
     } catch (err) { console.error(err); setMsg('resultsMessage', err.message || 'Could not submit results.', true); if (btn) btn.disabled = false; }
+  }
+
+  async function loadBatches() {
+    var body = $('batchRows'); if (!body) return;
+    setMsg('batchMessage','Loading batches…',false);
+    try {
+      var res = await invoke('list_result_batches', {});
+      var rows = res.batches || [];
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="muted">No Excel upload batches found.</td></tr>'; setMsg('batchMessage','',false); return; }
+      body.innerHTML = rows.map(function(b){
+        var when = b.submitted_to_hod_at || b.created_at || b.updated_at;
+        var sum = b.summary_json || {};
+        var summary = 'Rows '+(b.valid_row_count||0)+'/'+(b.row_count||0)+(b.error_count?(', errors '+b.error_count):'') + (sum.present_count!=null ? (' · P:'+(sum.present_count||0)+' A:'+(sum.absent_count||0)+' E:'+(sum.excused_count||0)+' N:'+(sum.pending_count||0)) : '');
+        var comment = b.admin_comment || b.hod_comment || '—';
+        var canReview = ['Submitted to HOD','Returned by Administrator','Draft'].indexOf(String(b.status||'')) !== -1;
+        var actions = canReview
+          ? '<button class="button button-outline btn-sm" data-batch-approve="'+esc(b.id)+'">Approve</button> <button class="button button-outline btn-sm" data-batch-return="'+esc(b.id)+'">Return</button>'
+          : '<span class="muted">No action</span>';
+        return '<tr><td>'+esc(when?new Date(when).toLocaleString():'—')+'</td><td>'+esc((b.class_name||'')+' / '+(b.subject||'')+' / '+(b.term_name||''))+'<div class="muted" style="font-size:12px;">'+esc(b.department||'')+'</div></td><td>'+esc(b.file_name||'—')+'</td><td>'+statusBadge(String(b.status||'').toLowerCase().replace(/ /g,'_'), false)+'<div class="muted" style="font-size:12px;">'+esc(b.status||'')+'</div></td><td>'+esc(summary)+'</td><td>'+esc(comment)+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+      }).join('');
+      setMsg('batchMessage', rows.length + ' batch(es).', false);
+    } catch (e) {
+      console.error(e); body.innerHTML = '<tr><td colspan="7" class="muted">Could not load batches.</td></tr>'; setMsg('batchMessage', e.message || 'Could not load batches.', true);
+    }
+  }
+
+  async function reviewBatch(batchId, decision) {
+    var comment = '';
+    if (decision === 'return') {
+      comment = window.prompt('Reason for returning this batch to the teacher (required):', '') || '';
+      comment = comment.trim();
+      if (!comment) { setMsg('batchMessage','A reason is required when returning a batch.', true); return; }
+    } else {
+      if (!window.confirm('Approve this batch and forward it for administrator approval?')) return;
+      comment = ($('reviewComment') && $('reviewComment').value || '').trim();
+    }
+    setMsg('batchMessage', decision === 'approve' ? 'Approving batch…' : 'Returning batch…', false);
+    try {
+      await invoke('review_result_batch', { batch_id: batchId, decision: decision, comment: comment || undefined });
+      toast(decision === 'approve' ? 'Batch approved.' : 'Batch returned.');
+      await loadBatches();
+      await loadDashboard();
+      if ($('resClass')?.value && $('resSubject')?.value && $('resTerm')?.value) loadResults();
+    } catch (e) { console.error(e); setMsg('batchMessage', e.message || 'Could not review batch.', true); }
   }
 
   async function loadHodNotifications() {

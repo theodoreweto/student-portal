@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612251100">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612251100">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612251100">
+  <link rel="stylesheet" href="staff.css?v=202612252145">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612252145">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612252145">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612251100" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612251100" defer></script>
-  <script src="staff.js?v=202612251100" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612252145" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612252145" defer></script>
+  <script src="staff.js?v=202612252145" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -210,6 +210,23 @@
         <!-- HOD RESULT SUBMISSIONS (shared renderer for all result views) -->
         <section class="admin-view" id="adminViewHodSubmissions" data-admin-view="hod-submissions" hidden>
           <div data-submissions-view="hod-submissions"></div>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-heading"><div><h2>Excel upload batches</h2><p class="muted">Teacher Excel uploads reviewed by HOD. Admin can approve, return with reason, or publish approved batches.</p></div><button id="refreshResultBatchesBtn" class="button button-outline btn-sm" type="button">Refresh batches</button></div>
+            <p id="resultBatchesMessage" class="message" role="status"></p>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Department / Class / Subject / Term</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th><th>Action</th></tr></thead><tbody id="resultBatchesRows"><tr><td colspan="7" class="muted">No batches loaded.</td></tr></tbody></table></div>
+          </section>
+
+          <section class="card" style="margin-top:14px;">
+            <div class="card-heading"><div><h2>Result settings</h2><p class="muted">Configure CA/Exam weighting and grade bands used for Excel/manual result calculations.</p></div><button id="saveResultSettingsBtn" class="button button-primary btn-sm" type="button">Save settings</button></div>
+            <p id="resultSettingsMessage" class="message" role="status"></p>
+            <div class="form-grid" style="max-width:520px;">
+              <label>Assessment (CA) max<input id="settingAssessmentMax" type="number" min="0" max="100" step="1"></label>
+              <label>Examination max<input id="settingExaminationMax" type="number" min="0" max="100" step="1"></label>
+            </div>
+            <div class="table-wrap" style="margin-top:10px;"><table class="data-table"><thead><tr><th>Grade</th><th>Min</th><th>Max</th><th>Remark</th></tr></thead><tbody id="resultBandsRows"></tbody></table></div>
+            <p class="muted" style="margin-top:8px;font-size:12px;">Default seeded: CA 30 + Exam 70. Weights must total 100. Existing records remain unchanged; new calculations use active settings.</p>
+          </section>
         </section>
         <section class="admin-view" id="adminViewPendingResults" data-admin-view="pending-results" hidden>
           <div data-submissions-view="pending-results"></div>

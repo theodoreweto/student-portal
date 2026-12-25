@@ -73,6 +73,14 @@ flowchart TD
 - `remove_teacher_assignment` (HOD) and `end_teacher_assignment` (Admin) set `is_active = false` and `ended_at = now()` instead of deleting history.
 - HOD-initiated teacher requests (`teacher_account_requests`) are approved by Admin with an administrator-supplied password via `approve_teacher_request`, which also creates the Auth user and an assignment.
 
+## 5. Excel result upload (teacher) + review/publish
+
+- Teacher selects assigned class/subject/academic year/term and downloads the generated `.xlsx` template (`teachers-admin` `download_result_template`). Template is prefilled from `student_profiles` (including full class, including >80 students) and includes locked Student ID/Name, Exam Status dropdown (Present/Absent/Excused/Pending), and Total/Grade formula columns.
+- Teacher uploads completed `.xlsx` (`validate_result_upload` / `save_result_upload_draft` / `submit_result_upload`). Backend validates full file before import: `.xlsx`/size/safety, template context match, assignment authorization, roster match (no missing/added/duplicate IDs), score ranges from active `result_settings`, Present exam-score rule, non-present exam score must be empty, locked-row protection. Errors are returned per row/student; no partial import.
+- Draft/submit creates/updates `result_upload_batches` and upserts `student_grades` with `examination_status`, `grade_code`, `source=excel_upload`, `upload_batch_id`; audit logs are written to `result_audit_logs`.
+- HOD reviews batches (`hod-admin` `list_result_batches`/`review_result_batch`), returns with reason or approves (forwards to admin). Admin reviews (`admissions-admin` `list_result_batches`/`admin_review_result_batch`), returns/approves/publishes. Only admin publish sets published visibility.
+- Student/parent endpoints render only published rows; non-present statuses show status (no fabricated total/grade). Result slip can be printed/downloaded from portals.
+
 ## 5. Results workflow: marks → publication → student & parent visibility
 
 This is the central academic workflow. **Only administrators publish.** Teachers cannot publish; HODs cannot publish; administrators cannot enter or edit scores.

@@ -106,31 +106,55 @@ Deno.serve(async (request: Request) => {
       if (!student) return jsonResponse({ error: "You do not have access to this student." }, 403, headers);
 
       // PUBLISHED ONLY.
-      const { data: grades, error } = await adminClient
-        .from("student_grades")
-        .select("id, term_id, subject, assessment_score, examination_score, score, grade_code, remark, is_published, published_at, status")
-        .eq("user_id", studentUserId)
-        .eq("is_published", true)
-        .order("subject", { ascending: true });
-      if (error) { console.error(error.message); return jsonResponse({ error: "Could not load results." }, 500, headers); }
+      let grades: any[] = [];
+      let gErr: any = null;
+      {
+        const r = await adminClient
+          .from("student_grades")
+          .select("id, term_id, subject, assessment_score, examination_score, score, grade_code, remark, examination_status, is_published, published_at, status")
+          .eq("user_id", studentUserId)
+          .eq("is_published", true)
+          .order("subject", { ascending: true });
+        grades = r.data || []; gErr = r.error;
+        if (gErr && /remark|examination_status|column/i.test(String(gErr.message || ""))) {
+          const r2 = await adminClient
+            .from("student_grades")
+            .select("id, term_id, subject, assessment_score, examination_score, score, grade_code, is_published, published_at, status")
+            .eq("user_id", studentUserId)
+            .eq("is_published", true)
+            .order("subject", { ascending: true });
+          grades = r2.data || []; gErr = r2.error;
+        }
+      }
+      if (gErr) { console.error(gErr.message); return jsonResponse({ error: "Could not load results." }, 500, headers); }
 
       const termIds = [...new Set((grades || []).map((g: any) => g.term_id).filter(Boolean))];
       let terms: any[] = [];
       if (termIds.length) {
-        const { data: termRows } = await adminClient
-          .from("academic_terms")
-          .select("id, name, starts_on, ends_on")
-          .in("id", termIds);
-        terms = termRows || [];
+        let tRes = await adminClient.from("academic_terms").select("id, name, starts_on, ends_on").in("id", termIds);
+        if (tRes.error && /starts_on|ends_on|column/i.test(String(tRes.error.message || ""))) {
+          tRes = await adminClient.from("academic_terms").select("id, name").in("id", termIds);
+        }
+        terms = tRes.data || [];
       }
       const termById: Record<string, any> = {};
       for (const t of terms) termById[t.id] = t;
-      const rows = (grades || []).map((g: any) => ({
-        ...g,
-        term_name: termById[g.term_id]?.name || "Term",
-        term_starts_on: termById[g.term_id]?.starts_on || null,
-        term_ends_on: termById[g.term_id]?.ends_on || null,
-      }));
+      const rows = (grades || []).map((g: any) => {
+        const examStatus = String(g.examination_status || "Present");
+        const present = examStatus === "Present";
+        return {
+          ...g,
+          examination_status: examStatus,
+          assessment_score: g.assessment_score ?? null,
+          examination_score: present ? (g.examination_score ?? null) : null,
+          score: present ? (g.score ?? null) : null,
+          grade_code: present ? (g.grade_code ?? null) : null,
+          remark: g.remark ?? null,
+          term_name: termById[g.term_id]?.name || "Term",
+          term_starts_on: termById[g.term_id]?.starts_on || null,
+          term_ends_on: termById[g.term_id]?.ends_on || null,
+        };
+      });
 
       // Group by term
       const byTerm: Record<string, any> = {};
@@ -139,7 +163,7 @@ Deno.serve(async (request: Request) => {
         if (!byTerm[key]) byTerm[key] = { term_id: r.term_id, term_name: r.term_name, term_starts_on: r.term_starts_on, term_ends_on: r.term_ends_on, rows: [] };
         byTerm[key].rows.push(r);
       }
-      const termsOut = Object.values(byTerm).sort((a: any, b: any) => String(b.term_starts_on || '').localeCompare(String(a.term_starts_on || '')) || String(a.term_name).localeCompare(String(b.term_name)));
+      const termsOut = Object.values(byTerm).sort((a: any, b: any) => String(b.term_starts_on || b.term_name || '').localeCompare(String(a.term_starts_on || a.term_name || '')) || String(a.term_name).localeCompare(String(b.term_name)));
 
       return jsonResponse({ student, terms: termsOut }, 200, headers);
     } catch (e) {
