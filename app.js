@@ -35,7 +35,7 @@ var EMPTY_PORTAL_DATA = {
     notifications: { fees: true, exams: true, announcements: true, assignments: true }
   },
   profile: {},
-  term: { name: 'Current term', week: 0, totalWeeks: 0, average: null },
+  term: { name: 'Current semester', week: 0, totalWeeks: 0, average: null },
   stats: { average: 0, attendance: 0, rank: 0, classSize: 0 },
   fees: { items: [], payments: [] },
   grades: [],

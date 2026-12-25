@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612252215">
+  <link rel="stylesheet" href="teachers.css?v=202612252345">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242300">
   <link rel="stylesheet" href="../shared/ati-theme.css?v=202612242300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612242300" defer></script>
   <script src="../shared/ati-mobile.js?v=202612242300" defer></script>
-  <script src="teachers.js?v=202612252215" defer></script>
+  <script src="teachers.js?v=202612252345" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -194,7 +194,7 @@
             <div class="overview-stat"><span class="overview-num" id="ovClasses">0</span><span class="overview-label">Classes</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovStudents">0</span><span class="overview-label">Students</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovPending">0</span><span class="overview-label">Pending scores</span></div>
-            <div class="overview-stat"><span class="overview-num" id="ovTerm">—</span><span class="overview-label">Current term</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovTerm">—</span><span class="overview-label">Current semester</span></div>
           </div>
           <section class="card">
             <h2>Quick actions</h2>
@@ -224,7 +224,7 @@
             <p id="classesMessage" class="message" role="status"></p>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Class</th><th>Subject</th><th>Students</th><th>Term</th></tr></thead>
+                <thead><tr><th>Class</th><th>Subject</th><th>Students</th><th>Semester</th></tr></thead>
                 <tbody id="classesRows"><tr><td colspan="4" class="muted">No classes assigned yet.</td></tr></tbody>
               </table>
             </div>
@@ -241,7 +241,7 @@
               <label>Class<select id="scoreClass"><option value="">Select class</option></select></label>
               <label>Department / programme<select id="scoreDepartment"><option value="">All assigned departments</option></select></label>
               <label>Subject<select id="scoreSubject"><option value="">Select subject</option></select></label>
-              <label>Term<select id="scoreTerm"><option value="">Select term</option></select></label>
+              <label>Semester<select id="scoreTerm"><option value="">Select semester</option></select></label>
             </div>
             <p id="scoresMessage" class="message" role="status"></p>
             <div class="table-wrap" style="margin-top:14px;">
@@ -257,7 +257,7 @@
             <div style="margin-top:16px;padding:14px;border:1px solid #d9cdef;border-radius:12px;background:#faf8fd;">
               <div style="margin-bottom:10px;">
                 <strong style="display:block;color:#34215f;">Excel upload (recommended for full class)</strong>
-                <p class="muted" style="margin:4px 0 0;font-size:12px;">Select Academic year, Class, Subject, and Term above, then download the official template. Fill it offline and upload it here.</p>
+                <p class="muted" style="margin:4px 0 0;font-size:12px;">Select Academic year, Class, Subject, and Semester above, then download the official template. Fill it offline and upload it here.</p>
               </div>
               <div style="gap:10px; display:flex; flex-wrap:wrap; align-items:center;">
                 <button id="downloadTemplateBtn" class="button button-primary" type="button">Download Excel template</button>
@@ -279,7 +279,7 @@
 
             <div class="card" style="margin-top:14px;padding:12px;border:1px solid #e5ddf5;">
               <div class="card-heading" style="margin-bottom:8px;"><div><h3 style="margin:0;font-size:1rem;">Upload history</h3><p class="muted">Drafts, submissions, returns, and approvals for your Excel uploads.</p></div><button class="button button-outline btn-sm" type="button" id="refreshUploadsBtn">Refresh history</button></div>
-              <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Class / Subject / Term</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th></tr></thead><tbody id="uploadHistoryRows"><tr><td colspan="6" class="muted">No uploads yet.</td></tr></tbody></table></div>
+              <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Class / Subject / Semester</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th></tr></thead><tbody id="uploadHistoryRows"><tr><td colspan="6" class="muted">No uploads yet.</td></tr></tbody></table></div>
             </div>
           </section>
         </section>

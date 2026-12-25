@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612252330">
+  <link rel="stylesheet" href="hod.css?v=202612252345">
   <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242300">
   <link rel="stylesheet" href="../shared/ati-theme.css?v=202612242300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="../shared/ati-data-manager.js?v=202612242300" defer></script>
   <script src="../shared/ati-mobile.js?v=202612242300" defer></script>
-  <script src="hod.js?v=202612252330" defer></script>
+  <script src="hod.js?v=202612252345" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -213,7 +213,7 @@
                 <label>Approved teacher<select id="assignTeacherSelect" required><option value="">Select approved teacher</option></select></label>
                 <label>Class<select id="assignTeacherClass" required><option value="">Select class</option></select></label>
                 <label>Subject<select id="assignTeacherSubject" required><option value="">Select subject</option></select></label>
-                <label>Term (optional)<input id="assignTeacherTerm" list="hodTermOptions" type="text" placeholder="Select or type term"></label>
+                <label>Semester (optional)<input id="assignTeacherTerm" list="hodTermOptions" type="text" placeholder="Select or type semester"></label>
                 <label>Academic year (optional)<input id="assignTeacherYear" list="hodYearOptions" type="text" placeholder="e.g. 2026/2027"></label>
               </div>
               <div class="form-actions" style="margin-top:10px; justify-content:flex-start;">
@@ -244,7 +244,7 @@
             <p id="teachersMessage" class="message" role="status"></p>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Teacher</th><th>Email</th><th>Class</th><th>Subject</th><th>Term</th><th>Action</th></tr></thead>
+                <thead><tr><th>Teacher</th><th>Email</th><th>Class</th><th>Subject</th><th>Semester</th><th>Action</th></tr></thead>
                 <tbody id="teachersRows"><tr><td colspan="6" class="muted">No teachers found.</td></tr></tbody>
               </table>
             </div>
@@ -259,7 +259,7 @@
             <div class="form-grid" style="max-width:900px;">
               <label>Class<select id="resClass"><option value="">Select class</option></select></label>
               <label>Subject<select id="resSubject"><option value="">Select subject</option></select></label>
-              <label>Term<select id="resTerm"><option value="">Select term</option></select></label>
+              <label>Semester<select id="resTerm"><option value="">Select semester</option></select></label>
             </div>
             <div class="form-actions" style="margin-top:10px; justify-content:flex-start; gap:10px; flex-wrap:wrap;">
               <button id="loadResultsBtn" class="button button-primary" type="button">Load results</button>
@@ -283,7 +283,7 @@
             <div class="card" style="margin-top:16px;padding:12px;border:1px solid #e5ddf5;">
               <div class="card-heading" style="margin-bottom:8px;"><div><h3 style="margin:0;font-size:1rem;">Excel upload batches</h3><p class="muted">Review teacher Excel submissions. Approve to forward to administrator, or return with a reason.</p></div><button id="refreshBatchesBtn" class="button button-outline btn-sm" type="button">Refresh batches</button></div>
               <p id="batchMessage" class="message" role="status"></p>
-              <div class="table-wrap"><table class="data-table"><thead><tr><th>Submitted</th><th>Teacher/Class/Subject/Term</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th><th>Action</th></tr></thead><tbody id="batchRows"><tr><td colspan="7" class="muted">No batches loaded.</td></tr></tbody></table></div>
+              <div class="table-wrap"><table class="data-table"><thead><tr><th>Submitted</th><th>Teacher/Class/Subject/Semester</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th><th>Action</th></tr></thead><tbody id="batchRows"><tr><td colspan="7" class="muted">No batches loaded.</td></tr></tbody></table></div>
             </div>
           </section>
         </section>

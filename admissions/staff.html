@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612252145">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612252145">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612252145">
+  <link rel="stylesheet" href="staff.css?v=202612252345">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612252345">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612252345">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612252145" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612252145" defer></script>
-  <script src="staff.js?v=202612252145" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612252345" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612252345" defer></script>
+  <script src="staff.js?v=202612252345" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -214,7 +214,7 @@
           <section class="card" style="margin-top:14px;">
             <div class="card-heading"><div><h2>Excel upload batches</h2><p class="muted">Teacher Excel uploads reviewed by HOD. Admin can approve, return with reason, or publish approved batches.</p></div><button id="refreshResultBatchesBtn" class="button button-outline btn-sm" type="button">Refresh batches</button></div>
             <p id="resultBatchesMessage" class="message" role="status"></p>
-            <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Department / Class / Subject / Term</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th><th>Action</th></tr></thead><tbody id="resultBatchesRows"><tr><td colspan="7" class="muted">No batches loaded.</td></tr></tbody></table></div>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Department / Class / Subject / Semester</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th><th>Action</th></tr></thead><tbody id="resultBatchesRows"><tr><td colspan="7" class="muted">No batches loaded.</td></tr></tbody></table></div>
           </section>
 
           <section class="card" style="margin-top:14px;">
@@ -247,7 +247,7 @@
             <div class="card-header"><div><h2>Approval history</h2><p class="muted">Complete record of HOD submissions, administrator decisions, and publications.</p></div>
               </div>
             <div class="table-wrap"><table>
-              <thead><tr><th>Date</th><th>Action</th><th>Department / HOD</th><th>Class · Subject · Term</th><th>Actor</th><th>Comment / reason</th></tr></thead>
+              <thead><tr><th>Date</th><th>Action</th><th>Department / HOD</th><th>Class · Subject · Semester</th><th>Actor</th><th>Comment / reason</th></tr></thead>
               <tbody id="approvalHistoryRows"><tr><td colspan="6" class="muted">No approval records yet.</td></tr></tbody>
             </table></div>
           </section>
@@ -616,7 +616,7 @@
             <h2>Current teacher assignments</h2>
             <div class="table-wrap" style="margin-top:14px;">
               <table>
-                <thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Term</th><th>Department</th><th>Action</th></tr></thead>
+                <thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Semester</th><th>Department</th><th>Action</th></tr></thead>
                 <tbody id="assignmentRows"><tr><td colspan="6" class="muted">No assignments yet.</td></tr></tbody>
               </table>
             </div>

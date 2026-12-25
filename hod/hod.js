@@ -562,9 +562,9 @@
     var prev = term.value;
     var names = [...new Set((academicOptions.terms || []).concat(
       (classes || []).map(function (c) { return c.term_name || ''; }),
-      ['First Term', 'Second Term', 'Third Term']
+      ['Semester 1', 'Semester 2']
     ).filter(Boolean))].sort();
-    term.innerHTML = '<option value="">Select term</option>' +
+    term.innerHTML = '<option value="">Select semester</option>' +
       names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
     if (prev && names.indexOf(prev) !== -1) term.value = prev;
     fillDatalist('hodTermOptions', names);

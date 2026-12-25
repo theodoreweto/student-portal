@@ -1931,7 +1931,7 @@
     fillDatalist('assignDepartmentOptions', opts.departments || []);
     fillDatalist('assignClassOptions', opts.classes || []);
     fillDatalist('assignProgrammeOptions', opts.programmes || []);
-    fillDatalist('assignTermOptions', opts.terms || []);
+    fillDatalist('assignTermOptions', (opts.terms && opts.terms.length ? opts.terms : ['Semester 1','Semester 2']));
   }
 
   function openHodForm(mode, hod) {
@@ -2162,12 +2162,12 @@
           '<label>Class<select data-sub-filter="class_name"><option value="">All classes</option></select></label>' +
           '<label>Subject<select data-sub-filter="subject"><option value="">All subjects</option></select></label>' +
           '<label>Academic year<select data-sub-filter="academic_year"><option value="">All years</option></select></label>' +
-          '<label>Term<select data-sub-filter="term_name"><option value="">All terms</option></select></label>' +
+          '<label>Semester<select data-sub-filter="term_name"><option value="">All semesters</option></select></label>' +
           '<button type="button" class="button button-outline" data-sub-clear>Clear filters</button>' +
         '</div>' +
         '<p class="muted" data-sub-summary style="margin:0 0 10px;font-size:13px;"></p>' +
         '<div class="table-wrap"><table>' +
-          '<thead><tr><th>Submitted</th><th>Department / HOD</th><th>Class · Subject · Term</th><th>Students</th><th>Decision status</th><th>Publication</th><th>Action</th></tr></thead>' +
+          '<thead><tr><th>Submitted</th><th>Department / HOD</th><th>Class · Subject · Semester</th><th>Students</th><th>Decision status</th><th>Publication</th><th>Action</th></tr></thead>' +
           '<tbody data-sub-rows><tr><td colspan="7" class="muted">Loading submissions…</td></tr></tbody>' +
         '</table></div>' +
       '</section>';
