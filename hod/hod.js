@@ -982,6 +982,7 @@
     $('resSubject').addEventListener('change', fillResultTerms);
     $('loadResultsBtn').addEventListener('click', loadResults);
     var submitResultsBtn = $('submitResultsBtn'); if (submitResultsBtn) submitResultsBtn.addEventListener('click', submitResultsToAdmin);
+    var refreshBatchesBtn = $('refreshBatchesBtn'); if (refreshBatchesBtn) refreshBatchesBtn.addEventListener('click', function(){ loadBatches().catch(function(){}); });
     var markAllHodNotificationsBtn = $('markAllHodNotificationsBtn'); if (markAllHodNotificationsBtn) markAllHodNotificationsBtn.addEventListener('click', async function(){ try { await invoke('mark_all_notifications_read', {}); await loadHodNotifications(); toast('Notifications marked as read.'); } catch(e){ toast(e.message||'Could not mark notifications read.'); } });
     var hodPasswordForm = $('hodPasswordForm'); if (hodPasswordForm) hodPasswordForm.addEventListener('submit', async function(ev){
       ev.preventDefault(); var btn = $('hodPasswordBtn'); setMsg('hodPasswordMessage','',false);
@@ -1000,6 +1001,10 @@
     var rejectBtn = $('rejectResultsBtn');
     if (rejectBtn) rejectBtn.addEventListener('click', function(){ doResultAction('reject_results', { btnId:'rejectResultsBtn', pending:'Rejecting results…', success:'Rejected', requireComment:true, confirm:'Reject these results and send them back to the teacher? A reason is required.' }); });
   document.addEventListener('click', function (e) {
+      var batchApprove = e.target.closest && e.target.closest('[data-batch-approve]');
+      if (batchApprove) { e.preventDefault(); reviewBatch(batchApprove.getAttribute('data-batch-approve'), 'approve'); return; }
+      var batchReturn = e.target.closest && e.target.closest('[data-batch-return]');
+      if (batchReturn) { e.preventDefault(); reviewBatch(batchReturn.getAttribute('data-batch-return'), 'return'); return; }
       var btn = e.target.closest && e.target.closest('[data-view-student]');
       if (btn) { e.preventDefault(); openStudentModal(); viewStudentProfile(btn.getAttribute('data-view-student')); }
       if (e.target && e.target.id === 'closeStudentProfileBtn') closeStudentModal();
@@ -1009,7 +1014,7 @@
       var editStudent = e.target.closest && e.target.closest('[data-edit-student]');
       if (editStudent) { openEditStudentDialog(editStudent.getAttribute('data-edit-student')); return; }
       var readNote = e.target.closest && e.target.closest('[data-hod-read-notification]');
-      if (readNote) invoke('mark_notification_read', { notification_id: readNote.getAttribute('data-hod-read-notification') }).then(loadHodNotifications).catch(function(err){ toast(err.message||'Could not mark read.'); });
+      if (readNote) { invoke('mark_notification_read', { notification_id: readNote.getAttribute('data-hod-read-notification') }).then(loadHodNotifications).catch(function(err){ toast(err.message||'Could not mark read.'); }); return; }
       var editClass = e.target.closest && e.target.closest('[data-edit-class]');
       if (editClass) {
         var id = editClass.getAttribute('data-edit-class');
