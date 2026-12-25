@@ -4,161 +4,1600 @@
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
 endobj
 3 0 obj
-<< /Length 2838 >>
-stream
-BT
-/F1 10 Tf
-50 800 Td
-14 TL
-(ATI STUDENT PORTAL - SYSTEM DOCUMENTATION \(SEMESTER WORKFLOW\)) Tj
-T*
-(Date: 2026-12-25) Tj
-T*
-() Tj
-T*
-(1. Overview) Tj
-T*
-(- Static HTML/CSS/JS portals with Supabase Auth, Postgres, Edge Functions, and Storage.) Tj
-T*
-(- Roles: Administrator, HOD, Teacher, Student, Parent.) Tj
-T*
-(- SHS 1-3 are class levels within programmes \(no A/B/C divisions\). Programmes/subjects/classes) Tj
-T*
-(are DB-driven.) Tj
-T*
-() Tj
-T*
-(2. Excel Result Workflow \(Teacher -> HOD -> Administrator\)) Tj
-T*
-(- Teacher selects assigned class, subject, academic year, and semester.) Tj
-T*
-(- Teacher downloads official .xlsx template \(prefilled roster from DB; Student ID/Name) Tj
-T*
-(protected\).) Tj
-T*
-(- Template columns: Student ID, Student Name, Class Score, Examination Score, Examination) Tj
-T*
-(Status, Total Score, Grade.) Tj
-T*
-(- Examination Status: Present, Absent, Excused, Pending.) Tj
-T*
-(  * Present: exam score required \(0 allowed\).) Tj
-T*
-(  * Absent/Excused/Pending: exam score must be empty; total/grade not fabricated.) Tj
-T*
-(- Teacher uploads completed .xlsx. System validates full file before import:) Tj
-T*
-(  format/template/assignment/authorization, class+semester match, no missing/extra/duplicate) Tj
-T*
-(students,) Tj
-T*
-(  numeric/range checks, status rules, locked-row protection. Errors are returned by) Tj
-T*
-(row/student; no partial import.) Tj
-T*
-(- Teacher can Save Draft or Submit to HOD. Upload batches and audit logs are recorded.) Tj
-T*
-(- HOD reviews batch \(department scope\): Return with reason or Approve/forward.) Tj
-T*
-(- Administrator reviews: Return with reason, Approve, Publish. Only Administrator publishes.) Tj
-T*
-(- Only published results are visible to students/parents. Non-present statuses show status) Tj
-T*
-(without fabricated total/grade.) Tj
-T*
-(- Result slip can be printed/downloaded from student/parent portal.) Tj
-T*
-() Tj
-T*
-(3. Result Settings) Tj
-T*
-(- Admin configures assessment/exam weighting and grade bands \(result_settings,) Tj
-T*
-(result_grade_bands\).) Tj
-T*
-(- Default: CA 30 + Exam 70; A1-F9 bands seeded.) Tj
-T*
-(- New calculations use active settings; existing stored records remain unchanged.) Tj
-T*
-() Tj
-T*
-(4. Security and Controls) Tj
-T*
-(- RBAC enforced in Edge Functions and DB/RLS.) Tj
-T*
-(- No service_role key in frontend.) Tj
-T*
-(- .xlsx validation includes size/type checks and unsafe workbook protections.) Tj
-T*
-(- Audit logs stored for result actions; batch status history retained.) Tj
-T*
-() Tj
-T*
-(5. Testing Checklist) Tj
-T*
-(- >80-student class template/upload.) Tj
-T*
-(- Valid mixed statuses \(Present/Absent/Excused/Pending\).) Tj
-T*
-(- Invalid file cases: wrong template, duplicate/missing/extra IDs, out-of-range scores, invalid) Tj
-T*
-(status,) Tj
-T*
-(  Present missing exam score, non-present with exam score.) Tj
-ET
-endstream
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R] /Count 7 >>
 endobj
 4 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
-endobj
-5 0 obj
-<< /Length 556 >>
+<< /Length 5523 >>
 stream
 BT
-/F1 10 Tf
-50 800 Td
-14 TL
-(- HOD return/approve; Admin return/approve/publish.) Tj
-T*
-(- Student/parent sees only published results and status-safe values.) Tj
-T*
-(- Unauthorized role/action attempts blocked.) Tj
-T*
-() Tj
-T*
-(6. Notes) Tj
-T*
-(- Existing DB field names may still use term_name/academic_terms internally for compatibility;) Tj
-T*
-(UI/workflow uses Semester 1 and Semester 2.) Tj
-T*
-(- Post-publication corrections require authorized correction flow \(audit trail\) and should not) Tj
-T*
-(overwrite published rows via normal upload.) Tj
+/F2 14 Tf
+1 0 0 1 50.00 742.00 Tm
+(ANLO TECHNICAL INSTITUTE \(ATI\)) Tj
 ET
+BT
+/F2 14 Tf
+1 0 0 1 50.00 724.00 Tm
+(STUDENT PORTAL - FULL SYSTEM HANDOVER DOCUMENTATION) Tj
+ET
+BT
+/F1 9 Tf
+1 0 0 1 50.00 700.00 Tm
+(Prepared for: ATI IT Directorate / School Administration) Tj
+ET
+BT
+/F1 9 Tf
+1 0 0 1 50.00 688.00 Tm
+(Date: 2026-12-25   |   Repository: https://github.com/theodoreweto/student-portal.git) Tj
+ET
+BT
+/F1 9 Tf
+1 0 0 1 50.00 676.00 Tm
+(Live site: https://theodoreweto.github.io/student-portal/   |   Supabase project: hnhuxbtsbzzcqujhlado) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 652.00 Tm
+(1. Purpose of this document) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 636.00 Tm
+(This document explains the complete ATI Student Portal system so the school IT directorate can) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 623.00 Tm
+(review, understand, operate, maintain, and hand over the system. It covers how the system was) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 610.00 Tm
+(developed, the architecture, all major data entities and relationships, user roles, end-to-end) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 597.00 Tm
+(workflows, security controls, deployment, and troubleshooting.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 566.00 Tm
+(2. System overview) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 550.00 Tm
+(The ATI Student Portal is a web-based school management portal for admissions, student records,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 537.00 Tm
+(teacher/HOD administration, result entry/approval/publication, and parent access. It is designed for) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 524.00 Tm
+(low operational cost and simple hosting: the frontend is a static website and the backend is) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 511.00 Tm
+(Supabase \(managed Postgres database, authentication, storage, and server-side Edge Functions\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 492.00 Tm
+(- Student portal: students sign in with Student ID + password to view profile, assignments,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 479.00 Tm
+(  published results, and notices.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 466.00 Tm
+(- Teacher portal: teachers sign in with email + password to manage assigned classes/subjects,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 453.00 Tm
+(  enter results, download/upload Excel result templates, and submit results for review.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 440.00 Tm
+(- HOD portal: Heads of Department manage classes/teachers in their department, review teacher) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 427.00 Tm
+(  result submissions, approve/return them, and forward to Administrator.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 414.00 Tm
+(- Admin/Admissions portal: administrators manage admissions, staff, students, assignments, result) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 401.00 Tm
+(  approvals/publication, result settings, and system operations.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 388.00 Tm
+(- Parent portal: parents/guardians sign in with email + password and view linked students) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 375.00 Tm
+(  published results only.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 362.00 Tm
+(- Public admissions form: applicants submit applications without login; documents upload to) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 349.00 Tm
+(  private storage via controlled tokens.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 324.00 Tm
+(3. How the system was developed) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 308.00 Tm
+(3.1 Development approach) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 294.00 Tm
+(The system was developed incrementally on top of the existing static portal codebase. Changes were) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 281.00 Tm
+(made as additive enhancements \(not a rebuild\) to preserve existing records and workflows. Database) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 268.00 Tm
+(changes were delivered as numbered SQL migration files in supabase/migrations. Server-side logic was) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 255.00 Tm
+(implemented in Supabase Edge Functions \(Deno/TypeScript\). Frontend changes were made in plain) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 242.00 Tm
+(HTML/CSS/JavaScript and deployed via GitHub Pages.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 223.00 Tm
+(3.2 Technology stack) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 209.00 Tm
+(- Frontend: HTML5, CSS3, vanilla JavaScript \(no React/Vue/build framework\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 196.00 Tm
+(- Hosting: GitHub Pages \(static files served from repository main branch\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 183.00 Tm
+(- Backend platform: Supabase.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 170.00 Tm
+(- Database: Supabase Postgres with Row Level Security \(RLS\), constraints, triggers, and SQL) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 157.00 Tm
+(  RPC/functions.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 144.00 Tm
+(- Authentication: Supabase Auth \(email/password sessions; students use Student ID mapped to) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 131.00 Tm
+(  internal auth email\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 118.00 Tm
+(- Server-side APIs: Supabase Edge Functions \(Deno/TypeScript\) for privileged/admin workflows.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 105.00 Tm
+(- File storage: Supabase Storage private buckets \(e.g., admission-documents\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 92.00 Tm
+(- Excel result files: .xlsx generated/validated by custom server-side OOXML code \(no external) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 79.00 Tm
+(  spreadsheet dependency in Edge Function\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 66.00 Tm
+(3.3 Key design decisions) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 1 of 7) Tj ET
 endstream
 endobj
+5 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
+endobj
 6 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 5 0 R >>
+<< /Length 5698 >>
+stream
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 742.00 Tm
+(- Static frontend + Supabase keeps hosting simple and cost low.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 729.00 Tm
+(- No service_role key in frontend. Privileged actions go through Edge Functions.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 716.00 Tm
+(- Additive SQL migrations only; no destructive table drops for normal changes.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 703.00 Tm
+(- RBAC enforced server-side \(Edge Functions\) and at DB level \(RLS/policies/grants\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 690.00 Tm
+(- Only Administrator publishes final results; students/parents see only published results.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 677.00 Tm
+(- Excel import is strict: full-file validation before import; no partial import.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 664.00 Tm
+(- SHS 1/SHS 2/SHS 3 are class levels inside programmes; no A/B/C divisions.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 651.00 Tm
+(- School uses Semester 1 and Semester 2 \(UI/workflow uses Semester\).) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 626.00 Tm
+(4. Architecture and component interaction) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 610.00 Tm
+(4.1 High-level architecture) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 596.00 Tm
+(Browser \(Portal HTML/CSS/JS\) -> Supabase Auth \(session/JWT\) -> Supabase Postgres \(RLS-protected) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 583.00 Tm
+(data\) / Supabase Storage \(private files\). For privileged operations: Browser -> Edge Function \(with) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 570.00 Tm
+(user JWT\) -> Edge Function validates role/permissions -> Edge Function uses service_role server-side) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 557.00 Tm
+(-> Postgres/Storage -> JSON response to browser.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 538.00 Tm
+(4.2 Frontend portals \(main files\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 524.00 Tm
+(- index.html + app.js + style.css: Student portal.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 511.00 Tm
+(- admissions/staff.html + admissions/staff.js + staff.css: Admin/Admissions portal.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 498.00 Tm
+(- admissions/apply.html + admissions/apply.js + apply.css: Public application form.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 485.00 Tm
+(- hod/index.html + hod/hod.js + hod.css: HOD portal.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 472.00 Tm
+(- teachers/index.html + teachers/teachers.js + teachers.css: Teacher portal.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 459.00 Tm
+(- parent/index.html + parent/parent.js + parent.css: Parent portal.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 446.00 Tm
+(- supabase-config.js \(per portal\): Supabase URL + publishable key \(public\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 433.00 Tm
+(- shared/: shared UI/utilities \(mobile nav, data manager, theme, password policy\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 420.00 Tm
+(4.3 Edge Functions \(server-side\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 406.00 Tm
+(- admissions-admin: admin/admissions operations, staff/HOD/teacher/student management, result) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 393.00 Tm
+(  batch admin review/publish, result settings, notifications, student credential notice) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 380.00 Tm
+(  management.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 367.00 Tm
+(- teachers-admin: teacher profile/assignments, class score entry, Excel template download, Excel) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 354.00 Tm
+(  upload validation/draft/submit/history, teacher result workflow actions.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 341.00 Tm
+(- hod-admin: HOD dashboard, department classes, teacher assignment oversight, HOD result) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 328.00 Tm
+(  review/approve/return/submit to admin, batch review.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 315.00 Tm
+(- parents-admin: parent profile, linked children, published results for linked children \(read-) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 302.00 Tm
+(  only\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 289.00 Tm
+(- recycle-bin: recycle-bin related operations \(soft-deleted record handling/restoration where) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 276.00 Tm
+(  implemented\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 263.00 Tm
+(4.4 Database and storage) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 249.00 Tm
+(- Postgres stores structured records \(profiles, classes, assignments, grades, batches, admissions,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 236.00 Tm
+(  notifications, audit logs etc.\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 223.00 Tm
+(- RLS policies restrict direct table access by role/ownership.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 210.00 Tm
+(- Storage bucket admission-documents stores applicant files privately; access is controlled by) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 197.00 Tm
+(  Edge Functions/tokens.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 172.00 Tm
+(5. Roles and permissions \(summary\)) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 156.00 Tm
+(5.1 Administrator) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 142.00 Tm
+(- Full administrative control through admin portal and admin Edge Function.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 129.00 Tm
+(- Manages admissions, departments/classes/subjects, teachers/HODs, student records, assignments) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 116.00 Tm
+(  oversight.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 103.00 Tm
+(- Reviews HOD-approved result batches; can return, approve, and publish. Only Admin publishes.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 90.00 Tm
+(- Configures result settings \(CA/Exam weights and grade bands\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 77.00 Tm
+(- Can view/reissue student access credential notice \(per implemented security policy\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 64.00 Tm
+(5.2 HOD \(Head of Department\)) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 2 of 7) Tj ET
+endstream
 endobj
 7 0 obj
-<< /Type /Catalog /Pages 2 0 R >>
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 5693 >>
+stream
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 742.00 Tm
+(- Manages department class/teacher assignment workflows within department scope.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 729.00 Tm
+(- Reviews teacher-submitted results/batches for their department.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 716.00 Tm
+(- Can return with reason or approve/forward to Administrator. Cannot publish.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 703.00 Tm
+(5.3 Teacher) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 689.00 Tm
+(- Can access only assigned classes/subjects/semesters.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 676.00 Tm
+(- Downloads Excel template, enters scores offline, uploads .xlsx, validates, saves draft, submits) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 663.00 Tm
+(  to HOD.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 650.00 Tm
+(- Cannot publish results and cannot edit locked submitted/approved/published records except via) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 637.00 Tm
+(  allowed workflow.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 624.00 Tm
+(5.4 Student) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 610.00 Tm
+(- Signs in and views own profile, timetable/assignments/notices \(as enabled\), and published) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 597.00 Tm
+(  results only.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 584.00 Tm
+(- Can print/download own result slip \(published data only\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 571.00 Tm
+(5.5 Parent/Guardian) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 557.00 Tm
+(- Views only linked students and only published results.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 544.00 Tm
+(- No self-registration; account/linkage is controlled by admin workflow.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 531.00 Tm
+(5.6 Public Applicant) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 517.00 Tm
+(- Can submit admission application and required documents through public form; no portal account) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 504.00 Tm
+(  access.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 479.00 Tm
+(6. Data model: entities and relationships) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 463.00 Tm
+(The database is relational \(Postgres\). Main entities are grouped below. Primary keys are UUIDs) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 50.00 450.00 Tm
+(unless noted. Foreign keys enforce relationships. RLS and triggers add security and data integrity.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 431.00 Tm
+(6.1 Identity and profile entities) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 417.00 Tm
+(- auth.users \(Supabase Auth\): authentication identity \(email/password\). Linked by user_id in) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 404.00 Tm
+(  profile tables.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 391.00 Tm
+(- student_profiles: one row per student \(user_id PK/FK to auth.users\). Stores student_id,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 378.00 Tm
+(  full_name, department/programme, form/class, gender, guardian contacts, status fields, academic) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 365.00 Tm
+(  metadata.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 352.00 Tm
+(- teachers: teacher account/profile record \(user_id FK\). Includes full_name, email, department,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 339.00 Tm
+(  status/active flags.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 326.00 Tm
+(- hods: HOD profile record \(user_id FK\) with department, contact, active status.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 313.00 Tm
+(- admissions_staff: admin/staff role mapping for admissions/admin portal access.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 300.00 Tm
+(- parents: parent/guardian account profile \(user_id FK\), contact details.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 287.00 Tm
+(- student_access_credentials: encrypted/controlled student access notice data for admin-managed) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 274.00 Tm
+(  credential reissue flow \(server-side only access\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 261.00 Tm
+(6.2 Academic structure and assignment entities) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 247.00 Tm
+(- departments: school departments/programmes.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 234.00 Tm
+(- department_subjects: subjects under departments.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 221.00 Tm
+(- department_classes: classes/levels \(e.g., SHS 1/2/3 within programme\) and class metadata.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 208.00 Tm
+(- teacher_class_assignments: links teacher to class + subject \(+ semester/academic year context\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 195.00 Tm
+(  This controls teacher authorization.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 182.00 Tm
+(- academic_terms: per-student semester records \(name Semester 1/Semester 2; legacy names may exist) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 169.00 Tm
+(  in DB for compatibility\). Linked to grades and current-semester selection.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 156.00 Tm
+(6.3 Results and grading entities) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 142.00 Tm
+(- student_grades: core grade record per student + academic semester record + subject. Stores) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 129.00 Tm
+(  assessment_score, examination_score, score \(computed total where applicable\), grade_code/remark,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 116.00 Tm
+(  examination_status \(Present/Absent/Excused/Pending\), workflow status) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 103.00 Tm
+(  \(draft/submitted/under_review/rejected/approved/published\), publish flags/timestamps, source and) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 90.00 Tm
+(  upload_batch_id.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 77.00 Tm
+(- result_settings: active grading configuration \(assessment_max, examination_max, active flag\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 64.00 Tm
+(- result_grade_bands: grade boundaries/remarks \(grade_code, min_score, max_score, remark\) linked) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 3 of 7) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 5680 >>
+stream
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 742.00 Tm
+(  to settings.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 729.00 Tm
+(- result_upload_batches: Excel upload batch metadata \(teacher, class, subject, semester, file) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 716.00 Tm
+(  info, status, validation summary/errors, review comments, timestamps\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 703.00 Tm
+(- result_submissions / result_submission_items / result_approval_history: submission packaging and) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 690.00 Tm
+(  review/audit trail used by result workflow.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 677.00 Tm
+(- result_corrections: post-publication correction audit records \(previous/new values, reason,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 664.00 Tm
+(  requester, approver, timestamps\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 651.00 Tm
+(- result_audit_logs / result_workflow_audit: action-level audit trail for traceability.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 638.00 Tm
+(6.4 Admissions entities) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 624.00 Tm
+(- admission_applications: public/submitted applications and status) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 611.00 Tm
+(  \(submitted/under_review/accepted/rejected etc.\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 598.00 Tm
+(- admission_application_documents: uploaded document metadata linked to application.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 585.00 Tm
+(- admission_status_events: application status history/audit.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 572.00 Tm
+(- admission_public_upload_tokens: time-limited public upload tokens.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 559.00 Tm
+(- admission_activation_tokens / admission_id_counters: support account activation and student ID) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 546.00 Tm
+(  generation sequences.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 533.00 Tm
+(6.5 Parent and communication entities) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 519.00 Tm
+(- parent_student_links: links parent users to student profiles \(controls parent visibility\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 506.00 Tm
+(- notifications / notification_reads: in-app notifications and read tracking.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 493.00 Tm
+(- announcements / announcement_reads: announcements and read tracking.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 480.00 Tm
+(- timetable_entries, attendance_records, student_assignments, fee_items, fee_payments,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 467.00 Tm
+(  student_preferences: supporting student portal modules/data.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 454.00 Tm
+(6.6 Requests and recycle-bin entities) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 440.00 Tm
+(- teacher_account_requests / teacher_self_registrations: teacher onboarding/request flows.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 427.00 Tm
+(- student_account_requests: HOD-initiated student creation/approval workflow records.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 414.00 Tm
+(- recycle_bin_items / recycle_bin_audit: soft-delete/recovery/audit support.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 401.00 Tm
+(6.7 Relationship summary \(ER-style\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 387.00 Tm
+(- auth.users 1---1 student_profiles \(user_id\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 374.00 Tm
+(- auth.users 1---1 teachers \(user_id\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 361.00 Tm
+(- auth.users 1---1 hods \(user_id\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 348.00 Tm
+(- auth.users 1---1 parents \(user_id\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 335.00 Tm
+(- departments 1---* department_subjects.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 322.00 Tm
+(- departments 1---* department_classes.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 309.00 Tm
+(- teachers 1---* teacher_class_assignments; assignment references class/subject/semester context) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 296.00 Tm
+(  and controls authorization.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 283.00 Tm
+(- student_profiles 1---* academic_terms \(per student semester records\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 270.00 Tm
+(- academic_terms 1---* student_grades \(one grade row per semester+subject for a student\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 257.00 Tm
+(- student_profiles 1---* student_grades \(via semester/student linkage\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 244.00 Tm
+(- result_settings 1---* result_grade_bands.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 231.00 Tm
+(- teacher/user 1---* result_upload_batches; batch 1---* related grade rows via upload_batch_id.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 218.00 Tm
+(- result_submissions 1---* result_submission_items; result_submissions 1---*) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 205.00 Tm
+(  result_approval_history.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 192.00 Tm
+(- admission_applications 1---* admission_application_documents; 1---* admission_status_events.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 179.00 Tm
+(- parents *---* student_profiles through parent_student_links.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 166.00 Tm
+(- notifications 1---* notification_reads \(per user\).) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 141.00 Tm
+(7. How the system works \(end-to-end workflows\)) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 125.00 Tm
+(7.1 Public admission workflow) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 111.00 Tm
+(- Applicant opens public apply page and submits application details.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 98.00 Tm
+(- Edge Function creates admission_applications row \(submitted\) and issues controlled upload token.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 85.00 Tm
+(- Documents are uploaded/finalized via Edge Functions into private storage; metadata saved in) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 72.00 Tm
+(  admission_application_documents.) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 4 of 7) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 5650 >>
+stream
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 742.00 Tm
+(- Admin reviews application, moves status to under_review / accepted / rejected; status events) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 729.00 Tm
+(  recorded.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 716.00 Tm
+(7.2 Student account creation workflow) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 702.00 Tm
+(- HOD creates student directly \(where permitted\) or submits student account request.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 689.00 Tm
+(- Admin approves request / account creation path provisions Auth user + student_profiles + student) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 676.00 Tm
+(  ID/counters as configured.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 663.00 Tm
+(- Student signs in with Student ID + password \(mapped to auth identity\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 650.00 Tm
+(7.3 Teacher/HOD setup and class assignment) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 636.00 Tm
+(- Admin creates/manages departments, classes, subjects, teachers, and HODs.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 623.00 Tm
+(- Teacher-class-subject-semester assignments are created \(teacher_class_assignments\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 610.00 Tm
+(- Teacher portal loads only assigned classes/subjects/semesters.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 597.00 Tm
+(7.4 Excel result upload workflow \(semester-based\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 583.00 Tm
+(- Teacher selects class, subject, academic year, and semester \(Semester 1 or Semester 2\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 570.00 Tm
+(- Teacher clicks Download Excel template. System generates .xlsx with prefilled students and) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 557.00 Tm
+(  locked ID/name columns.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 544.00 Tm
+(- Teacher enters Class Score, Examination Score, Examination Status offline.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 531.00 Tm
+(- Validation rules: Present requires exam score \(0 allowed\). Absent/Excused/Pending require exam) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 518.00 Tm
+(  score empty; total/grade not fabricated.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 505.00 Tm
+(- Teacher uploads file and clicks Validate. Server validates full file \(format, template context,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 492.00 Tm
+(  assignment, roster match, duplicates/missing/extra IDs, ranges, statuses, lock checks\). No) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 479.00 Tm
+(  partial import.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 466.00 Tm
+(- Teacher saves Draft or Submits to HOD. Batch + grade rows + audit logs are saved.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 453.00 Tm
+(- HOD reviews batch: Return \(reason required\) or Approve \(forward to Admin\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 440.00 Tm
+(- Admin reviews: Return / Approve / Publish. Only Admin can publish.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 427.00 Tm
+(- Students/parents see only published results; non-present statuses display status only.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 414.00 Tm
+(7.5 Result correction workflow \(post-publication\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 400.00 Tm
+(- Published results must not be overwritten by normal upload.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 387.00 Tm
+(- Corrections must use authorized correction flow: reason required, record previous/new values,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 374.00 Tm
+(  requester, approver, timestamp, audit trail.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 361.00 Tm
+(- Current schema supports correction/audit records; UI/API correction flow should be used/extended) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 348.00 Tm
+(  as needed by admin policy.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 335.00 Tm
+(7.6 Parent access workflow) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 321.00 Tm
+(- Admin links parent account to student\(s\) using parent_student_links.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 308.00 Tm
+(- Parent logs in and sees linked students only.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 295.00 Tm
+(- Parent results endpoint returns published results only.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 282.00 Tm
+(7.7 Recycle bin / deletion safety) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 268.00 Tm
+(- Sensitive deletions should use controlled/recycle-bin workflow where available.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 255.00 Tm
+(- Audit tables record administrative actions for traceability.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 230.00 Tm
+(8. Security and data protection controls) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 214.00 Tm
+(- Authentication: Supabase Auth sessions/JWTs.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 201.00 Tm
+(- Authorization: role checks in Edge Functions + RLS policies in Postgres.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 188.00 Tm
+(- Least privilege: frontend uses publishable key only; service_role key stays in Edge Function) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 175.00 Tm
+(  secrets.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 162.00 Tm
+(- Input validation: server-side validation for uploads and workflow actions.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 149.00 Tm
+(- Excel safety: .xlsx-only, size limits, ZIP/XML structure checks, unsafe macro/external content) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 136.00 Tm
+(  rejection, no partial import.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 123.00 Tm
+(- Result integrity: status-based locking; only admin publishes; published visibility restricted.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 110.00 Tm
+(- Auditability: result audit logs, workflow history tables, status events.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 97.00 Tm
+(- Privacy: student/parent access limited to own/linked published records.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 72.00 Tm
+(9. Deployment and operations \(handover\)) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 5 of 7) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 5296 >>
+stream
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 742.00 Tm
+(9.1 Frontend deployment) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 728.00 Tm
+(- Code is in GitHub repo main branch. GitHub Pages serves static site.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 715.00 Tm
+(- To deploy frontend changes: commit and push to main. Hard refresh browsers \(Ctrl+F5\) after) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 702.00 Tm
+(  updates.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 689.00 Tm
+(9.2 Database migrations) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 675.00 Tm
+(- Migrations are in supabase/migrations \(additive, timestamped\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 662.00 Tm
+(- Apply with Supabase CLI \(per project setup\). Do not manually edit old applied migrations except) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 649.00 Tm
+(  in controlled repair scenarios.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 636.00 Tm
+(9.3 Edge Function deployment) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 622.00 Tm
+(- Deploy functions with Supabase CLI, e.g.: npx supabase functions deploy teachers-admin) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 609.00 Tm
+(  --project-ref <ref> --no-verify-jwt --yes) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 596.00 Tm
+(- Functions used: admissions-admin, hod-admin, teachers-admin, parents-admin, recycle-bin.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 583.00 Tm
+(- Set required secrets in Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY \(and any other) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 570.00 Tm
+(  configured secrets\).) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 557.00 Tm
+(9.4 Configuration) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 543.00 Tm
+(- Per-portal supabase-config.js contains public Supabase URL and publishable key.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 530.00 Tm
+(- Do not put service_role keys in frontend files.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 517.00 Tm
+(9.5 Backup and maintenance) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 503.00 Tm
+(- Use Supabase backups/PITR as available by plan. Export critical tables before major changes.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 490.00 Tm
+(- Keep migration history and git history. Test on non-production data when possible.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 465.00 Tm
+(10. Troubleshooting guide \(common issues\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 449.00 Tm
+(- Excel template button not visible: hard refresh \(Ctrl+F5\); confirm latest teachers.js version) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 436.00 Tm
+(  loaded.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 423.00 Tm
+(- Template download fails: confirm teacher assignment for selected class/subject/semester and) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 410.00 Tm
+(  valid session.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 397.00 Tm
+(- Upload validation fails: read row errors; fix template/IDs/status/range issues; ensure) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 384.00 Tm
+(  semester/class/subject match.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 371.00 Tm
+(- "Published and locked" errors: result already published for that student/subject/semester; use) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 358.00 Tm
+(  correction workflow, not normal upload.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 345.00 Tm
+(- HOD/Admin action buttons not responding: hard refresh to load latest JS; check browser console) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 332.00 Tm
+(  for errors.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 319.00 Tm
+(- Parent/student cannot see result: confirm Admin has published it and user is) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 306.00 Tm
+(  linked/authenticated correctly.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 293.00 Tm
+(- Unauthorized errors: verify role account, assignment, and session token.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 268.00 Tm
+(11. Handover notes and known considerations) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 252.00 Tm
+(- UI uses Semester 1/Semester 2. Some internal DB fields/tables still use term naming \(e.g.,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 239.00 Tm
+(  academic_terms.name / term_name\) for backward compatibility; this is intentional to avoid) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 226.00 Tm
+(  breaking existing data.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 213.00 Tm
+(- Live DB may contain legacy semester-record names \(First/Second/Third Term\) from earlier tests;) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 200.00 Tm
+(  new operations should use Semester 1/2. A supervised data-mapping migration can be done if ATI) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 187.00 Tm
+(  confirms mapping.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 174.00 Tm
+(- A full post-publication correction UI/API should be completed/verified if administrators need) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 161.00 Tm
+(  frequent corrections \(schema/audit support exists\).) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 148.00 Tm
+(- Always test result workflow with non-real data before production semester release.) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 50.00 123.00 Tm
+(12. Appendix: key locations) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 107.00 Tm
+(- Frontend portals: /index.html, /admissions/, /teachers/, /hod/, /parent/, /shared/.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 94.00 Tm
+(- Migrations: /supabase/migrations/*.sql) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 81.00 Tm
+(- Edge Functions: /supabase/functions/admissions-admin, hod-admin, teachers-admin, parents-admin,) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 68.00 Tm
+(  recycle-bin) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 6 of 7) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 275 >>
+stream
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 742.00 Tm
+(- Docs \(Markdown\): /docs/*.md) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 729.00 Tm
+(- PDF handover: /docs/ATI-Student-Portal-Documentation.pdf) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 7 of 7) Tj ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Type /Catalog /Pages 3 0 R >>
 endobj
 xref
-0 8
+0 19
 0000000000 65535 f 
 0000000015 00000 n 
 0000000085 00000 n 
-0000000148 00000 n 
-0000003038 00000 n 
-0000003164 00000 n 
-0000003771 00000 n 
-0000003897 00000 n 
+0000000160 00000 n 
+0000000257 00000 n 
+0000005832 00000 n 
+0000005968 00000 n 
+0000011718 00000 n 
+0000011854 00000 n 
+0000017599 00000 n 
+0000017735 00000 n 
+0000023468 00000 n 
+0000023606 00000 n 
+0000029309 00000 n 
+0000029447 00000 n 
+0000034796 00000 n 
+0000034934 00000 n 
+0000035261 00000 n 
+0000035399 00000 n 
 trailer
-<< /Size 8 /Root 7 0 R >>
+<< /Size 19 /Root 18 0 R >>
 startxref
-3946
+35449
 %%EOF
