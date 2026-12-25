@@ -251,7 +251,7 @@ export function buildXlsxTemplate(input: XlsxTemplateInput): Uint8Array {
     `<workbookPr defaultThemeVersion="166925"/>` +
     `<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="20000" windowHeight="12000"/></bookViews>` +
     `<sheets><sheet name="${escapeXml(sheetName)}" sheetId="1" r:id="rId1"/></sheets>` +
-    `<definedNames><definedName name="ATI_Context">${escapeXml(input.contextToken)}</definedName></definedNames>` +
+    `<definedNames><definedName name="ATI_Context">"${escapeXml(input.contextToken)}"</definedName></definedNames>` +
     `<calcPr calcId="191029" fullCalcOnLoad="1"/>` +
     `</workbook>`;
 
@@ -355,14 +355,15 @@ function readDefinedName(content: string, name: string): string {
   while ((m = re.exec(content))) {
     const attrs = m[1] || "";
     const attrName = extractAttribute(`<d ${attrs}>`, "name");
-    const value = decodeXmlEntities(m[2] || "").replace(/^'+|'+$/g, "").trim();
+    const value = decodeXmlEntities(m[2] || "").replace(/^[\s"'`]+|[\s"'`]+$/g, "").trim();
     if (!value) continue;
     if (attrName === name) return value;
     candidates.push(value);
     if (!fallback && !value.includes("!") && !attrName.startsWith("_xlnm.")) fallback = value;
   }
   for (const v of candidates) {
-    if (/^[A-Za-z0-9_\-]+=*$/.test(v) && v.length > 20) return v;
+    const cleaned = v.replace(/^[\s"'`]+|[\s"'`]+$/g, "");
+    if (/^[A-Za-z0-9_\-]+=*$/.test(cleaned) && cleaned.length > 20) return cleaned;
   }
   const any = content.match(/[A-Za-z0-9_\-]{24,}={0,2}/);
   return any ? any[0] : fallback;

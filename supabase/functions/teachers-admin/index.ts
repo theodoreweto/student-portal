@@ -540,15 +540,20 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     try { parsed = await parseXlsx(bytes); } catch (e: any) { return { error: e?.message || "The uploaded file is not a valid .xlsx workbook.", status: 400 }; }
     if (parsed.hasMacro) return { error: "Macro-enabled workbooks are not accepted.", status: 400 };
     const context = decodeContext(parsed.contextToken || "");
-    if (!context) return { error: "This file is not a valid ATI result template. Download a fresh template and try again.", status: 400 };
-    const ctxErrors: string[] = [];
-    if (String(context.teacher_user_id || "") !== String(user.id)) ctxErrors.push("This template was generated for a different teacher account.");
-    if (String(context.class_name || "") !== className) ctxErrors.push("Template class does not match the selected class.");
-    if (String(context.subject || "") !== subject) ctxErrors.push("Template subject does not match the selected subject.");
-    if (String(context.term_name || "") !== termName) ctxErrors.push("Template term does not match the selected term.");
-    if (context.academic_year && academicYear && String(context.academic_year) !== academicYear) ctxErrors.push("Template academic year does not match the selected academic year.");
-    if (ctxErrors.length) return { error: ctxErrors[0], status: 400, errors: ctxErrors.map((m) => ({ row: null, student_id: null, message: m })) };
-    const templateIds = Array.isArray(context.student_ids) ? context.student_ids.map((v: any) => String(v || "").trim()).filter(Boolean) : students.map((s: any) => String(s.student_id || "").trim()).filter(Boolean);
+    let tokenWarning: string | null = null;
+    if (!context) {
+      // Excel can strip custom defined names. Fall back to strict assignment+roster validation.
+      tokenWarning = "Template context token was missing after Excel save; file was validated against the selected teacher assignment and class roster.";
+    } else {
+      const ctxErrors: string[] = [];
+      if (String(context.teacher_user_id || "") !== String(user.id)) ctxErrors.push("This template was generated for a different teacher account.");
+      if (String(context.class_name || "") !== className) ctxErrors.push("Template class does not match the selected class.");
+      if (String(context.subject || "") !== subject) ctxErrors.push("Template subject does not match the selected subject.");
+      if (String(context.term_name || "") !== termName) ctxErrors.push("Template term does not match the selected term.");
+      if (context.academic_year && academicYear && String(context.academic_year) !== academicYear) ctxErrors.push("Template academic year does not match the selected academic year.");
+      if (ctxErrors.length) return { error: ctxErrors[0], status: 400, errors: ctxErrors.map((m) => ({ row: null, student_id: null, message: m })) };
+    }
+    const templateIds = Array.isArray(context?.student_ids) ? context.student_ids.map((v: any) => String(v || "").trim()).filter(Boolean) : students.map((s: any) => String(s.student_id || "").trim()).filter(Boolean);
     const templateSet = new Set(templateIds.map((v: string) => v.toLowerCase()));
     const seen = new Set<string>();
     const errors: Array<{ row: number | null; student_id?: string | null; student_name?: string | null; message: string }> = [];
@@ -614,8 +619,8 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
         }
       }
     }
-    const summary = { total_students: templateIds.length, valid_rows: rows.length, error_count: errors.length, present_count: rows.filter((r) => r.examination_status === "Present").length, absent_count: rows.filter((r) => r.examination_status === "Absent").length, excused_count: rows.filter((r) => r.examination_status === "Excused").length, pending_count: rows.filter((r) => r.examination_status === "Pending").length, assessment_max: settings.assessment_max, examination_max: settings.examination_max };
-    return { ok: errors.length === 0, status: 200, class_name: className, subject, term_name: termName, academic_year: academicYear, file_name: fileName, file_size_bytes: bytes.length, file_sha256: await sha256Hex(bytes), template_context: parsed.contextToken || null, rows, errors, summary, settings, department: ctx.assignment?.department || null, department_id: ctx.assignment?.department_id || null };
+    const summary = { total_students: templateIds.length, valid_rows: rows.length, error_count: errors.length, present_count: rows.filter((r) => r.examination_status === "Present").length, absent_count: rows.filter((r) => r.examination_status === "Absent").length, excused_count: rows.filter((r) => r.examination_status === "Excused").length, pending_count: rows.filter((r) => r.examination_status === "Pending").length, assessment_max: settings.assessment_max, examination_max: settings.examination_max, warning: tokenWarning };
+    return { ok: errors.length === 0, status: 200, class_name: className, subject, term_name: termName, academic_year: academicYear, file_name: fileName, file_size_bytes: bytes.length, file_sha256: await sha256Hex(bytes), template_context: parsed.contextToken || null, rows, errors, summary, settings, department: ctx.assignment?.department || null, department_id: ctx.assignment?.department_id || null, warning: tokenWarning };
   }
 
   async function upsertBatchFromValidation(validation: any, status: string, batchId?: string | null) {
