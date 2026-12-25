@@ -2189,7 +2189,7 @@
     var rows = submissionState.all || [];
     var map = {
       hod_department: 'Department', class_name: 'Class', subject: 'Subject',
-      academic_year: 'Academic year', term_name: 'Term'
+      academic_year: 'Academic year', term_name: 'Semester'
     };
     document.querySelectorAll('[data-submissions-view]').forEach(function (host) {
       Object.keys(map).forEach(function (key) {

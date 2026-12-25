@@ -37,9 +37,14 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 - **Golden rules:** student accounts are created by HODs (directly or via requests approved by Admin), not by Admin directly; only administrators publish results; only published results are visible to students and parents; students belong to one department/programme class with no A/B/C divisions; no parent self-registration; passwords are hashed by Supabase Auth and shown in a private one-time notice (the Admin can reopen the same student password from the encrypted copy until the student changes it).
 
 
+## Documentation
+
+- Markdown docs: `docs/` (see `docs/05-workflows.md` for workflows).
+- PDF handover copy: `docs/ATI-Student-Portal-Documentation.pdf`.
+
 ## Excel result workflow
 
-- Teachers download an official `.xlsx` template per assigned class/subject/term (prefilled roster; Student ID/Name locked) and upload completed files.
+- Teachers download an official `.xlsx` template per assigned class/subject/semester (prefilled roster; Student ID/Name locked) and upload completed files.
 - Template columns: `Student ID, Student Name, Class Score, Examination Score, Examination Status, Total Score, Grade`.
 - `Examination Status`: `Present`, `Absent`, `Excused`, `Pending`. Present requires exam score (`0` allowed). Non-present statuses must leave exam score empty and do not get fabricated totals/grades.
 - Uploads are fully validated before import (file/template/assignment/roster/duplicate/range/status/locked-row checks). Invalid files return row/student errors and no partial import.

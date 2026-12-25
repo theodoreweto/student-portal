@@ -580,7 +580,7 @@
 
   async function loadResults() {
     var cls=$('resClass').value, sub=$('resSubject').value, term=$('resTerm').value;
-    if (!cls||!sub||!term) { setMsg('resultsMessage','Select class, subject, and term.', true); return; }
+    if (!cls||!sub||!term) { setMsg('resultsMessage','Select class, subject, and semester.', true); return; }
     setMsg('resultsMessage','Loading results…', false);
     ['submitResultsBtn','approveResultsBtn','rejectResultsBtn','reviewResultsBtn'].forEach(function(id){ var b=$(id); if(b) b.disabled=true; });
     try {
@@ -997,7 +997,7 @@
     var reviewBtn = $('reviewResultsBtn');
     if (reviewBtn) reviewBtn.addEventListener('click', function(){ doResultAction('set_under_review', { btnId:'reviewResultsBtn', pending:'Marking under review…', success:'Marked under review' }); });
     var approveBtn = $('approveResultsBtn');
-    if (approveBtn) approveBtn.addEventListener('click', function(){ doResultAction('approve_results', { btnId:'approveResultsBtn', pending:'Approving results…', success:'Approved', confirm:'Approve all submitted/rejected results for this class/subject/term? You can then submit them to the administrator.' }); });
+    if (approveBtn) approveBtn.addEventListener('click', function(){ doResultAction('approve_results', { btnId:'approveResultsBtn', pending:'Approving results…', success:'Approved', confirm:'Approve all submitted/rejected results for this class/subject/semester? You can then submit them to the administrator.' }); });
     var rejectBtn = $('rejectResultsBtn');
     if (rejectBtn) rejectBtn.addEventListener('click', function(){ doResultAction('reject_results', { btnId:'rejectResultsBtn', pending:'Rejecting results…', success:'Rejected', requireComment:true, confirm:'Reject these results and send them back to the teacher? A reason is required.' }); });
   document.addEventListener('click', function (e) {

@@ -1,0 +1,164 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Length 2838 >>
+stream
+BT
+/F1 10 Tf
+50 800 Td
+14 TL
+(ATI STUDENT PORTAL - SYSTEM DOCUMENTATION \(SEMESTER WORKFLOW\)) Tj
+T*
+(Date: 2026-12-25) Tj
+T*
+() Tj
+T*
+(1. Overview) Tj
+T*
+(- Static HTML/CSS/JS portals with Supabase Auth, Postgres, Edge Functions, and Storage.) Tj
+T*
+(- Roles: Administrator, HOD, Teacher, Student, Parent.) Tj
+T*
+(- SHS 1-3 are class levels within programmes \(no A/B/C divisions\). Programmes/subjects/classes) Tj
+T*
+(are DB-driven.) Tj
+T*
+() Tj
+T*
+(2. Excel Result Workflow \(Teacher -> HOD -> Administrator\)) Tj
+T*
+(- Teacher selects assigned class, subject, academic year, and semester.) Tj
+T*
+(- Teacher downloads official .xlsx template \(prefilled roster from DB; Student ID/Name) Tj
+T*
+(protected\).) Tj
+T*
+(- Template columns: Student ID, Student Name, Class Score, Examination Score, Examination) Tj
+T*
+(Status, Total Score, Grade.) Tj
+T*
+(- Examination Status: Present, Absent, Excused, Pending.) Tj
+T*
+(  * Present: exam score required \(0 allowed\).) Tj
+T*
+(  * Absent/Excused/Pending: exam score must be empty; total/grade not fabricated.) Tj
+T*
+(- Teacher uploads completed .xlsx. System validates full file before import:) Tj
+T*
+(  format/template/assignment/authorization, class+semester match, no missing/extra/duplicate) Tj
+T*
+(students,) Tj
+T*
+(  numeric/range checks, status rules, locked-row protection. Errors are returned by) Tj
+T*
+(row/student; no partial import.) Tj
+T*
+(- Teacher can Save Draft or Submit to HOD. Upload batches and audit logs are recorded.) Tj
+T*
+(- HOD reviews batch \(department scope\): Return with reason or Approve/forward.) Tj
+T*
+(- Administrator reviews: Return with reason, Approve, Publish. Only Administrator publishes.) Tj
+T*
+(- Only published results are visible to students/parents. Non-present statuses show status) Tj
+T*
+(without fabricated total/grade.) Tj
+T*
+(- Result slip can be printed/downloaded from student/parent portal.) Tj
+T*
+() Tj
+T*
+(3. Result Settings) Tj
+T*
+(- Admin configures assessment/exam weighting and grade bands \(result_settings,) Tj
+T*
+(result_grade_bands\).) Tj
+T*
+(- Default: CA 30 + Exam 70; A1-F9 bands seeded.) Tj
+T*
+(- New calculations use active settings; existing stored records remain unchanged.) Tj
+T*
+() Tj
+T*
+(4. Security and Controls) Tj
+T*
+(- RBAC enforced in Edge Functions and DB/RLS.) Tj
+T*
+(- No service_role key in frontend.) Tj
+T*
+(- .xlsx validation includes size/type checks and unsafe workbook protections.) Tj
+T*
+(- Audit logs stored for result actions; batch status history retained.) Tj
+T*
+() Tj
+T*
+(5. Testing Checklist) Tj
+T*
+(- >80-student class template/upload.) Tj
+T*
+(- Valid mixed statuses \(Present/Absent/Excused/Pending\).) Tj
+T*
+(- Invalid file cases: wrong template, duplicate/missing/extra IDs, out-of-range scores, invalid) Tj
+T*
+(status,) Tj
+T*
+(  Present missing exam score, non-present with exam score.) Tj
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Length 556 >>
+stream
+BT
+/F1 10 Tf
+50 800 Td
+14 TL
+(- HOD return/approve; Admin return/approve/publish.) Tj
+T*
+(- Student/parent sees only published results and status-safe values.) Tj
+T*
+(- Unauthorized role/action attempts blocked.) Tj
+T*
+() Tj
+T*
+(6. Notes) Tj
+T*
+(- Existing DB field names may still use term_name/academic_terms internally for compatibility;) Tj
+T*
+(UI/workflow uses Semester 1 and Semester 2.) Tj
+T*
+(- Post-publication corrections require authorized correction flow \(audit trail\) and should not) Tj
+T*
+(overwrite published rows via normal upload.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000085 00000 n 
+0000000148 00000 n 
+0000003038 00000 n 
+0000003164 00000 n 
+0000003771 00000 n 
+0000003897 00000 n 
+trailer
+<< /Size 8 /Root 7 0 R >>
+startxref
+3946
+%%EOF
