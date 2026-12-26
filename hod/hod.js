@@ -218,8 +218,7 @@
       var t = res.teacher || {};
       var photo = window.ATI_PROFILE_PHOTO;
       var items = [
-        ['Full name', t.full_name], ['Email', t.email], ['Staff ID', t.staff_id],
-        ['Phone', t.phone], ['Department / programme', t.department],
+        ['Full name', t.full_name], ['Email', t.email], ['Phone', t.phone], ['Department / programme', t.department],
         ['Approval status', t.approval_status || t.status],
         ['Account status', t.is_active === false ? 'Inactive' : 'Active'],
         ['Member since', photo ? photo.fmtDate(t.created_at) : '—'],
@@ -266,9 +265,9 @@
   function renderApprovedTeachers() {
     var body = $('approvedTeachersRows');
     if (!body) return;
-    if (!approvedTeachers.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No approved teachers yet.</td></tr>'; return; }
+    if (!approvedTeachers.length) { body.innerHTML = '<tr><td colspan="4" class="muted">No approved teachers yet.</td></tr>'; return; }
     body.innerHTML = approvedTeachers.map(function (t) {
-      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.staff_id || '—') + '</td><td>' + esc(t.department || 'Any department') + '</td><td><button type="button" class="button button-outline btn-sm" data-teacher-profile="' + esc(t.user_id || '') + '">View profile</button></td></tr>';
+      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.department || 'Any department') + '</td><td><button type="button" class="button button-outline btn-sm" data-teacher-profile="' + esc(t.user_id || '') + '">View profile</button></td></tr>';
     }).join('');
   }
 

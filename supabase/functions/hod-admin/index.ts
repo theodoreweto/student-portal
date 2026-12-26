@@ -290,7 +290,7 @@ Deno.serve(async (request: Request) => {
     if (!ids.length) return map;
     const { data } = await adminClient
       .from("teachers")
-      .select("user_id, full_name, email, phone, staff_id, department, department_id, is_active, approval_status, status")
+      .select("user_id, full_name, email, phone, department, department_id, is_active, approval_status, status")
       .in("user_id", ids);
     for (const t of (data || []) as any[]) {
       const approval = String(t.approval_status || t.status || "approved").toLowerCase();
@@ -855,7 +855,7 @@ Deno.serve(async (request: Request) => {
   if (action === "list_approved_teachers") {
     const { data, error } = await adminClient
       .from("teachers")
-      .select("user_id, full_name, email, phone, staff_id, department, approval_status, status, is_active, avatar_url, created_at, approved_at")
+      .select("user_id, full_name, email, phone, department, approval_status, status, is_active, avatar_url, created_at, approved_at")
       .order("full_name", { ascending: true })
       .limit(500);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not load approved teachers." }, 500, headers); }
@@ -870,7 +870,7 @@ Deno.serve(async (request: Request) => {
     const teacherUserId = String(body.teacher_user_id || "").trim();
     if (!isUuid(teacherUserId)) return jsonResponse({ error: "A valid teacher_user_id is required." }, 400, headers);
     const { data: t, error } = await adminClient.from("teachers")
-      .select("user_id, full_name, email, phone, staff_id, department, department_id, approval_status, status, is_active, avatar_url, registration_source, approved_at, created_at, updated_at")
+      .select("user_id, full_name, email, phone, department, department_id, approval_status, status, is_active, avatar_url, registration_source, approved_at, created_at, updated_at")
       .eq("user_id", teacherUserId).maybeSingle();
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher profile." }, 500, headers); }
     if (!t) return jsonResponse({ error: "Teacher profile not found." }, 404, headers);
