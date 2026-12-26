@@ -127,7 +127,7 @@ Deno.serve(async (request: Request) => {
   const user = userData.user;
 
   const { data: teacher, error: tErr } = await adminClient
-    .from("teachers").select("user_id, full_name, email, phone, is_active, status, department, approval_status, rejected_reason").eq("user_id", user.id).maybeSingle();
+    .from("teachers").select("user_id, full_name, email, phone, staff_id, is_active, status, department, department_id, approval_status, rejected_reason, avatar_url, registration_source, approved_at, created_at, updated_at").eq("user_id", user.id).maybeSingle();
   if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not verify teacher account." }, 500, headers); }
   const approval = String((teacher as any)?.approval_status || "").toLowerCase();
   if (!teacher) return jsonResponse({ error: "This account is not a teacher account." }, 403, headers);

@@ -136,8 +136,9 @@
       fillResultSemesters();
       if (d.warning) setMsg('teachersMessage', d.warning, true);
       // store counts for overview
-      window.__hodCounts = counts;
+      window.__hodCounts = Object.assign({ teachers_count: teachers.length }, counts);
       renderCounts();
+      renderHodProfile(Object.assign({}, hod, d.hod || {}));
     } catch (e) {
       console.error(e);
       setMsg('teachersMessage', e.message || 'Could not load HOD data.', true);
@@ -150,21 +151,124 @@
     if (el) el.innerHTML = '<span class="muted">Draft: '+(c.draft||0)+'</span> · <span>Submitted: '+(c.submitted||0)+'</span> · <span>Under review: '+(c.under_review||0)+'</span> · <span>Rejected: '+(c.rejected||0)+'</span> · <span>Approved: '+(c.approved||0)+'</span> · <span>Published: '+(c.published||0)+'</span>';
   }
 
+  var currentHod = {};
+
+  function renderHodProfile(h) {
+    if (!h) return;
+    currentHod = h;
+    var photo = window.ATI_PROFILE_PHOTO;
+    var set = function (id, value) { var el = $(id); if (el) el.textContent = value || '—'; };
+    set('profileName', h.full_name);
+    set('profileEmail', h.email);
+    set('profileStaffId', h.staff_id);
+    set('profilePhone', h.phone);
+    set('profileDept', h.department);
+    set('profileCreated', photo ? photo.fmtDate(h.created_at) : '—');
+    set('hodProfileHeading', h.full_name || 'HOD');
+    set('hodProfileSubtitle', [h.department ? (h.department + ' department') : 'Department not set', h.email].filter(Boolean).join(' · '));
+    var counts = window.__hodCounts || {};
+    set('profileTeachersCount', counts.teachers_count != null ? String(counts.teachers_count) : '—');
+    set('profileClassesCount', departmentClasses.length ? String(departmentClasses.length) : '—');
+    var ph = $('hodProfilePhoto');
+    if (ph && photo) ph.innerHTML = photo.html(h.avatar_url, h.full_name, 96);
+    var rm = $('hodRemovePhotoBtn'); if (rm) rm.hidden = !h.avatar_url;
+  }
+
+  async function handleHodPhotoChange(ev) {
+    var file = (ev.target.files || [])[0];
+    if (!file || !client || !window.ATI_PROFILE_PHOTO) return;
+    setMsg('hodPhotoMessage', 'Uploading photo…', false);
+    try {
+      var ext = file.type === 'image/png' ? 'png' : (file.type === 'image/webp' ? 'webp' : 'jpg');
+      var url = await window.ATI_PROFILE_PHOTO.upload(client, {
+        file: file, path: currentHod.user_id + '/hod-profile.' + ext,
+        table: 'hods', user_id: currentHod.user_id
+      });
+      currentHod.avatar_url = url;
+      renderHodProfile(currentHod);
+      setMsg('hodPhotoMessage', 'Profile photo updated.', false);
+      toast('Profile photo updated.');
+    } catch (e) { setMsg('hodPhotoMessage', e.message || 'Could not upload photo.', true); }
+    finally { ev.target.value = ''; }
+  }
+
+  async function removeHodPhoto() {
+    if (!client || !currentHod.user_id || !window.ATI_PROFILE_PHOTO) return;
+    setMsg('hodPhotoMessage', 'Removing photo…', false);
+    try {
+      var path = currentHod.user_id + '/hod-profile.jpg';
+      await window.ATI_PROFILE_PHOTO.remove(client, { path: path, table: 'hods', user_id: currentHod.user_id });
+      await window.ATI_PROFILE_PHOTO.remove(client, { path: currentHod.user_id + '/hod-profile.png', table: 'hods', user_id: currentHod.user_id });
+      await window.ATI_PROFILE_PHOTO.remove(client, { path: currentHod.user_id + '/hod-profile.webp', table: 'hods', user_id: currentHod.user_id });
+      currentHod.avatar_url = null;
+      renderHodProfile(currentHod);
+      setMsg('hodPhotoMessage', 'Profile photo removed.', false);
+    } catch (e) { setMsg('hodPhotoMessage', e.message || 'Could not remove photo.', true); }
+  }
+
+  async function openTeacherProfile(teacherUserId) {
+    if (!teacherUserId) return;
+    var modal = $('teacherProfileModal');
+    var body = $('teacherProfileBody');
+    if (!modal || !body) return;
+    modal.hidden = false; modal.style.display = 'flex';
+    body.innerHTML = 'Loading teacher profile…';
+    try {
+      var res = await invoke('get_teacher_profile', { teacher_user_id: teacherUserId });
+      var t = res.teacher || {};
+      var photo = window.ATI_PROFILE_PHOTO;
+      var items = [
+        ['Full name', t.full_name], ['Email', t.email], ['Staff ID', t.staff_id],
+        ['Phone', t.phone], ['Department / programme', t.department],
+        ['Approval status', t.approval_status || t.status],
+        ['Account status', t.is_active === false ? 'Inactive' : 'Active'],
+        ['Member since', photo ? photo.fmtDate(t.created_at) : '—'],
+        ['Approved on', photo ? photo.fmtDate(t.approved_at) : '—']
+      ];
+      body.innerHTML =
+        '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">' +
+          (photo ? photo.html(t.avatar_url, t.full_name, 88) : '') +
+          '<div><h3 style="margin:0 0 4px;">' + esc(t.full_name || 'Teacher') + '</h3>' +
+          '<div class="muted">' + esc(t.department || 'Department not set') + '</div>' +
+          '<div style="margin-top:6px;"><span class="status status-approved">Read-only profile</span></div></div>' +
+        '</div>' +
+        '<div class="detail-grid">' + items.map(function (pair) {
+          return '<div class="detail-item"><small>' + esc(pair[0]) + '</small><div>' + esc(pair[1] || '—') + '</div></div>';
+        }).join('') + '</div>' +
+        '<h3 style="margin:18px 0 8px;font-size:1rem;">Classes &amp; subjects in your department</h3>' +
+        '<div class="table-wrap"><table><thead><tr><th>Class</th><th>Subject</th><th>Semester</th><th>Academic year</th></tr></thead><tbody>' +
+        ((res.assignments || []).length
+          ? res.assignments.map(function (a) {
+              return '<tr><td>' + esc(a.class_name) + '</td><td>' + esc(a.subject) + '</td><td>' + esc(a.semester_name || '—') + '</td><td>' + esc(a.academic_year || '—') + '</td></tr>';
+            }).join('')
+          : '<tr><td colspan="4" class="muted">No active assignments in your department.</td></tr>') +
+        '</tbody></table></div>' +
+        (res.assignments_in_other_departments ? '<p class="muted" style="margin-top:8px;">' + esc(String(res.assignments_in_other_departments)) + ' active assignment(s) in other departments are not shown.</p>' : '');
+    } catch (e) {
+      body.innerHTML = '<p class="message error">' + esc(e.message || 'Could not load teacher profile.') + '</p>';
+    }
+  }
+
+  function closeTeacherProfile() {
+    var modal = $('teacherProfileModal');
+    if (modal) { modal.hidden = true; modal.style.display = 'none'; }
+  }
+
   function renderTeachers() {
     var tbody = $('teachersRows');
     if (!tbody) return;
     if (!teachers.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No teacher assignments yet.</td></tr>'; return; }
     tbody.innerHTML = teachers.map(function (t) {
-      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.semester_name || '—') + '</td><td><button type="button" class="button button-outline btn-sm" data-remove-assignment="' + esc(t.assignment_id || '') + '">Remove</button></td></tr>';
+      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.semester_name || '—') + '</td><td><button type="button" class="button button-outline btn-sm" data-teacher-profile="' + esc(t.teacher_user_id || '') + '" style="margin-right:6px;">Profile</button><button type="button" class="button button-outline btn-sm" data-remove-assignment="' + esc(t.assignment_id || '') + '">Remove</button></td></tr>';
     }).join('');
   }
 
   function renderApprovedTeachers() {
     var body = $('approvedTeachersRows');
     if (!body) return;
-    if (!approvedTeachers.length) { body.innerHTML = '<tr><td colspan="4" class="muted">No approved teachers yet.</td></tr>'; return; }
+    if (!approvedTeachers.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No approved teachers yet.</td></tr>'; return; }
     body.innerHTML = approvedTeachers.map(function (t) {
-      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.staff_id || '—') + '</td><td>' + esc(t.department || 'Any department') + '</td></tr>';
+      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.staff_id || '—') + '</td><td>' + esc(t.department || 'Any department') + '</td><td><button type="button" class="button button-outline btn-sm" data-teacher-profile="' + esc(t.user_id || '') + '">View profile</button></td></tr>';
     }).join('');
   }
 
@@ -722,6 +826,7 @@
     if ($('classesDeptLabel')) $('classesDeptLabel').textContent = hod.department ? (hod.department + ' department') : 'your department';
     $('profileEmail').textContent = hod.email || '';
     $('sidebarUserEmail').textContent = hod.email || '';
+    renderHodProfile(hod);
     loadDashboard();
   }
   function showLogin() {
@@ -955,9 +1060,19 @@
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
     var assignTeacherForm = $('assignTeacherForm'); if (assignTeacherForm) assignTeacherForm.addEventListener('submit', submitTeacherAssignment);
     var teachersRows = $('teachersRows'); if (teachersRows) teachersRows.addEventListener('click', function(e){
+      var profileBtn = e.target.closest('[data-teacher-profile]');
+      if (profileBtn) { openTeacherProfile(profileBtn.getAttribute('data-teacher-profile')); return; }
       var btn = e.target.closest('[data-remove-assignment]');
       if (btn) removeTeacherAssignment(btn.getAttribute('data-remove-assignment'));
     });
+    var approvedTeachersRows = $('approvedTeachersRows'); if (approvedTeachersRows) approvedTeachersRows.addEventListener('click', function(e){
+      var profileBtn = e.target.closest('[data-teacher-profile]');
+      if (profileBtn) openTeacherProfile(profileBtn.getAttribute('data-teacher-profile'));
+    });
+    var hodPhotoInput = $('hodPhotoInput'); if (hodPhotoInput) hodPhotoInput.addEventListener('change', handleHodPhotoChange);
+    var hodRemovePhotoBtn = $('hodRemovePhotoBtn'); if (hodRemovePhotoBtn) hodRemovePhotoBtn.addEventListener('click', removeHodPhoto);
+    var closeTeacherProfileBtn = $('closeTeacherProfileBtn'); if (closeTeacherProfileBtn) closeTeacherProfileBtn.addEventListener('click', closeTeacherProfile);
+    var teacherProfileModal = $('teacherProfileModal'); if (teacherProfileModal) teacherProfileModal.addEventListener('click', function(e){ if (e.target === teacherProfileModal) closeTeacherProfile(); });
     var createClassForm = $('createClassForm'); if (createClassForm) createClassForm.addEventListener('submit', saveClass);
     var editClassForm = $('editClassForm'); if (editClassForm) editClassForm.addEventListener('submit', handleEditClass);
     var cancelClassEditBtn = $('cancelClassEditBtn'); if (cancelClassEditBtn) cancelClassEditBtn.addEventListener('click', closeEditClassDialog);

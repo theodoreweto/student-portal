@@ -79,7 +79,7 @@ Deno.serve(async (request: Request) => {
   const user = userData.user;
 
   const { data: hod, error: hErr } = await adminClient
-    .from("hods").select("user_id, full_name, email, department, department_id, is_active, staff_id, deleted_at").eq("user_id", user.id).maybeSingle();
+    .from("hods").select("user_id, full_name, email, phone, department, department_id, is_active, staff_id, avatar_url, created_at, updated_at, deleted_at").eq("user_id", user.id).maybeSingle();
   if (hErr) { console.error(hErr.message); return jsonResponse({ error: "Could not verify HOD account." }, 500, headers); }
   if (!hod || !hod.is_active || hod.deleted_at) return jsonResponse({ error: "This account is not an active HOD account." }, 403, headers);
   const dept = String(hod.department || "").trim();
@@ -524,7 +524,7 @@ Deno.serve(async (request: Request) => {
       }
       return jsonResponse({
         department: dept,
-        hod: { user_id: hod.user_id, full_name: hod.full_name, email: hod.email || user.email || "", department: hod.department, department_id: hodDeptId },
+        hod: { ...hod, email: hod.email || user.email || "", department_id: hodDeptId },
         teachers_count: teacherIds.length,
         assignments_count: assignments.length,
         students_count: students.length,
@@ -855,7 +855,7 @@ Deno.serve(async (request: Request) => {
   if (action === "list_approved_teachers") {
     const { data, error } = await adminClient
       .from("teachers")
-      .select("user_id, full_name, email, phone, staff_id, department, approval_status, status, is_active")
+      .select("user_id, full_name, email, phone, staff_id, department, approval_status, status, is_active, avatar_url, created_at, approved_at")
       .order("full_name", { ascending: true })
       .limit(500);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not load approved teachers." }, 500, headers); }
@@ -864,6 +864,43 @@ Deno.serve(async (request: Request) => {
       return t.is_active !== false && (st === "approved" || st === "active" || !st);
     });
     return jsonResponse({ teachers: approved }, 200, headers);
+  }
+
+  if (action === "get_teacher_profile") {
+    const teacherUserId = String(body.teacher_user_id || "").trim();
+    if (!isUuid(teacherUserId)) return jsonResponse({ error: "A valid teacher_user_id is required." }, 400, headers);
+    const { data: t, error } = await adminClient.from("teachers")
+      .select("user_id, full_name, email, phone, staff_id, department, department_id, approval_status, status, is_active, avatar_url, registration_source, approved_at, created_at, updated_at")
+      .eq("user_id", teacherUserId).maybeSingle();
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher profile." }, 500, headers); }
+    if (!t) return jsonResponse({ error: "Teacher profile not found." }, 404, headers);
+    const st = String((t as any).approval_status || (t as any).status || "approved").toLowerCase();
+    if (t.is_active === false || !["approved", "active", ""].includes(st)) {
+      return jsonResponse({ error: "Only approved active teacher profiles can be viewed." }, 403, headers);
+    }
+    const { data: assignmentRows } = await adminClient.from("teacher_class_assignments")
+      .select("id, class_name, subject, semester_name, department, academic_year, is_active")
+      .eq("teacher_user_id", teacherUserId).order("class_name", { ascending: true });
+    const deptClasses = await listDeptClasses(true);
+    const deptClassNames = new Set(deptClasses.map((c: any) => String(c.name || "").trim().toLowerCase()));
+    const deptName = dept.toLowerCase();
+    const active = (assignmentRows || []).filter((a: any) => a.is_active !== false);
+    const inDept = active.filter((a: any) => {
+      const cls = String(a.class_name || "").trim().toLowerCase();
+      const dep = String(a.department || "").trim().toLowerCase();
+      if (deptClassNames.size && deptClassNames.has(cls)) return true;
+      return !!deptName && dep === deptName;
+    });
+    return jsonResponse({
+      read_only: true,
+      teacher: { ...t, email: t.email || "" },
+      assignments: inDept.map((a: any) => ({
+        class_name: a.class_name, subject: a.subject, semester_name: a.semester_name || "",
+        academic_year: a.academic_year || "", department: a.department || "",
+      })),
+      assignments_in_other_departments: active.length - inDept.length,
+      department_scope: dept || null,
+    }, 200, headers);
   }
 
   if (action === "assign_teacher_subject") {

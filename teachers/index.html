@@ -11,14 +11,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612260200">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260200">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260200">
+  <link rel="stylesheet" href="teachers.css?v=202612260300">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260300">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612260200" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612260200" defer></script>
-  <script src="teachers.js?v=202612260200" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260300" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260300" defer></script>
+  <script src="../shared/ati-profile-photo.js?v=202612260300" defer></script>
+  <script src="teachers.js?v=202612260300" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -385,12 +386,35 @@
 
         <section class="view" data-view="profile" hidden>
           <section class="card">
-            <h2>My profile</h2>
-            <p class="muted">Your teacher account details.</p>
+            <div class="card-heading">
+              <div><h2>My profile</h2><p class="muted">Your teacher account details and profile photo.</p></div>
+              <span class="status status-approved">Active teacher</span>
+            </div>
+            <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:18px;">
+              <div id="teacherProfilePhoto"></div>
+              <div style="flex:1;min-width:220px;">
+                <h3 id="teacherProfileHeading" style="margin:0 0 4px;">—</h3>
+                <div class="muted" id="teacherProfileSubtitle">—</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                  <label class="button button-outline btn-sm" style="margin:0;cursor:pointer;">Change photo<input id="teacherPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;"></label>
+                  <button id="teacherRemovePhotoBtn" class="button button-outline btn-sm" type="button" hidden>Remove photo</button>
+                </div>
+                <p id="teacherPhotoMessage" class="message" role="status"></p>
+              </div>
+            </div>
             <div class="detail-grid" id="profileDetails">
+              <div class="detail-item"><small>Full name</small><div id="profileName">—</div></div>
               <div class="detail-item"><small>Email</small><div id="profileEmail">—</div></div>
+              <div class="detail-item"><small>Staff ID</small><div id="profileStaffId">—</div></div>
+              <div class="detail-item"><small>Phone</small><div id="profilePhone">—</div></div>
+              <div class="detail-item"><small>Department / programme</small><div id="profileDept">—</div></div>
               <div class="detail-item"><small>Role</small><div id="profileRole">Teacher</div></div>
-              <div class="detail-item"><small>Status</small><div id="profileStatus">Active</div></div>
+              <div class="detail-item"><small>Approval status</small><div id="profileApproval">Approved</div></div>
+              <div class="detail-item"><small>Account status</small><div id="profileStatus">Active</div></div>
+              <div class="detail-item"><small>Member since</small><div id="profileCreated">—</div></div>
+              <div class="detail-item"><small>Assigned classes</small><div id="profileClassesCount">—</div></div>
+              <div class="detail-item"><small>Assigned subjects</small><div id="profileSubjects">—</div></div>
+              <div class="detail-item"><small>Semesters</small><div id="profileSemesters">—</div></div>
             </div>
           </section>
         </section>

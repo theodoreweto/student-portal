@@ -123,6 +123,7 @@
       var email = (d.teacher && d.teacher.email) || '';
       $('profileEmail').textContent = email || '—';
       $('sidebarTeacherEmail').textContent = email;
+      renderTeacherProfile(Object.assign({}, currentTeacher, d.teacher || {}));
     } catch (e) {
       console.error(e);
       setMsg('classesMessage', e.message || 'Could not load teacher data.', true);
@@ -590,12 +591,72 @@
   }
   function detail(label, value) { return '<div class="detail-item"><small>'+escapeHtml(label)+'</small><div>'+escapeHtml(value == null || value === '' ? '—' : String(value))+'</div></div>'; }
 
+  var currentTeacher = {};
+
+  function renderTeacherProfile(t) {
+    if (!t) return;
+    currentTeacher = t;
+    var photo = window.ATI_PROFILE_PHOTO;
+    var set = function (id, value) { var el = $(id); if (el) el.textContent = value || '—'; };
+    set('profileName', t.full_name);
+    set('profileEmail', t.email);
+    set('profileStaffId', t.staff_id);
+    set('profilePhone', t.phone);
+    set('profileDept', t.department);
+    set('profileApproval', t.approval_status || t.status || 'Approved');
+    set('profileStatus', t.is_active === false ? 'Inactive' : 'Active');
+    set('profileCreated', photo ? photo.fmtDate(t.created_at) : '—');
+    set('teacherProfileHeading', t.full_name || 'Teacher');
+    set('teacherProfileSubtitle', [t.department || 'Department not set', t.email].filter(Boolean).join(' · '));
+    var uniqueClasses = [...new Set(classes.map(function (c) { return c.class_name; }).filter(Boolean))];
+    var uniqueSubjects = [...new Set(classes.map(function (c) { return c.subject; }).filter(Boolean))];
+    var uniqueSemesters = [...new Set(classes.map(function (c) { return c.semester; }).filter(Boolean))];
+    set('profileClassesCount', String(uniqueClasses.length));
+    set('profileSubjects', uniqueSubjects.join(', '));
+    set('profileSemesters', uniqueSemesters.join(', '));
+    var ph = $('teacherProfilePhoto');
+    if (ph && photo) ph.innerHTML = photo.html(t.avatar_url, t.full_name, 96);
+    var rm = $('teacherRemovePhotoBtn'); if (rm) rm.hidden = !t.avatar_url;
+  }
+
+  async function handleTeacherPhotoChange(ev) {
+    var file = (ev.target.files || [])[0];
+    if (!file || !client || !window.ATI_PROFILE_PHOTO) return;
+    setMsg('teacherPhotoMessage', 'Uploading photo…', false);
+    try {
+      var ext = file.type === 'image/png' ? 'png' : (file.type === 'image/webp' ? 'webp' : 'jpg');
+      var url = await window.ATI_PROFILE_PHOTO.upload(client, {
+        file: file, path: currentTeacher.user_id + '/teacher-profile.' + ext,
+        table: 'teachers', user_id: currentTeacher.user_id
+      });
+      currentTeacher.avatar_url = url;
+      renderTeacherProfile(currentTeacher);
+      setMsg('teacherPhotoMessage', 'Profile photo updated.', false);
+      toast('Profile photo updated.');
+    } catch (e) { setMsg('teacherPhotoMessage', e.message || 'Could not upload photo.', true); }
+    finally { ev.target.value = ''; }
+  }
+
+  async function removeTeacherPhoto() {
+    if (!client || !currentTeacher.user_id || !window.ATI_PROFILE_PHOTO) return;
+    setMsg('teacherPhotoMessage', 'Removing photo…', false);
+    try {
+      await window.ATI_PROFILE_PHOTO.remove(client, { path: currentTeacher.user_id + '/teacher-profile.jpg', table: 'teachers', user_id: currentTeacher.user_id });
+      await window.ATI_PROFILE_PHOTO.remove(client, { path: currentTeacher.user_id + '/teacher-profile.png', table: 'teachers', user_id: currentTeacher.user_id });
+      await window.ATI_PROFILE_PHOTO.remove(client, { path: currentTeacher.user_id + '/teacher-profile.webp', table: 'teachers', user_id: currentTeacher.user_id });
+      currentTeacher.avatar_url = null;
+      renderTeacherProfile(currentTeacher);
+      setMsg('teacherPhotoMessage', 'Profile photo removed.', false);
+    } catch (e) { setMsg('teacherPhotoMessage', e.message || 'Could not remove photo.', true); }
+  }
+
   function showDashboard(teacher) {
     $('loginPanel').hidden = true; $('dashboardPanel').hidden = false;
     $('teacherIdentity').textContent = teacher.full_name || 'Teacher';
     $('teacherIdentity').hidden = false; $('logoutButton').hidden = false; $('sidebarToggle').hidden = false;
     $('profileEmail').textContent = teacher.email || '';
     $('sidebarTeacherEmail').textContent = teacher.email || '';
+    renderTeacherProfile(teacher);
     loadDashboard();
   }
   function showLogin() {
@@ -712,6 +773,8 @@
       var el = $(id); if (el) el.addEventListener('change', renderSubmittedResults);
     });
     var closeDetail = $('closeSubmittedDetailBtn'); if (closeDetail) closeDetail.addEventListener('click', function(){ selectedSubmittedKey = null; renderSubmittedDetail(); });
+    var teacherPhotoInput = $('teacherPhotoInput'); if (teacherPhotoInput) teacherPhotoInput.addEventListener('change', handleTeacherPhotoChange);
+    var teacherRemovePhotoBtn = $('teacherRemovePhotoBtn'); if (teacherRemovePhotoBtn) teacherRemovePhotoBtn.addEventListener('click', removeTeacherPhoto);
     var closePm = $('closeProfileModal'); if (closePm) closePm.addEventListener('click', function(){ $('profileModal').style.display='none'; });
     var pm = $('profileModal'); if (pm) pm.addEventListener('click', function(e){ if (e.target === pm) pm.style.display='none'; });
     restoreSession();

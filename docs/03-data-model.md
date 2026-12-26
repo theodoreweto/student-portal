@@ -95,8 +95,8 @@ erDiagram
 
 | Table | Key columns & relationships | Purpose |
 | --- | --- | --- |
-| `hods` | PK `user_id → auth.users CASCADE`; UNIQUE `staff_id`; FK `department_id → departments SET NULL`, `deleted_by → auth.users SET NULL`. `full_name`, `email`, `department`, `phone`, `is_active`, `deleted_at`. Partial unique index `hods_one_active_per_department_idx` on `lower(trim(department))`. | One active HOD per department; department authorization via `department_id`. |
-| `teachers` | PK `user_id → auth.users CASCADE`; UNIQUE `staff_id`; FKs `department_id → departments SET NULL`, `approved_by`/`suspended_by → auth.users SET NULL`. `full_name`, `email`, `phone`, `is_active`, `status` (`active`/`inactive`), `department`, `approval_status` (`pending`/`approved`/`rejected`/`suspended`), `registration_source`, `approved_at`, `rejected_reason`, `suspended_at`. | Teacher identity and approval state. |
+| `hods` | PK `user_id → auth.users CASCADE`; UNIQUE `staff_id`; FK `department_id → departments SET NULL`, `deleted_by → auth.users SET NULL`. `full_name`, `email`, `department`, `phone`, `avatar_url`, `is_active`, `deleted_at`. Partial unique index `hods_one_active_per_department_idx` on `lower(trim(department))`. | One active HOD per department; department authorization via `department_id`. |
+| `teachers` | PK `user_id → auth.users CASCADE`; UNIQUE `staff_id`; FKs `department_id → departments SET NULL`, `approved_by`/`suspended_by → auth.users SET NULL`. `full_name`, `email`, `phone`, `avatar_url`, `is_active`, `status` (`active`/`inactive`), `department`, `approval_status` (`pending`/`approved`/`rejected`/`suspended`), `registration_source`, `approved_at`, `rejected_reason`, `suspended_at`. | Teacher identity and approval state. |
 | `teacher_class_assignments` | PK `id`; FK `teacher_user_id → teachers CASCADE`; UNIQUE `(teacher_user_id, class_name, subject, semester_name)` + partial active unique index. `class_name`, `subject`, `semester_name`, `department`, `academic_year`, `programme`, `is_active`, `ended_at`. | Authorizes which classes/subjects/semesters a teacher may access. |
 | `teacher_self_registrations` | PK `id`; UNIQUE + FK `user_id → auth.users CASCADE`; `reviewed_by → auth.users SET NULL`. `full_name`, `staff_id`, `email`, `phone`, `status`, `admin_note`, `reviewed_at`. | Tracks self-registration review (no department/class/subject preselection). |
 | `parents` | PK `user_id → auth.users CASCADE`. `full_name`, `email`, `phone`, `is_active`. | Minimal parent account provisioned by staff, never self-registered. |
@@ -144,8 +144,8 @@ All `public.*` tables have RLS enabled. There are **no DELETE policies for `auth
 | --- | --- |
 | Student | SELECT own `student_profiles` (`deleted_at is null`), `academic_semesters`, `timetable_entries`, `attendance_records`, `fee_items`, `fee_payments`, `announcement_reads`, `student_assignments`, `student_preferences`; SELECT `announcements` where `user_id is null or user_id = auth.uid()`; SELECT `student_grades` where `user_id = auth.uid() and is_published`; UPDATE only `student_phone`, `guardian_phone`, `avatar_url` on own profile; INSERT/UPDATE own `announcement_reads` and `student_preferences`; execute `get_my_subjects_and_teachers()`. |
 | Admissions staff | SELECT own `admissions_staff` row; active staff can SELECT `admission_applications`, `admission_application_documents`, `admission_status_events`. |
-| Teacher | SELECT own `teachers` row **only if** `is_active = true and approval_status = 'approved'`; SELECT own `teacher_class_assignments` only when approved. |
-| HOD | SELECT own `hods` row where `is_active = true`. |
+| Teacher | SELECT own `teachers` row **only if** `is_active = true and approval_status = 'approved'`; SELECT own `teacher_class_assignments` only when approved; UPDATE only `avatar_url` on own row. |
+| HOD | SELECT own `hods` row where `is_active = true`; UPDATE only `avatar_url` on own row. |
 | Parent | SELECT own `parents` row where `is_active = true` and own `parent_student_links`. |
 | Everyone else | Service-role-managed tables (`departments`, `department_subjects`, `department_classes`, all `result_*`, `notifications`, `notification_reads`, `*_account_requests`, `teacher_self_registrations`, `recycle_bin_*`, counters and tokens) have RLS enabled with **no authenticated policies** and `revoke all from anon, authenticated`. |
 

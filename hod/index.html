@@ -11,14 +11,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612260000">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260000">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260000">
+  <link rel="stylesheet" href="hod.css?v=202612260300">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260300">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260300">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612260000" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612260000" defer></script>
-  <script src="hod.js?v=202612260000" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260300" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260300" defer></script>
+  <script src="../shared/ati-profile-photo.js?v=202612260300" defer></script>
+  <script src="hod.js?v=202612260300" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -230,8 +231,8 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th></tr></thead>
-                <tbody id="approvedTeachersRows"><tr><td colspan="4" class="muted">No approved teachers yet.</td></tr></tbody>
+                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Action</th></tr></thead>
+                <tbody id="approvedTeachersRows"><tr><td colspan="5" class="muted">No approved teachers yet.</td></tr></tbody>
               </table>
             </div>
           </section>
@@ -364,18 +365,51 @@
 
         <section class="view" data-view="profile" hidden>
           <section class="card">
-            <h2>My profile</h2>
-            <p class="muted">Your HOD account details.</p>
+            <div class="card-heading">
+              <div><h2>My profile</h2><p class="muted">Your HOD account details and profile photo.</p></div>
+              <span class="status status-approved">Active HOD</span>
+            </div>
+            <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:18px;">
+              <div id="hodProfilePhoto"></div>
+              <div style="flex:1;min-width:220px;">
+                <h3 id="hodProfileHeading" style="margin:0 0 4px;">—</h3>
+                <div class="muted" id="hodProfileSubtitle">—</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                  <label class="button button-outline btn-sm" style="margin:0;cursor:pointer;">Change photo<input id="hodPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;"></label>
+                  <button id="hodRemovePhotoBtn" class="button button-outline btn-sm" type="button" hidden>Remove photo</button>
+                </div>
+                <p id="hodPhotoMessage" class="message" role="status"></p>
+              </div>
+            </div>
             <div class="detail-grid" id="profileDetails">
-              <div class="detail-item"><small>Name</small><div id="profileName">—</div></div>
+              <div class="detail-item"><small>Full name</small><div id="profileName">—</div></div>
               <div class="detail-item"><small>Email</small><div id="profileEmail">—</div></div>
+              <div class="detail-item"><small>Staff ID</small><div id="profileStaffId">—</div></div>
+              <div class="detail-item"><small>Phone</small><div id="profilePhone">—</div></div>
               <div class="detail-item"><small>Department</small><div id="profileDept">—</div></div>
               <div class="detail-item"><small>Role</small><div id="profileRole">Head of Department</div></div>
+              <div class="detail-item"><small>Account status</small><div id="profileStatus">Active</div></div>
+              <div class="detail-item"><small>Member since</small><div id="profileCreated">—</div></div>
+              <div class="detail-item"><small>Assigned teachers</small><div id="profileTeachersCount">—</div></div>
+              <div class="detail-item"><small>Department classes</small><div id="profileClassesCount">—</div></div>
             </div>
           </section>
         </section>
       </section>
     </main>
+  </div>
+
+  <div id="teacherProfileModal" hidden style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:70;">
+    <div class="card" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;background:#fff;">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">Teacher profile</h2>
+          <p class="muted" style="margin:4px 0 0;">Read-only view — no edits can be made here.</p>
+        </div>
+        <button id="closeTeacherProfileBtn" class="button button-outline btn-sm" type="button">Close</button>
+      </div>
+      <div id="teacherProfileBody" class="muted">Loading…</div>
+    </div>
   </div>
 
   <div id="studentProfileModal" hidden style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:60;">
