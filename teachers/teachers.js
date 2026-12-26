@@ -78,7 +78,7 @@
       classes: ['My classes', 'Classes and subjects assigned to you.'],
       scores: ['Enter scores', 'Record assessment scores for your students.'],
       'submitted-results': ['Submitted results', 'Review submitted results for your assigned classes.'],
-      students: ['Students', 'View students in your assigned classes.'],
+      students: ['Students', 'Choose an assigned class to browse and search its students.'],
       profile: ['My profile', 'Your teacher account details.'],
       'data-manager': ['Data & recycle bin', 'Edit or delete records in your workspace, then recover or permanently delete items from the recycle bin.']
     };
@@ -96,6 +96,7 @@
       }
     }
     if (view === 'submitted-results') loadSubmittedResults();
+    if (view === 'students') backToStudentClasses();
     closeSidebar();
   }
 
@@ -116,6 +117,7 @@
         academic_years: d.academic_years || [],
       };
       renderClasses();
+      renderStudentClassPicker();
       renderStudents();
       fillScoreSelectors();
       var email = (d.teacher && d.teacher.email) || '';
@@ -135,18 +137,107 @@
     }).join('');
   }
 
+  var selectedStudentClass = null;
+
+  function assignedClassGroups() {
+    var map = new Map();
+    (classes || []).forEach(function (c) {
+      var name = String(c.class_name || '').trim();
+      if (!name) return;
+      if (!map.has(name)) {
+        map.set(name, {
+          class_name: name, department: c.department || '', programme: c.department || '',
+          student_count: c.student_count || 0, subjects: [], semesters: [], academic_years: []
+        });
+      }
+      var g = map.get(name);
+      if (c.subject && g.subjects.indexOf(c.subject) === -1) g.subjects.push(c.subject);
+      if (c.semester && g.semesters.indexOf(c.semester) === -1) g.semesters.push(c.semester);
+      if (c.academic_year && g.academic_years.indexOf(c.academic_year) === -1) g.academic_years.push(c.academic_year);
+      if (!g.department && c.department) { g.department = c.department; g.programme = c.department; }
+      g.student_count = Math.max(g.student_count, c.student_count || 0);
+    });
+    // Include classes inferred from the roster if assignment metadata is incomplete.
+    (students || []).forEach(function (s) {
+      var name = String(s.class_name || s.form || '').trim();
+      if (!name || map.has(name)) return;
+      map.set(name, {
+        class_name: name, department: s.programme || s.department || '', programme: s.programme || s.department || '',
+        student_count: 0, subjects: [], semesters: [], academic_years: []
+      });
+    });
+    return [...map.values()].map(function (g) {
+      var count = (students || []).filter(function (s) { return (s.class_name || s.form) === g.class_name; }).length;
+      g.student_count = count || g.student_count;
+      return g;
+    }).sort(function (a, b) { return a.class_name.localeCompare(b.class_name); });
+  }
+
+  function renderStudentClassPicker() {
+    var tbody = $('studentClassesRows'); if (!tbody) return;
+    var q = (($('classSearch') || {}).value || '').trim().toLowerCase();
+    var groups = assignedClassGroups().filter(function (g) {
+      var text = [g.class_name, g.programme, g.department, g.subjects.join(' '), g.semesters.join(' ')].join(' ').toLowerCase();
+      return !q || text.indexOf(q) !== -1;
+    });
+    if (!groups.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">' + (q ? 'No assigned classes match your search.' : 'No classes assigned yet. Ask the admin/HOD to assign classes to your account.') + '</td></tr>';
+      return;
+    }
+    tbody.innerHTML = groups.map(function (g) {
+      return '<tr>' +
+        '<td><strong>' + escapeHtml(g.class_name) + '</strong></td>' +
+        '<td>' + escapeHtml(g.programme || '—') + '</td>' +
+        '<td>' + escapeHtml(g.subjects.join(', ') || '—') + '</td>' +
+        '<td>' + escapeHtml(g.semesters.join(', ') || '—') + '</td>' +
+        '<td>' + escapeHtml(String(g.student_count || 0)) + '</td>' +
+        '<td><button type="button" class="button button-primary btn-sm" data-open-class="' + escapeHtml(g.class_name) + '">Open class</button></td>' +
+      '</tr>';
+    }).join('');
+    tbody.querySelectorAll('[data-open-class]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openStudentClass(btn.getAttribute('data-open-class')); });
+    });
+  }
+
+  function openStudentClass(className) {
+    selectedStudentClass = className;
+    var groups = assignedClassGroups();
+    var g = groups.find(function (x) { return x.class_name === className; }) || {};
+    $('studentClassesPanel').hidden = true;
+    $('studentClassDetailPanel').hidden = false;
+    $('studentClassTitle').textContent = className;
+    $('studentClassMeta').textContent = [
+      g.programme || g.department || '',
+      g.subjects.length ? ('Subjects: ' + g.subjects.join(', ')) : '',
+      g.semesters.length ? ('Semester: ' + g.semesters.join(', ')) : '',
+      g.academic_years.length ? ('Year: ' + g.academic_years.join(', ')) : '',
+      (g.student_count || 0) + ' student(s)'
+    ].filter(Boolean).join(' · ');
+    var search = $('studentSearch'); if (search) search.value = '';
+    renderStudents();
+    var detail = $('studentClassDetailPanel');
+    if (detail && detail.scrollIntoView) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function backToStudentClasses() {
+    selectedStudentClass = null;
+    $('studentClassDetailPanel').hidden = true;
+    $('studentClassesPanel').hidden = false;
+    renderStudentClassPicker();
+  }
+
   function renderStudents() {
-    var tbody = $('studentsRows');
+    var tbody = $('studentsRows'); if (!tbody) return;
+    if (!selectedStudentClass) { tbody.innerHTML = '<tr><td colspan="5" class="muted">Open a class to see its students.</td></tr>'; return; }
     var q = (($('studentSearch')||{}).value || '').trim().toLowerCase();
-    var cf = (($('studentClassFilter')||{}).value || 'all');
     var list = students.filter(function (s) {
-      var cm = cf === 'all' || s.class_name === cf;
+      var cm = (s.class_name || s.form) === selectedStudentClass;
       var qm = !q || (String(s.full_name||'') + ' ' + String(s.student_id||'')).toLowerCase().indexOf(q) !== -1;
       return cm && qm;
-    });
-    if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" class="muted">No students to show.</td></tr>'; return; }
+    }).sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || '')); });
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" class="muted">' + (q ? 'No students in this class match your search.' : 'No students found in this class.') + '</td></tr>'; return; }
     tbody.innerHTML = list.map(function (s) {
-      return '<tr><td>' + escapeHtml(s.full_name) + '</td><td>' + escapeHtml(s.student_id) + '</td><td>' + escapeHtml(s.class_name || '') + '</td><td>' + escapeHtml(s.programme || '') + '</td><td><button type="button" class="button button-outline btn-sm" data-student-profile="'+escapeHtml(s.user_id)+'">View</button></td></tr>';
+      return '<tr><td>' + escapeHtml(s.full_name) + '</td><td>' + escapeHtml(s.student_id) + '</td><td>' + escapeHtml(s.class_name || s.form || '') + '</td><td>' + escapeHtml(s.programme || '') + '</td><td><button type="button" class="button button-outline btn-sm" data-student-profile="'+escapeHtml(s.user_id)+'">View</button></td></tr>';
     }).join('');
     tbody.querySelectorAll('[data-student-profile]').forEach(function(btn){ btn.addEventListener('click', function(){ openStudentProfile(btn.getAttribute('data-student-profile')); }); });
   }
@@ -216,11 +307,6 @@
       semester.innerHTML = '<option value="">Select semester</option>' +
         semesters.map(function (t) { return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>'; }).join('');
       if (prevSemester && semesters.indexOf(prevSemester) !== -1) semester.value = prevSemester;
-    }
-    var cf = $('studentClassFilter');
-    if (cf) {
-      var seenC = {}; cf.innerHTML = '<option value="all">All classes</option>';
-      classes.forEach(function(c){ if (c.class_name && !seenC[c.class_name]) { seenC[c.class_name]=true; cf.innerHTML += '<option value="'+escapeHtml(c.class_name)+'">'+escapeHtml(c.class_name)+'</option>'; } });
     }
     fillSubjectsForClass();
     if (sub && prevSub) {
@@ -606,7 +692,8 @@
     applySidebarGroups();
     document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function(){ setView(b.getAttribute('data-go')); }); });
     $('studentSearch').addEventListener('input', renderStudents);
-    $('studentClassFilter').addEventListener('change', renderStudents);
+    var classSearch = $('classSearch'); if (classSearch) classSearch.addEventListener('input', renderStudentClassPicker);
+    var backClasses = $('backToClassesBtn'); if (backClasses) backClasses.addEventListener('click', backToStudentClasses);
     var scoreYear = $('scoreYear'); if (scoreYear) scoreYear.addEventListener('change', function(){ fillScoreSelectors(); });
     var scoreDepartment = $('scoreDepartment'); if (scoreDepartment) scoreDepartment.addEventListener('change', function(){ fillSubjectsForClass(); loadScores(); });
     $('scoreClass').addEventListener('change', function(){ fillSubjectsForClass(); loadScores(); });

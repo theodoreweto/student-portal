@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612260100">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260100">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260100">
+  <link rel="stylesheet" href="teachers.css?v=202612260200">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260200">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260200">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612260100" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612260100" defer></script>
-  <script src="teachers.js?v=202612260100" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260200" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260200" defer></script>
+  <script src="teachers.js?v=202612260200" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -339,19 +339,37 @@
         </section>
 
         <section class="view" data-view="students" hidden>
-          <section class="card">
+          <section id="studentClassesPanel" class="card">
             <div class="card-heading">
-              <div><h2>Students</h2><p class="muted">View students in your assigned classes.</p></div>
+              <div><h2>My classes</h2><p class="muted">Choose an assigned class to see its students.</p></div>
             </div>
             <div class="toolbar">
-              <label class="search-field">Search
-                <input id="studentSearch" type="search" placeholder="Name or student ID">
-              </label>
-              <label class="filter-field">Class
-                <select id="studentClassFilter"><option value="all">All classes</option></select>
+              <label class="search-field">Find a class
+                <input id="classSearch" type="search" placeholder="Class, programme or subject">
               </label>
             </div>
             <p id="studentsMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Class</th><th>Programme / department</th><th>Subjects assigned</th><th>Semester</th><th>Students</th><th>Action</th></tr></thead>
+                <tbody id="studentClassesRows"><tr><td colspan="6" class="muted">No classes assigned yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="studentClassDetailPanel" class="card" hidden style="margin-top:14px;">
+            <div class="card-heading">
+              <div>
+                <h2 id="studentClassTitle">Class students</h2>
+                <p class="muted" id="studentClassMeta"></p>
+              </div>
+              <button id="backToClassesBtn" class="button button-outline btn-sm" type="button">← Back to classes</button>
+            </div>
+            <div class="toolbar">
+              <label class="search-field">Search students
+                <input id="studentSearch" type="search" placeholder="Name or student ID in this class">
+              </label>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>Name</th><th>Student ID</th><th>Class</th><th>Programme</th><th>Action</th></tr></thead>
