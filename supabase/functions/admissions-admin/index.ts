@@ -1184,7 +1184,7 @@ Deno.serve(async (request: Request) => {
   if (body.action === "list_staff") {
     const staffRow = await requireAdmin();
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
-    const { data: teachers, error: tErr } = await adminClient.from("teachers").select("user_id, full_name, email, phone, is_active, staff_id, department, department_id, status, created_at").order("full_name");
+    const { data: teachers, error: tErr } = await adminClient.from("teachers").select("user_id, full_name, email, phone, is_active, staff_id, department, department_id, status, created_at, deleted_at, deleted_by").order("full_name");
     if (tErr) { console.error(tErr.message); return jsonResponse({ error: "Could not load teachers." }, 500, headers); }
     let hods = null; let hErr = null;
     ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, phone, department, department_id, is_active, staff_id, created_at, deleted_at, deleted_by").order("full_name"));
@@ -1233,6 +1233,68 @@ Deno.serve(async (request: Request) => {
         departments: [...deptsSet].filter(Boolean).sort(),
         semesters: [...semesterSet].filter(Boolean).sort(),
       }
+    }, 200, headers);
+  }
+
+  if (body.action === "get_staff_profile") {
+    const staffRow = await requireAdmin();
+    if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
+    const role = String(body.role || "").trim().toLowerCase();
+    const uid = String(body.user_id || "").trim();
+    if (role !== "hod" && role !== "teacher") return jsonResponse({ error: "A valid role (hod or teacher) is required." }, 400, headers);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid)) return jsonResponse({ error: "A valid user_id is required." }, 400, headers);
+
+    if (role === "hod") {
+      const { data: h, error } = await adminClient.from("hods")
+        .select("user_id, full_name, email, phone, department, department_id, avatar_url, is_active, created_at, updated_at, deleted_at")
+        .eq("user_id", uid).maybeSingle();
+      if (error) { console.error(error.message); return jsonResponse({ error: "Could not load HOD profile." }, 500, headers); }
+      if (!h) return jsonResponse({ error: "HOD profile not found." }, 404, headers);
+      const dept = String(h.department || "").trim().toLowerCase();
+      const { data: deptClasses } = await adminClient.from("department_classes").select("id,name,status").limit(500);
+      const classNames = new Set<string>();
+      for (const c of (deptClasses || []) as any[]) {
+        if ((h.department_id && c.department_id === h.department_id) || (dept && String(c.name || "").trim().toLowerCase() === dept)) {
+          classNames.add(String(c.name || "").trim());
+        }
+      }
+      let studentsCount = 0;
+      if (classNames.size) {
+        const { count } = await adminClient.from("student_profiles").select("id", { count: "exact", head: true }).in("form", [...classNames]).is("deleted_at", null);
+        studentsCount = count || 0;
+      }
+      const { data: assignmentRows } = await adminClient.from("teacher_class_assignments")
+        .select("teacher_user_id,class_name,subject,semester_name,academic_year,department,is_active").limit(2000);
+      const deptAssignments = (assignmentRows || []).filter((a: any) =>
+        a.is_active !== false &&
+        (classNames.has(String(a.class_name || "").trim()) || (dept && String(a.department || "").trim().toLowerCase() === dept)));
+      return jsonResponse({
+        read_only: true, role: "hod", profile: h,
+        summary: {
+          department_classes: classNames.size,
+          students: studentsCount,
+          teachers: new Set(deptAssignments.map((a: any) => a.teacher_user_id)).size,
+          assignments: deptAssignments.length,
+        },
+      }, 200, headers);
+    }
+
+    const { data: t, error } = await adminClient.from("teachers")
+      .select("user_id, full_name, email, phone, department, department_id, avatar_url, is_active, status, approval_status, registration_source, approved_at, created_at, updated_at, deleted_at")
+      .eq("user_id", uid).maybeSingle();
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher profile." }, 500, headers); }
+    if (!t) return jsonResponse({ error: "Teacher profile not found." }, 404, headers);
+    const { data: assignmentRows, error: aErr } = await adminClient.from("teacher_class_assignments")
+      .select("id, class_name, subject, semester_name, academic_year, department, is_active")
+      .eq("teacher_user_id", uid).order("class_name", { ascending: true });
+    if (aErr) { console.error(aErr.message); return jsonResponse({ error: "Could not load teacher assignments." }, 500, headers); }
+    const active = (assignmentRows || []).filter((a: any) => a.is_active !== false);
+    return jsonResponse({
+      read_only: true, role: "teacher", profile: t,
+      assignments: active.map((a: any) => ({
+        class_name: a.class_name, subject: a.subject, semester_name: a.semester_name || "",
+        academic_year: a.academic_year || "", department: a.department || "",
+      })),
     }, 200, headers);
   }
 
@@ -2383,8 +2445,15 @@ Deno.serve(async (request: Request) => {
     const userId = typeof body.user_id === "string" ? body.user_id : "";
     const isActive = Boolean(body.is_active);
     if (!isUuid(userId)) return jsonResponse({ error: "Valid user ID is required." }, 400, headers);
-    const { error } = await adminClient.from("teachers").update({ is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString() }).eq("user_id", userId);
+    const patch: Record<string, unknown> = {
+      is_active: isActive, status: isActive ? "active" : "inactive", updated_at: new Date().toISOString(),
+    };
+    if (isActive) { patch.deleted_at = null; patch.deleted_by = null; }
+    const { error } = await adminClient.from("teachers").update(patch).eq("user_id", userId);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not update teacher status." }, 500, headers); }
+    try {
+      await adminClient.auth.admin.updateUserById(userId, { ban_duration: isActive ? "none" : "876000h" });
+    } catch (_) {}
     return jsonResponse({ ok: true }, 200, headers);
   }
 

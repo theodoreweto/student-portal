@@ -903,6 +903,60 @@ Deno.serve(async (request: Request) => {
     }, 200, headers);
   }
 
+  if (action === "delete_teacher") {
+    if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
+    const teacherUserId = String(body.teacher_user_id || "").trim();
+    const reason = String(body.reason || "").trim();
+    if (!isUuid(teacherUserId)) return jsonResponse({ error: "A valid teacher_user_id is required." }, 400, headers);
+    if (teacherUserId === user.id) return jsonResponse({ error: "You cannot delete your own account." }, 403, headers);
+    if (reason.length < 5 || reason.length > 500) return jsonResponse({ error: "A reason between 5 and 500 characters is required." }, 400, headers);
+    const { data: t, error } = await adminClient.from("teachers")
+      .select("user_id, full_name, email, department, department_id, is_active, approval_status, status, deleted_at")
+      .eq("user_id", teacherUserId).maybeSingle();
+    if (error) { console.error(error.message); return jsonResponse({ error: "Could not load teacher account." }, 500, headers); }
+    if (!t) return jsonResponse({ error: "Teacher account was not found." }, 404, headers);
+    if (t.deleted_at) return jsonResponse({ ok: true, already_deleted: true }, 200, headers);
+    const { data: assignmentRows } = await adminClient.from("teacher_class_assignments")
+      .select("id, class_name, department, is_active").eq("teacher_user_id", teacherUserId);
+    const deptClasses = await listDeptClasses(true);
+    const deptClassNames = new Set(deptClasses.map((c: any) => String(c.name || "").trim().toLowerCase()));
+    const deptName = dept.toLowerCase();
+    const inDept = !!(t.department_id && t.department_id === hodDeptId) ||
+      (!!deptName && String(t.department || "").trim().toLowerCase() === deptName) ||
+      (assignmentRows || []).some((a: any) => a.is_active !== false && (
+        (deptClassNames.size && deptClassNames.has(String(a.class_name || "").trim().toLowerCase())) ||
+        (deptName && String(a.department || "").trim().toLowerCase() === deptName)
+      ));
+    if (!inDept) return jsonResponse({ error: "You can only delete teachers in your department." }, 403, headers);
+    const now = new Date().toISOString();
+    const { error: uErr } = await adminClient.from("teachers").update({
+      is_active: false, status: "inactive", approval_status: "suspended",
+      deleted_at: now, deleted_by: user.id, updated_at: now,
+    }).eq("user_id", teacherUserId);
+    if (uErr) { console.error(uErr.message); return jsonResponse({ error: "Could not delete teacher account." }, 500, headers); }
+    const activeIds = (assignmentRows || []).filter((a: any) => a.is_active !== false).map((a: any) => a.id);
+    if (activeIds.length) {
+      await adminClient.from("teacher_class_assignments")
+        .update({ is_active: false, ended_at: now, updated_at: now })
+        .in("id", activeIds);
+    }
+    try { await adminClient.auth.admin.updateUserById(teacherUserId, { ban_duration: "876000h" }); } catch (e) { console.error("Could not ban teacher auth user", e); }
+    try {
+      await adminClient.from("result_audit_logs").insert({
+        actor_user_id: user.id, actor_role: "hod", action: "hod_deleted_teacher",
+        entity_type: "teacher", entity_id: teacherUserId,
+        details: { teacher_name: t.full_name, department: dept, reason },
+      });
+    } catch (_e) {}
+    await notifyAdmins({
+      event_type: "teacher_deleted_by_hod",
+      title: "Teacher account deleted by HOD",
+      body: `${hod.full_name || dept} deleted teacher ${t.full_name || t.email || teacherUserId} in ${dept}. Reason: ${reason}`,
+      link_view: "staff", related_entity_type: "teacher", related_entity_id: teacherUserId,
+    });
+    return jsonResponse({ ok: true }, 200, headers);
+  }
+
   if (action === "assign_teacher_subject") {
     if (!hodDeptId) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     const teacherUserId = String(body.teacher_user_id || "").trim();

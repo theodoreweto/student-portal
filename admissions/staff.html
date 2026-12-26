@@ -11,14 +11,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="staff.css?v=202612260000">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260000">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260000">
+  <link rel="stylesheet" href="staff.css?v=202612260500">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260500">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260500">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612260000" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612260000" defer></script>
-  <script src="staff.js?v=202612260000" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260500" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260500" defer></script>
+  <script src="../shared/ati-profile-photo.js?v=202612260500" defer></script>
+  <script src="staff.js?v=202612260500" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -435,8 +436,8 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Teacher</th><th>Staff ID</th><th>Email / Phone</th><th>Registration date</th><th>Status</th><th>Review</th></tr></thead>
-                <tbody id="teacherSelfRegRows"><tr><td colspan="6" class="muted">No teacher registrations yet.</td></tr></tbody>
+                <thead><tr><th>Teacher</th><th>Email / Phone</th><th>Registration date</th><th>Status</th><th>Review</th></tr></thead>
+                <tbody id="teacherSelfRegRows"><tr><td colspan="5" class="muted">No teacher registrations yet.</td></tr></tbody>
               </table>
             </div>
             <p id="teacherSelfRegMessage" class="message" role="status"></p>
@@ -558,8 +559,8 @@
             <div class="table-wrap" style="margin-bottom:18px;">
               <h3 style="margin:0 0 8px;font-size:15px;">Heads of Department</h3>
               <table>
-                <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="hodRows"><tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr></tbody>
+                <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="hodRows"><tr><td colspan="5" class="muted">No HOD accounts yet.</td></tr></tbody>
               </table>
             </div>
 
@@ -606,8 +607,8 @@
               </div></div>
             <p id="teacherAccountSummary" class="muted" style="margin:0 0 10px;font-size:13px;"></p>
             <div class="table-wrap"><table>
-              <thead><tr><th>Name</th><th>Email</th><th>Staff ID</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody id="teacherRows"><tr><td colspan="6" class="muted">No teacher accounts yet.</td></tr></tbody>
+              <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="teacherRows"><tr><td colspan="5" class="muted">No teacher accounts yet.</td></tr></tbody>
             </table></div>
             <p id="teachersMessage" class="message" role="status"></p>
           </section>
@@ -822,6 +823,19 @@
       </form>
     </div>
   </dialog>
+
+  <div id="staffProfileModal" hidden style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:80;">
+    <div class="card" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;background:#fff;">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px;">
+        <div>
+          <h2 id="staffProfileTitle" style="margin:0;">Staff profile</h2>
+          <p class="muted" style="margin:4px 0 0;">Read-only view — no staff ID is shown.</p>
+        </div>
+        <button id="closeStaffProfileBtn" class="button button-outline btn-sm" type="button">Close</button>
+      </div>
+      <div id="staffProfileBody" class="muted">Loading…</div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

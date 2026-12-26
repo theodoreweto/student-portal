@@ -56,5 +56,6 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 - Uploads are fully validated before import (file/template/assignment/roster/duplicate/range/status/locked-row checks). Invalid files return row/student errors and no partial import.
 - Workflow states include Draft, Submitted to HOD, Returned by HOD, HOD Approved, Returned by Administrator, Admin Approved, Published. Only Admin publishes; only published results are visible to students/parents.
 - Teachers can review their submitted results on the **Submitted Results** page (filters by class/subject/semester/status plus per-student score detail), scoped to active assignments.
-- HOD and Teacher profile pages show a profile photo and key account/assignment details; staff can change only their own photo. HODs can open any approved teacher's **read-only** profile from the Teachers page.
+- HOD and Teacher profile pages show a profile photo and key account/assignment details; staff can change only their own photo. HODs can open any approved teacher's **read-only** profile from the Teachers page and can delete teachers in their own department (with a required reason; historical results are preserved and admins can restore the account).
+- The admin Staff page has **read-only profile** buttons for every HOD and every teacher (photo, contact details, status, department overview or active assignments). Staff IDs are hidden from these views and from HOD/teacher staff lists.
 - Assessment weighting and grade bands are admin-configurable in DB (`result_settings`, `result_grade_bands`).

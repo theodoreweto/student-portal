@@ -126,6 +126,72 @@
     return result.data;
   }
 
+  var staffProfile = { role: '', user_id: '' };
+
+  function closeStaffProfile() {
+    var modal = $('staffProfileModal');
+    if (modal) { modal.hidden = true; modal.style.display = 'none'; }
+  }
+
+  function staffDetail(label, value) {
+    return '<div class="detail-item"><small>' + escapeHtml(label) + '</small><div>' + escapeHtml(value || '—') + '</div></div>';
+  }
+
+  async function openStaffProfile(value) {
+    var parts = String(value || '').split('|');
+    if (parts.length !== 2 || !['hod', 'teacher'].includes(parts[0])) return;
+    staffProfile = { role: parts[0], user_id: parts[1] };
+    var modal = $('staffProfileModal');
+    var body = $('staffProfileBody');
+    var title = $('staffProfileTitle');
+    if (!modal || !body) return;
+    if (title) title.textContent = parts[0] === 'hod' ? 'HOD profile' : 'Teacher profile';
+    modal.hidden = false;
+    modal.style.display = 'flex';
+    body.innerHTML = 'Loading profile…';
+    try {
+      var res = await invokeStaffAction('get_staff_profile', { role: staffProfile.role, user_id: staffProfile.user_id });
+      var p = res.profile || {};
+      var photo = window.ATI_PROFILE_PHOTO;
+      var items = [
+        ['Full name', p.full_name], ['Email', p.email], ['Phone', p.phone],
+        ['Department / programme', p.department], ['Role', parts[0] === 'hod' ? 'Head of Department' : 'Teacher'],
+        ['Account status', p.deleted_at ? 'Deleted' : (p.is_active === false ? 'Inactive' : 'Active')],
+        ['Member since', photo ? photo.fmtDate(p.created_at) : displayDate(p.created_at)],
+      ];
+      if (parts[0] === 'teacher') {
+        items.push(['Approval status', p.approval_status || p.status || 'Approved']);
+        items.push(['Approved on', photo ? photo.fmtDate(p.approved_at) : displayDate(p.approved_at)]);
+      }
+      var extra = '';
+      if (parts[0] === 'hod' && res.summary) {
+        extra = '<h3 style="margin:18px 0 8px;font-size:1rem;">Department overview</h3><div class="detail-grid">' +
+          staffDetail('Department classes', res.summary.department_classes) +
+          staffDetail('Students', res.summary.students) +
+          staffDetail('Teachers', res.summary.teachers) +
+          staffDetail('Active assignments', res.summary.assignments) + '</div>';
+      }
+      if (parts[0] === 'teacher') {
+        extra = '<h3 style="margin:18px 0 8px;font-size:1rem;">Active class &amp; subject assignments</h3><div class="table-wrap"><table><thead><tr><th>Class</th><th>Subject</th><th>Semester</th><th>Academic year</th></tr></thead><tbody>' +
+          ((res.assignments || []).length
+            ? res.assignments.map(function (a) {
+                return '<tr><td>' + escapeHtml(a.class_name) + '</td><td>' + escapeHtml(a.subject) + '</td><td>' + escapeHtml(a.semester_name || '—') + '</td><td>' + escapeHtml(a.academic_year || '—') + '</td></tr>';
+              }).join('')
+            : '<tr><td colspan="4" class="muted">No active assignments.</td></tr>') + '</tbody></table></div>';
+      }
+      body.innerHTML =
+        '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">' +
+          (photo ? photo.html(p.avatar_url, p.full_name, 88) : '') +
+          '<div><h3 style="margin:0 0 4px;">' + escapeHtml(p.full_name || (parts[0] === 'hod' ? 'HOD' : 'Teacher')) + '</h3>' +
+          '<div class="muted">' + escapeHtml(p.department || 'Department not set') + '</div>' +
+          '<div style="margin-top:6px;"><span class="badge approved">Read-only view</span></div></div></div>' +
+        '<div class="detail-grid">' + items.map(function (pair) { return staffDetail(pair[0], pair[1]); }).join('') + '</div>' + extra +
+        '<p class="muted" style="margin-top:14px;font-size:12px;">Staff IDs are intentionally hidden in this view. No edits can be made here.</p>';
+    } catch (e) {
+      body.innerHTML = '<p class="message error">' + escapeHtml(e.message || 'Could not load profile.') + '</p>';
+    }
+  }
+
   function wireResultBatchUi() {
     var refreshResultBatchesBtn = $('refreshResultBatchesBtn'); if (refreshResultBatchesBtn) refreshResultBatchesBtn.addEventListener('click', loadResultBatches);
     var saveResultSettingsBtn = $('saveResultSettingsBtn'); if (saveResultSettingsBtn) saveResultSettingsBtn.addEventListener('click', saveResultSettings);
@@ -1437,7 +1503,7 @@
     if (summary) summary.textContent = 'Pending: ' + counts.pending + ' · Approved: ' + counts.approved + ' · Rejected: ' + counts.rejected + ' · Suspended: ' + counts.suspended;
     var filter = ($('teacherSelfRegStatusFilter') || {}).value || '';
     var list = filter ? teacherSelfRegistrations.filter(function (r) { return String(r.approval_status || r.status || 'pending').toLowerCase() === filter; }) : teacherSelfRegistrations;
-    if (!list.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No teacher registrations found for this filter.</td></tr>'; return; }
+    if (!list.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No teacher registrations found for this filter.</td></tr>'; return; }
     body.innerHTML = list.map(function(r){
       var status = String(r.approval_status || r.status || 'pending').toLowerCase();
       var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : (status === 'suspended' ? 'Suspended' : 'Pending'));
@@ -1448,7 +1514,7 @@
       var actions = status === 'pending'
         ? '<button class="button button-primary btn-sm" data-selfreg-approve="'+escapeHtml(r.user_id)+'">Approve</button> <button class="button button-outline btn-sm" data-selfreg-reject="'+escapeHtml(r.user_id)+'">Reject</button>'
         : (status === 'approved' ? '<button class="button button-outline btn-sm" data-selfreg-suspend="'+escapeHtml(r.user_id)+'">Suspend</button>' : '<span class="muted">—</span>');
-      return '<tr><td>'+who+'</td><td>'+escapeHtml(r.staff_id || '—')+'</td><td>'+contact+'</td><td>'+escapeHtml(when)+'</td><td>'+pill+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+      return '<tr><td>'+who+'</td><td>'+contact+'</td><td>'+escapeHtml(when)+'</td><td>'+pill+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
     }).join('');
     body.querySelectorAll('[data-selfreg-approve]').forEach(function(btn){
       btn.addEventListener('click', async function(){
@@ -1505,7 +1571,7 @@
         ? '<button class="button button-outline" type="button" data-approve-teacher-request="' + escapeHtml(r.id) + '">Review / approve</button>'
         : '<span class="muted">—</span>';
       return '<tr>' +
-        '<td>' + escapeHtml(r.full_name || '') + (r.staff_id ? '<div class="muted" style="font-size:12px;">' + escapeHtml(r.staff_id) + '</div>' : '') + '</td>' +
+        '<td>' + escapeHtml(r.full_name || '') + '</td>' +
         '<td>' + escapeHtml(r.email || '') + '</td>' +
         '<td>' + escapeHtml(assignment || '—') + '</td>' +
         '<td>' + escapeHtml(r.hod_department || '—') + '</td>' +
@@ -1815,19 +1881,19 @@
         if (ad !== bd) return ad - bd;
         return String(a.full_name||'').localeCompare(String(b.full_name||''));
       });
-      if (!hods.length) { hodBody.innerHTML = '<tr><td colspan="6" class="muted">No HOD accounts yet.</td></tr>'; }
+      if (!hods.length) { hodBody.innerHTML = '<tr><td colspan="5" class="muted">No HOD accounts yet.</td></tr>'; }
       else {
         hodBody.innerHTML = hods.map(function(h){
           var deleted = !!h.deleted_at;
           var active = !deleted && h.is_active !== false && h.status !== 'inactive';
           var status = deleted ? '<span class="badge rejected">Deleted</span>' : (active ? '<span class="badge approved">Active</span>' : '<span class="badge rejected">Inactive</span>');
-          var actions = deleted
+          var actions = '<button class="button button-outline btn-sm" data-staff-profile="hod|'+escapeHtml(h.user_id)+'">Profile</button> ' + (deleted
             ? '<button class="button button-outline btn-sm" data-hod-restore="'+escapeHtml(h.user_id)+'">Restore</button>'
             : '<button class="button button-outline btn-sm" data-hod-edit="'+escapeHtml(h.user_id)+'">Edit</button> ' +
               '<button class="button button-outline btn-sm" data-hod-toggle="'+escapeHtml(h.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button> ' +
-              '<button class="button button-outline btn-sm danger" data-hod-delete="'+escapeHtml(h.user_id)+'">Delete</button>';
+              '<button class="button button-outline btn-sm danger" data-hod-delete="'+escapeHtml(h.user_id)+'">Delete</button>');
           var name = escapeHtml(h.full_name) + (deleted && h.deleted_at ? '<div class="muted" style="font-size:11px;">Deleted '+escapeHtml(new Date(h.deleted_at).toLocaleString())+'</div>' : '');
-          return '<tr'+(deleted?' style="opacity:.72;"':'')+'><td>'+name+'</td><td>'+escapeHtml(h.email||'—')+'</td><td>'+escapeHtml(h.staff_id||'—')+'</td><td>'+escapeHtml(h.department||'—')+'</td><td>'+status+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+          return '<tr'+(deleted?' style="opacity:.72;"':'')+'><td>'+name+'</td><td>'+escapeHtml(h.email||'—')+'</td><td>'+escapeHtml(h.department||'—')+'</td><td>'+status+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
         }).join('');
         hodBody.querySelectorAll('[data-hod-edit]').forEach(function(btn){
           btn.addEventListener('click', function(){
@@ -1876,11 +1942,13 @@
         var a = t.is_active !== false && t.status !== 'inactive';
         return (tFilter === 'active') === a;
       }) : staffState.teachers;
-      if (!tList.length) { tBody.innerHTML = '<tr><td colspan="6" class="muted">No matching teacher accounts.</td></tr>'; }
+      if (!tList.length) { tBody.innerHTML = '<tr><td colspan="5" class="muted">No matching teacher accounts.</td></tr>'; }
       else {
         tBody.innerHTML = tList.map(function(tch){
-          var active = tch.is_active !== false && tch.status !== 'inactive';
-          return '<tr><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.staff_id||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+(active?'<span class="badge approved">Active</span>':'<span class="badge rejected">Inactive</span>')+'</td><td style="white-space:nowrap;"><button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':'Activate')+'</button></td></tr>';
+          var deleted = !!tch.deleted_at;
+          var active = !deleted && tch.is_active !== false && tch.status !== 'inactive';
+          var status = deleted ? '<span class="badge rejected">Deleted</span>' : (active ? '<span class="badge approved">Active</span>' : '<span class="badge rejected">Inactive</span>');
+          return '<tr'+(deleted?' style="opacity:.72;"':'')+'><td>'+escapeHtml(tch.full_name)+'</td><td>'+escapeHtml(tch.email||'—')+'</td><td>'+escapeHtml(tch.department||'—')+'</td><td>'+status+'</td><td style="white-space:nowrap;"><button class="button button-outline btn-sm" data-staff-profile="teacher|'+escapeHtml(tch.user_id)+'">Profile</button> <button class="button button-outline btn-sm" data-teacher-toggle="'+escapeHtml(tch.user_id)+'" data-active="'+(active?'1':'0')+'">'+(active?'Deactivate':(deleted?'Restore':'Activate'))+'</button></td></tr>';
         }).join('');
         tBody.querySelectorAll('[data-teacher-toggle]').forEach(function(btn){
           btn.addEventListener('click', async function(){
@@ -2524,6 +2592,12 @@
     var rejectStudentRequestBtn = $('rejectStudentRequestBtn'); if (rejectStudentRequestBtn) rejectStudentRequestBtn.addEventListener('click', rejectStudentRequest);
     var closeApproveStudentRequestBtn = $('closeApproveStudentRequestBtn'); if (closeApproveStudentRequestBtn) closeApproveStudentRequestBtn.addEventListener('click', function(){ $('approveStudentRequestPanel').hidden = true; });
     document.addEventListener('click', function (e) {
+      var staffProfileBtn = e.target.closest('[data-staff-profile]');
+      if (staffProfileBtn) { openStaffProfile(staffProfileBtn.getAttribute('data-staff-profile')); return; }
+      var closeStaffProfileBtn = e.target.closest('#closeStaffProfileBtn');
+      if (closeStaffProfileBtn) { closeStaffProfile(); return; }
+      var staffProfileModal = $('staffProfileModal');
+      if (staffProfileModal && e.target === staffProfileModal) { closeStaffProfile(); return; }
       var approveBtn = e.target.closest('[data-approve-teacher-request]');
       if (approveBtn) { openApproveTeacherRequest(approveBtn.getAttribute('data-approve-teacher-request')); return; }
       var approveStudentBtn = e.target.closest('[data-approve-student-request]');

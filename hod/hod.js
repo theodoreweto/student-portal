@@ -262,12 +262,34 @@
     }).join('');
   }
 
+  function teacherInHodDepartment(t) {
+    var hodDept = String(currentHod.department || '').trim().toLowerCase();
+    var tDept = String(t.department || '').trim().toLowerCase();
+    return !hodDept || !tDept || tDept === hodDept;
+  }
+
+  async function deleteTeacher(teacherUserId) {
+    var row = approvedTeachers.find(function (t) { return t.user_id === teacherUserId; }) || {};
+    var name = row.full_name || 'this teacher';
+    if (!window.confirm('Delete teacher "' + name + '"? Their account will be deactivated, their assignments ended, and they will lose portal access. Historical records are preserved.')) return;
+    var reason = window.prompt('Reason for deleting this teacher account (required):', '') || '';
+    if (reason.trim().length < 5) { toast('A reason of at least 5 characters is required.'); return; }
+    try {
+      await invoke('delete_teacher', { teacher_user_id: teacherUserId, reason: reason.trim() });
+      toast('Teacher account deleted.');
+      await loadDashboard();
+    } catch (e) { toast(e.message || 'Could not delete teacher account.'); }
+  }
+
   function renderApprovedTeachers() {
     var body = $('approvedTeachersRows');
     if (!body) return;
     if (!approvedTeachers.length) { body.innerHTML = '<tr><td colspan="4" class="muted">No approved teachers yet.</td></tr>'; return; }
     body.innerHTML = approvedTeachers.map(function (t) {
-      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.department || 'Any department') + '</td><td><button type="button" class="button button-outline btn-sm" data-teacher-profile="' + esc(t.user_id || '') + '">View profile</button></td></tr>';
+      var del = teacherInHodDepartment(t)
+        ? ' <button type="button" class="button button-outline btn-sm danger" data-teacher-delete="' + esc(t.user_id || '') + '">Delete</button>'
+        : '';
+      return '<tr><td>' + esc(t.full_name || '') + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.department || 'Any department') + '</td><td style="white-space:nowrap;"><button type="button" class="button button-outline btn-sm" data-teacher-profile="' + esc(t.user_id || '') + '">View profile</button>' + del + '</td></tr>';
     }).join('');
   }
 
@@ -1066,7 +1088,9 @@
     });
     var approvedTeachersRows = $('approvedTeachersRows'); if (approvedTeachersRows) approvedTeachersRows.addEventListener('click', function(e){
       var profileBtn = e.target.closest('[data-teacher-profile]');
-      if (profileBtn) openTeacherProfile(profileBtn.getAttribute('data-teacher-profile'));
+      if (profileBtn) { openTeacherProfile(profileBtn.getAttribute('data-teacher-profile')); return; }
+      var deleteBtn = e.target.closest('[data-teacher-delete]');
+      if (deleteBtn) deleteTeacher(deleteBtn.getAttribute('data-teacher-delete'));
     });
     var hodPhotoInput = $('hodPhotoInput'); if (hodPhotoInput) hodPhotoInput.addEventListener('change', handleHodPhotoChange);
     var hodRemovePhotoBtn = $('hodRemovePhotoBtn'); if (hodRemovePhotoBtn) hodRemovePhotoBtn.addEventListener('click', removeHodPhoto);
