@@ -108,3 +108,18 @@ When a student account is created (HOD direct creation, Admin approval of an HOD
 `shared/ati-data-manager.js` calls the `recycle-bin` Edge Function, which resolves the actor by priority (`admin` → `hod` → `teacher`) and enforces **23 entity definitions** with allowed roles, scope rules and an editable-column whitelist. Admins can manage all entities globally; HODs are limited to their department's students, grades, classes, assignments, teacher records and own requests; teachers are limited to their own assignments, assigned students' records and grades. `hods` and `admissions_staff` records are admin-only. Every `update_record`, `delete_record`, `recover` and `purge` writes an entry to `recycle_bin_audit`.
 
 Continue with [05 — End-to-end workflows](05-workflows.md).
+
+> **Anlo Technical Institute (ATI) — Student Portal Handover Documentation**  
+> Edition: 26 December 2026 · Companion PDFs: [Technical Documentation](ATI-Student-Portal-Documentation.pdf) · [User Manual](ATI-Student-Portal-User-Manual.pdf)
+
+| Document | Audience |
+| --- | --- |
+| [01 — System overview (plain English)](01-system-overview.md) | School leadership, new staff, anyone taking over |
+| [02 — Architecture & how it is built](02-architecture.md) | Developer / IT maintainer |
+| [03 — Data model & entity relationships](03-data-model.md) | Developer / database administrator |
+| [04 — Roles & permissions](04-roles-and-permissions.md) | School administration, auditors |
+| [05 — End-to-end workflows](05-workflows.md) | Everyone |
+| [06 — Operations, deployment & troubleshooting](06-operations-and-handover.md) | Developer / IT maintainer |
+
+---
+

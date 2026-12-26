@@ -39,9 +39,11 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 
 ## Documentation
 
+All documentation and PDFs are formatted in **12 pt Times New Roman with justified body text** and a consistent cover, table of contents, styled tables, and running headers/footers.
+
 - Markdown docs: `docs/` (see `docs/05-workflows.md` for workflows).
-- Full system handover PDF (technical): `docs/ATI-Student-Portal-Documentation.pdf`.
-- Full portal user manual PDF: `docs/ATI-Student-Portal-User-Manual.pdf`.
+- Technical handover PDF: [`docs/ATI-Student-Portal-Documentation.pdf`](docs/ATI-Student-Portal-Documentation.pdf) — executive summary, architecture, roles, data model, workflows, security, deployment, troubleshooting, and file map.
+- End-user manual PDF: [`docs/ATI-Student-Portal-User-Manual.pdf`](docs/ATI-Student-Portal-User-Manual.pdf) — general rules plus **separate, self-contained sections** for the **Admin portal**, **HOD portal**, **Teachers portal**, **Student portal**, and **Parents portal** in one file.
 
 ## Semester-only model
 

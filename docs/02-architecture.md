@@ -132,3 +132,18 @@ flowchart LR
 Every staff/HOD/teacher/parent/apply HTML page sends `Cache-Control: no-cache, no-store, must-revalidate`, `Pragma: no-cache` and `Expires: 0`, and every portal's CSS/JS asset reference carries a `?v=YYYYMMDDHHMM` version string (the root student page relies on cache-busted scripts). When changing a frontend file, bump its `?v=` query in every HTML file that loads it. This prevents browsers from showing outdated buttons or removed controls.
 
 Continue with [03 — Data model & entity relationships](03-data-model.md).
+
+> **Anlo Technical Institute (ATI) — Student Portal Handover Documentation**  
+> Edition: 26 December 2026 · Companion PDFs: [Technical Documentation](ATI-Student-Portal-Documentation.pdf) · [User Manual](ATI-Student-Portal-User-Manual.pdf)
+
+| Document | Audience |
+| --- | --- |
+| [01 — System overview (plain English)](01-system-overview.md) | School leadership, new staff, anyone taking over |
+| [02 — Architecture & how it is built](02-architecture.md) | Developer / IT maintainer |
+| [03 — Data model & entity relationships](03-data-model.md) | Developer / database administrator |
+| [04 — Roles & permissions](04-roles-and-permissions.md) | School administration, auditors |
+| [05 — End-to-end workflows](05-workflows.md) | Everyone |
+| [06 — Operations, deployment & troubleshooting](06-operations-and-handover.md) | Developer / IT maintainer |
+
+---
+

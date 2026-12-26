@@ -61,3 +61,18 @@ All portals use the ATI school colours (purple `#5b3fa6` / `#34215f`, amber `#e8
 6. **Mobile-first, simple navigation.** The student portal's look and feel (school-purple banner, two-column stat tiles, full-width forms, flat navigation, stacked cards) is shared by every other portal via `shared/ati-theme.css` and `shared/ati-mobile.js`.
 
 Continue with [02 — Architecture & how it is built](02-architecture.md).
+
+> **Anlo Technical Institute (ATI) — Student Portal Handover Documentation**  
+> Edition: 26 December 2026 · Companion PDFs: [Technical Documentation](ATI-Student-Portal-Documentation.pdf) · [User Manual](ATI-Student-Portal-User-Manual.pdf)
+
+| Document | Audience |
+| --- | --- |
+| [01 — System overview (plain English)](01-system-overview.md) | School leadership, new staff, anyone taking over |
+| [02 — Architecture & how it is built](02-architecture.md) | Developer / IT maintainer |
+| [03 — Data model & entity relationships](03-data-model.md) | Developer / database administrator |
+| [04 — Roles & permissions](04-roles-and-permissions.md) | School administration, auditors |
+| [05 — End-to-end workflows](05-workflows.md) | Everyone |
+| [06 — Operations, deployment & troubleshooting](06-operations-and-handover.md) | Developer / IT maintainer |
+
+---
+

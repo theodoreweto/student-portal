@@ -157,3 +157,18 @@ All `public.*` tables have RLS enabled. There are **no DELETE policies for `auth
 | `avatars` | Public (`public = true`) | 2 MiB; JPEG, PNG, WebP | Four `storage.objects` policies: students insert/update/delete objects under their own `auth.uid()::text` first folder; everyone can read avatars. |
 
 Continue with [04 — Roles & permissions](04-roles-and-permissions.md).
+
+> **Anlo Technical Institute (ATI) — Student Portal Handover Documentation**  
+> Edition: 26 December 2026 · Companion PDFs: [Technical Documentation](ATI-Student-Portal-Documentation.pdf) · [User Manual](ATI-Student-Portal-User-Manual.pdf)
+
+| Document | Audience |
+| --- | --- |
+| [01 — System overview (plain English)](01-system-overview.md) | School leadership, new staff, anyone taking over |
+| [02 — Architecture & how it is built](02-architecture.md) | Developer / IT maintainer |
+| [03 — Data model & entity relationships](03-data-model.md) | Developer / database administrator |
+| [04 — Roles & permissions](04-roles-and-permissions.md) | School administration, auditors |
+| [05 — End-to-end workflows](05-workflows.md) | Everyone |
+| [06 — Operations, deployment & troubleshooting](06-operations-and-handover.md) | Developer / IT maintainer |
+
+---
+
