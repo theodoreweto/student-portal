@@ -508,7 +508,7 @@ endobj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
 endobj
 8 0 obj
-<< /Length 5350 >>
+<< /Length 5492 >>
 stream
 BT
 /F1 9.5 Tf
@@ -743,22 +743,27 @@ ET
 BT
 /F2 10.5 Tf
 1 0 0 1 50.00 120.00 Tm
-(7.7 Manual score entry \(if used\)) Tj
+(7.7 View submitted results for your classes) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 106.00 Tm
-(- The portal also supports manual score rows. Select class/subject/semester and load students.) Tj
+(- Open "Submitted Results" in the sidebar \(or click "View submitted results" on Overview\).) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 93.00 Tm
-(- Enter scores/status carefully and save/submit as instructed.) Tj
+(- Filter by class, subject, semester, or status \(Submitted, Returned, Approved, Published\).) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 80.00 Tm
-(- Do not overwrite published/locked records through normal entry.) Tj
+(- Each row shows the class/subject/semester, academic year, student count, average score, workflow) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 67.00 Tm
+(  status and last update.) Tj
 ET
 BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal User Manual | Page 3 of 5) Tj ET
 endstream
@@ -767,247 +772,242 @@ endobj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 8 0 R >>
 endobj
 10 0 obj
-<< /Length 4835 >>
+<< /Length 4732 >>
 stream
 BT
+/F1 9.5 Tf
+1 0 0 1 62.00 742.00 Tm
+(- Click "View scores" to inspect individual student scores, exam statuses, totals, grades and) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 729.00 Tm
+(  HOD/Admin comments.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 716.00 Tm
+(- Only results for your active class/subject/semester assignments are displayed.) Tj
+ET
+BT
+/F2 10.5 Tf
+1 0 0 1 50.00 703.00 Tm
+(7.8 Manual score entry \(if used\)) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 689.00 Tm
+(- The portal also supports manual score rows. Select class/subject/semester and load students.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 676.00 Tm
+(- Enter scores/status carefully and save/submit as instructed.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 663.00 Tm
+(- Do not overwrite published/locked records through normal entry.) Tj
+ET
+BT
 /F2 12 Tf
-1 0 0 1 50.00 742.00 Tm
+1 0 0 1 50.00 638.00 Tm
 (8. HOD/Admin result review meaning \(quick reference\)) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 726.00 Tm
+1 0 0 1 62.00 622.00 Tm
 (- Draft: teacher saved but not submitted.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 713.00 Tm
+1 0 0 1 62.00 609.00 Tm
 (- Submitted to HOD: waiting for HOD review.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 700.00 Tm
+1 0 0 1 62.00 596.00 Tm
 (- Returned by HOD / Returned by Administrator: corrections needed \(see comment\).) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 687.00 Tm
+1 0 0 1 62.00 583.00 Tm
 (- HOD Approved: forwarded to Administrator.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 674.00 Tm
+1 0 0 1 62.00 570.00 Tm
 (- Admin Approved: approved by Administrator, pending publication.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 661.00 Tm
+1 0 0 1 62.00 557.00 Tm
 (- Published: final and visible to students/parents.) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 648.00 Tm
+1 0 0 1 50.00 544.00 Tm
 (8.1 Exam status meaning) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 634.00 Tm
+1 0 0 1 62.00 530.00 Tm
 (- Present: student sat exam; exam score is required \(0 allowed\).) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 621.00 Tm
+1 0 0 1 62.00 517.00 Tm
 (- Absent: student did not sit exam; no exam score; no fabricated total/grade.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 608.00 Tm
+1 0 0 1 62.00 504.00 Tm
 (- Excused: student excused; no exam score; no fabricated total/grade.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 595.00 Tm
+1 0 0 1 62.00 491.00 Tm
 (- Pending: exam status not yet finalized; no exam score; no fabricated total/grade.) Tj
 ET
 BT
 /F2 12 Tf
-1 0 0 1 50.00 570.00 Tm
+1 0 0 1 50.00 466.00 Tm
 (9. Student manual \(Student Portal\)) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 554.00 Tm
+1 0 0 1 50.00 450.00 Tm
 (9.1 Sign in) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 540.00 Tm
+1 0 0 1 62.00 436.00 Tm
 (- Open Student Portal.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 527.00 Tm
+1 0 0 1 62.00 423.00 Tm
 (- Enter Student ID and password, then sign in.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 514.00 Tm
+1 0 0 1 62.00 410.00 Tm
 (- If you cannot sign in, contact school administration/IT support.) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 501.00 Tm
+1 0 0 1 50.00 397.00 Tm
 (9.2 Dashboard and profile) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 487.00 Tm
+1 0 0 1 62.00 383.00 Tm
 (- View your profile details, class/programme, and portal notices.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 474.00 Tm
+1 0 0 1 62.00 370.00 Tm
 (- Report incorrect profile information to school administration.) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 461.00 Tm
+1 0 0 1 50.00 357.00 Tm
 (9.3 View published results) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 447.00 Tm
+1 0 0 1 62.00 343.00 Tm
 (- Open Results/Grades section.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 434.00 Tm
+1 0 0 1 62.00 330.00 Tm
 (- Only published results are shown.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 421.00 Tm
+1 0 0 1 62.00 317.00 Tm
 (- For Present subjects: assessment, exam, total, grade, and remark are shown.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 408.00 Tm
+1 0 0 1 62.00 304.00 Tm
 (- For Absent/Excused/Pending: status is shown without fabricated total/grade.) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 395.00 Tm
+1 0 0 1 50.00 291.00 Tm
 (9.4 Print or download result slip) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 381.00 Tm
+1 0 0 1 62.00 277.00 Tm
 (- Use the "Print / Download result slip" button on the results page.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 368.00 Tm
+1 0 0 1 62.00 264.00 Tm
 (- A print window opens; choose "Save as PDF" or print.) Tj
 ET
 BT
 /F2 12 Tf
-1 0 0 1 50.00 343.00 Tm
+1 0 0 1 50.00 239.00 Tm
 (10. Parent manual \(Parent Portal\)) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 327.00 Tm
+1 0 0 1 50.00 223.00 Tm
 (10.1 Sign in) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 313.00 Tm
+1 0 0 1 62.00 209.00 Tm
 (- Open Parent Portal and sign in with guardian email and password.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 300.00 Tm
+1 0 0 1 62.00 196.00 Tm
 (- Parent accounts are created/linked by school administration \(no self-registration\).) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 287.00 Tm
+1 0 0 1 50.00 183.00 Tm
 (10.2 View linked students and results) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 273.00 Tm
+1 0 0 1 62.00 169.00 Tm
 (- Select a linked child from the dashboard \(if more than one\).) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 260.00 Tm
+1 0 0 1 62.00 156.00 Tm
 (- View published results only.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 247.00 Tm
+1 0 0 1 62.00 143.00 Tm
 (- Exam status rules are the same: Absent/Excused/Pending show status, not fabricated) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 234.00 Tm
+1 0 0 1 68.00 130.00 Tm
 (  totals/grades.) Tj
 ET
 BT
 /F2 10.5 Tf
-1 0 0 1 50.00 221.00 Tm
+1 0 0 1 50.00 117.00 Tm
 (10.3 Print or download) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 207.00 Tm
+1 0 0 1 62.00 103.00 Tm
 (- Use Print/Download on the result section to print or save as PDF.) Tj
 ET
 BT
 /F2 12 Tf
-1 0 0 1 50.00 182.00 Tm
+1 0 0 1 50.00 78.00 Tm
 (11. Troubleshooting \(common issues\)) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 166.00 Tm
-(- Cannot see Download Excel Template button: confirm you are in Teacher Portal > Enter scores,) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 68.00 153.00 Tm
-(  then hard refresh \(Ctrl+F5\).) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 140.00 Tm
-(- Template download fails: select Academic year/Class/Subject/Semester and ensure you are assigned) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 68.00 127.00 Tm
-(  to that class/subject.) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 114.00 Tm
-(- Validation errors: open each row error, correct the file, and validate again. No data is) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 68.00 101.00 Tm
-(  imported until file passes.) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 88.00 Tm
-(- Published and locked error: that student already has a published result for the same) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 68.00 75.00 Tm
-(  subject/semester. Normal upload cannot overwrite it.) Tj
 ET
 BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal User Manual | Page 4 of 5) Tj ET
 endstream
@@ -1016,66 +1016,106 @@ endobj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 10 0 R >>
 endobj
 12 0 obj
-<< /Length 1371 >>
+<< /Length 2254 >>
 stream
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 742.00 Tm
-(- Approve/Return button not working: hard refresh \(Ctrl+F5\) and try again. If still failing, note) Tj
+(- Cannot see Download Excel Template button: confirm you are in Teacher Portal > Enter scores,) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 68.00 729.00 Tm
-(  the error and contact IT.) Tj
+(  then hard refresh \(Ctrl+F5\).) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 716.00 Tm
-(- Student/parent cannot see results: confirm Admin has published the result and the account is) Tj
+(- Template download fails: select Academic year/Class/Subject/Semester and ensure you are assigned) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 68.00 703.00 Tm
-(  linked to the correct student.) Tj
+(  to that class/subject.) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 690.00 Tm
+(- Validation errors: open each row error, correct the file, and validate again. No data is) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 677.00 Tm
+(  imported until file passes.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 664.00 Tm
+(- Published and locked error: that student already has a published result for the same) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 651.00 Tm
+(  subject/semester. Normal upload cannot overwrite it.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 638.00 Tm
+(- Approve/Return button not working: hard refresh \(Ctrl+F5\) and try again. If still failing, note) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 625.00 Tm
+(  the error and contact IT.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 612.00 Tm
+(- Student/parent cannot see results: confirm Admin has published the result and the account is) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 68.00 599.00 Tm
+(  linked to the correct student.) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 586.00 Tm
 (- Wrong semester selected: re-download template for correct class/subject/semester and re-upload.) Tj
 ET
 BT
 /F2 12 Tf
-1 0 0 1 50.00 665.00 Tm
+1 0 0 1 50.00 561.00 Tm
 (12. Support and handover notes) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 649.00 Tm
+1 0 0 1 62.00 545.00 Tm
 (- For account/access issues: contact ATI school administration / IT directorate.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 636.00 Tm
+1 0 0 1 62.00 532.00 Tm
 (- For result disputes/corrections after publication: use authorized correction process \(not normal) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 623.00 Tm
+1 0 0 1 68.00 519.00 Tm
 (  upload\).) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 610.00 Tm
+1 0 0 1 62.00 506.00 Tm
 (- Use non-real data for training/tests.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 597.00 Tm
+1 0 0 1 62.00 493.00 Tm
 (- This manual covers normal portal use. Technical deployment and database details are in the) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 584.00 Tm
+1 0 0 1 68.00 480.00 Tm
 (  system documentation PDF.) Tj
 ET
 BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal User Manual | Page 5 of 5) Tj ET
@@ -1098,14 +1138,14 @@ xref
 0000005291 00000 n 
 0000010867 00000 n 
 0000011003 00000 n 
-0000016405 00000 n 
-0000016541 00000 n 
-0000021429 00000 n 
-0000021567 00000 n 
-0000022991 00000 n 
-0000023129 00000 n 
+0000016547 00000 n 
+0000016683 00000 n 
+0000021468 00000 n 
+0000021606 00000 n 
+0000023913 00000 n 
+0000024051 00000 n 
 trailer
 << /Size 15 /Root 14 0 R >>
 startxref
-23179
+24101
 %%EOF

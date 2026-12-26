@@ -55,4 +55,5 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 - `Examination Status`: `Present`, `Absent`, `Excused`, `Pending`. Present requires exam score (`0` allowed). Non-present statuses must leave exam score empty and do not get fabricated totals/grades.
 - Uploads are fully validated before import (file/template/assignment/roster/duplicate/range/status/locked-row checks). Invalid files return row/student errors and no partial import.
 - Workflow states include Draft, Submitted to HOD, Returned by HOD, HOD Approved, Returned by Administrator, Admin Approved, Published. Only Admin publishes; only published results are visible to students/parents.
+- Teachers can review their submitted results on the **Submitted Results** page (filters by class/subject/semester/status plus per-student score detail), scoped to active assignments.
 - Assessment weighting and grade bands are admin-configurable in DB (`result_settings`, `result_grade_bands`).

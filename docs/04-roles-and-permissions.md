@@ -66,6 +66,8 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 **What an approved teacher can do:**
 - `me`, `dashboard`, `get_academic_options` (derived from active `teacher_class_assignments`).
 - `list_scores`, `save_scores` (`status = 'draft'`), `submit_scores` (`status = 'submitted'`) — only for classes/subjects/semesters in an active assignment (`assertAssignment`), and only for non-deleted students of the assigned class. Scores: class score 0–30, exam score 0–70. Grades in `submitted`, `under_review`, `approved` or `published` status are **locked** until an HOD rejects them.
+- `list_result_uploads`, `get_result_upload` — own Excel upload history/batches only.
+- `list_submitted_results` — read-only view of non-draft grade rows and submitted batches scoped to active `teacher_class_assignments`; returns per-class groups (status, counts, average, comments) and individual student scores for detail view.
 - `get_student_profile` — read-only, only for students in assigned classes.
 - Shared Data Manager (`recycle-bin` function, scoped to own assignments and students).
 

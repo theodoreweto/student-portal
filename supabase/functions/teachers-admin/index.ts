@@ -680,6 +680,129 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     return jsonResponse({ batch: data }, 200, headers);
   }
 
+  if (action === "list_submitted_results") {
+    const assignments = await getAssignments();
+    const scopeKey = (className: string, subject: string, semesterName: string) =>
+      [className, subject, semesterName].map((v) => String(v || "").trim().toLowerCase()).join("|");
+    const scopes = new Map<string, any>();
+    for (const a of assignments) {
+      if (!a.class_name || !a.subject || !a.semester_name) continue;
+      const key = scopeKey(a.class_name, a.subject, a.semester_name);
+      if (!scopes.has(key)) scopes.set(key, a);
+    }
+    const classNames = [...new Set(assignments.map((a: any) => a.class_name).filter(Boolean))];
+    const semesterNames = [...new Set(assignments.map((a: any) => a.semester_name).filter(Boolean))];
+
+    const { data: batchRows, error: batchErr } = await adminClient
+      .from("result_upload_batches")
+      .select("id,class_name,subject,semester_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at")
+      .eq("teacher_user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (batchErr) { console.error(batchErr.message); return jsonResponse({ error: "Could not load submitted batches." }, 500, headers); }
+    const batches = (batchRows || []).filter((b: any) => scopes.has(scopeKey(b.class_name, b.subject, b.semester_name)) && b.status !== "Draft");
+
+    let profiles: any[] = [];
+    if (classNames.length) {
+      const { data: pRows } = await adminClient.from("student_profiles")
+        .select("user_id, full_name, student_id, form").in("form", classNames).is("deleted_at", null).limit(2000);
+      profiles = (pRows || []) as any[];
+    }
+    const profileByUser: Record<string, any> = {};
+    for (const p of profiles) profileByUser[p.user_id] = p;
+
+    let semesterRows: any[] = [];
+    if (semesterNames.length) {
+      const { data: sRows } = await adminClient.from("academic_semesters")
+        .select("id, user_id, name").in("name", semesterNames).limit(2000);
+      semesterRows = (sRows || []) as any[];
+    }
+    const semesterById: Record<string, any> = {};
+    for (const s of semesterRows) semesterById[s.id] = s;
+
+    const chunk = <T,>(arr: T[], size: number): T[][] => {
+      const out: T[][] = [];
+      for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+      return out;
+    };
+    const gradeRows: any[] = [];
+    for (const ids of chunk(Object.keys(semesterById), 150)) {
+      const { data: gRows, error: gErr } = await adminClient.from("student_grades")
+        .select("id,user_id,semester_id,subject,assessment_score,examination_score,score,grade_code,examination_status,status,is_published,review_comment,upload_batch_id,updated_at,published_at")
+        .in("semester_id", ids).neq("status", "draft").limit(2000);
+      if (gErr) { console.error(gErr.message); return jsonResponse({ error: "Could not load submitted results." }, 500, headers); }
+      gradeRows.push(...(gRows || []));
+    }
+
+    const groupMap = new Map<string, any>();
+    for (const g of gradeRows) {
+      const profile = profileByUser[g.user_id];
+      const semester = semesterById[g.semester_id];
+      if (!profile || !semester) continue;
+      const key = scopeKey(profile.form, g.subject, semester.name);
+      const assignment = scopes.get(key);
+      if (!assignment) continue;
+      if (!groupMap.has(key)) {
+        groupMap.set(key, {
+          key, class_name: assignment.class_name, subject: assignment.subject,
+          semester_name: assignment.semester_name, academic_year: assignment.academic_year || "",
+          department: assignment.department || "", status: null, status_source: "grades",
+          hod_comment: "", admin_comment: "", updated_at: null, rows: [],
+        });
+      }
+      groupMap.get(key).rows.push({
+        user_id: g.user_id, student_id: profile.student_id, full_name: profile.full_name,
+        assessment_score: g.assessment_score ?? null, examination_score: g.examination_score ?? null,
+        score: g.score ?? null, grade_code: g.grade_code ?? null,
+        examination_status: g.examination_status || "Present",
+        status: g.status || (g.is_published ? "published" : "draft"),
+        review_comment: g.review_comment || null, updated_at: g.updated_at || null,
+      });
+    }
+
+    const sortedBatches = [...batches].sort((a: any, b: any) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+    for (const b of sortedBatches) {
+      const key = scopeKey(b.class_name, b.subject, b.semester_name);
+      if (!scopes.has(key)) continue;
+      if (!groupMap.has(key)) {
+        const assignment = scopes.get(key);
+        groupMap.set(key, {
+          key, class_name: assignment.class_name, subject: assignment.subject,
+          semester_name: assignment.semester_name, academic_year: b.academic_year || assignment.academic_year || "",
+          department: assignment.department || "", status: b.status, status_source: "batch",
+          hod_comment: b.hod_comment || "", admin_comment: b.admin_comment || "",
+          updated_at: b.updated_at || b.created_at, rows: [],
+        });
+      }
+      const grp = groupMap.get(key);
+      grp.status = b.status;
+      grp.status_source = "batch";
+      grp.hod_comment = b.hod_comment || grp.hod_comment;
+      grp.admin_comment = b.admin_comment || grp.admin_comment;
+      grp.updated_at = b.updated_at || b.created_at || grp.updated_at;
+      if (b.academic_year) grp.academic_year = b.academic_year;
+    }
+
+    const groups = [...groupMap.values()].map((grp) => {
+      grp.rows.sort((a: any, b: any) => String(a.full_name || "").localeCompare(String(b.full_name || "")));
+      const numeric = grp.rows.map((r: any) => Number(r.score)).filter((n: number) => Number.isFinite(n));
+      grp.student_count = grp.rows.length;
+      grp.average_score = numeric.length ? Number((numeric.reduce((s: number, n: number) => s + n, 0) / numeric.length).toFixed(1)) : null;
+      if (!grp.status) {
+        const statuses = grp.rows.map((r: any) => String(r.status || "").toLowerCase());
+        grp.status = statuses.includes("published") ? "published"
+          : statuses.includes("approved") ? "approved"
+          : statuses.includes("under_review") ? "under_review"
+          : statuses.includes("submitted") ? "submitted"
+          : statuses.includes("rejected") ? "rejected" : "submitted";
+      }
+      return grp;
+    }).sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || ""))
+      || a.class_name.localeCompare(b.class_name) || a.subject.localeCompare(b.subject));
+
+    return jsonResponse({ groups, batches, options: await getAcademicOptions(assignments) }, 200, headers);
+  }
+
   if (action === "save_scores" || action === "submit_scores") {
     const className = String(body.class_name || (Array.isArray(body.rows) && body.rows[0]?.class_name) || "").trim();
     const subject = String(body.subject || (Array.isArray(body.rows) && body.rows[0]?.subject) || "").trim();

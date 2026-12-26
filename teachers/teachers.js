@@ -77,6 +77,7 @@
       overview: ['Overview', 'Your classes, students, and tasks at a glance.'],
       classes: ['My classes', 'Classes and subjects assigned to you.'],
       scores: ['Enter scores', 'Record assessment scores for your students.'],
+      'submitted-results': ['Submitted results', 'Review submitted results for your assigned classes.'],
       students: ['Students', 'View students in your assigned classes.'],
       profile: ['My profile', 'Your teacher account details.'],
       'data-manager': ['Data & recycle bin', 'Edit or delete records in your workspace, then recover or permanently delete items from the recycle bin.']
@@ -94,6 +95,7 @@
         }
       }
     }
+    if (view === 'submitted-results') loadSubmittedResults();
     closeSidebar();
   }
 
@@ -265,6 +267,123 @@
   async function validateSelectedUpload(){ var ctx=currentScoreContext(); if(!ctx.class_name||!ctx.subject||!ctx.semester_name){ setMsg('scoresMessage','Select class, subject, and semester before validating an upload.',true); return null; } var file=selectedUploadFile || (($('uploadResultFile')||{}).files||[])[0]; if(!file){ setMsg('scoresMessage','Choose an .xlsx file to validate.',true); return null; } setMsg('scoresMessage','Validating workbook. No data will be imported until validation passes…',false); try { var file_base64=await readFileAsBase64(file); var result=await invoke('validate_result_upload',Object.assign({},ctx,{file_name:file.name,file_base64:file_base64})); lastUploadValidation=Object.assign({},result,{file_name:file.name,file_base64:file_base64,ctx:ctx}); renderUploadPreview(result,file.name); setMsg('scoresMessage', result.ok?'Validation passed. You can save draft or submit to HOD.':'Validation failed. Fix the listed issues and upload again. No data was imported.', !result.ok); loadUploadHistory().catch(function(){}); return lastUploadValidation; } catch(e){ lastUploadValidation=null; renderUploadPreview({ok:false,errors:[{row:null,message:e.message||'Validation failed.'}],summary:null},file.name); setMsg('scoresMessage',e.message||'Could not validate workbook.',true); return null; } }
   async function saveOrSubmitUpload(submit){ var ctx=currentScoreContext(); if(!ctx.class_name||!ctx.subject||!ctx.semester_name){ setMsg('scoresMessage','Select class, subject, and semester first.',true); return; } var file=selectedUploadFile || (($('uploadResultFile')||{}).files||[])[0]; if(!file){ setMsg('scoresMessage','Choose an .xlsx file first.',true); return; } if(!lastUploadValidation || lastUploadValidation.file_name !== file.name || !lastUploadValidation.ok){ var v=await validateSelectedUpload(); if(!v||!v.ok) return; } if(submit && !confirm('Submit this validated workbook to the HOD? Locked/approved rows cannot be overwritten by upload.')) return; setMsg('scoresMessage', submit ? 'Submitting validated workbook to HOD…' : 'Saving validated workbook as draft…', false); try { var file_base64 = (lastUploadValidation&&lastUploadValidation.file_base64) || await readFileAsBase64(file); var result = await invoke(submit ? 'submit_result_upload' : 'save_result_upload_draft', Object.assign({},ctx,{file_name:file.name,file_base64:file_base64})); setMsg('scoresMessage', submit ? ('Workbook submitted to HOD ('+(result.saved||0)+' row(s)).') : ('Workbook draft saved ('+(result.saved||0)+' row(s)).'), false); await loadScores(); await loadUploadHistory(); } catch(e){ setMsg('scoresMessage', e.message||'Could not save workbook.', true); } }
   async function loadUploadHistory(){ var body=$('uploadHistoryRows'); if(!body) return; try { var result=await invoke('list_result_uploads',{}); var rows=Array.isArray(result.uploads)?result.uploads:[]; if(!rows.length){ body.innerHTML='<tr><td colspan="6" class="muted">No uploads yet.</td></tr>'; return; } body.innerHTML = rows.map(function(r){ var when=r.created_at?new Date(r.created_at).toLocaleString():'—'; var sum=r.summary_json||{}; var summary='Rows '+(r.valid_row_count||0)+'/'+(r.row_count||0)+(r.error_count?(', errors '+r.error_count):'')+(sum.present_count!=null?(' · P:'+(sum.present_count||0)+' A:'+(sum.absent_count||0)+' E:'+(sum.excused_count||0)+' N:'+(sum.pending_count||0)):''); var comment=r.admin_comment||r.hod_comment||'—'; return '<tr><td>'+escapeHtml(when)+'</td><td>'+escapeHtml(r.class_name||'')+' · '+escapeHtml(r.subject||'')+' · '+escapeHtml(r.semester_name||'')+'</td><td>'+escapeHtml(r.file_name||'')+'</td><td>'+statusBadge(String(r.status||'Draft'))+'<div class="muted">'+escapeHtml(r.status||'')+'</div></td><td>'+escapeHtml(summary)+'</td><td>'+escapeHtml(comment)+'</td></tr>'; }).join(''); } catch(e){ body.innerHTML='<tr><td colspan="6" class="muted">Could not load upload history.</td></tr>'; } }
+
+  var submittedGroups = [];
+  var selectedSubmittedKey = null;
+
+  function submittedStatusGroup(status) {
+    var s = String(status || '').toLowerCase();
+    if (s.indexOf('publish') !== -1) return 'published';
+    if (s.indexOf('return') !== -1 || s.indexOf('reject') !== -1) return 'returned';
+    if (s.indexOf('approv') !== -1) return 'approved';
+    if (s.indexOf('submit') !== -1 || s.indexOf('review') !== -1) return 'submitted';
+    return 'other';
+  }
+
+  function fillSubmittedFilters() {
+    var set = function (id, values, allLabel) {
+      var el = $(id); if (!el) return;
+      var prev = el.value;
+      var list = [...new Set(values.filter(Boolean))].sort();
+      el.innerHTML = '<option value="all">' + escapeHtml(allLabel) + '</option>' +
+        list.map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('');
+      if (list.indexOf(prev) !== -1) el.value = prev;
+    };
+    set('subClassFilter', submittedGroups.map(function (g) { return g.class_name; }), 'All classes');
+    set('subSubjectFilter', submittedGroups.map(function (g) { return g.subject; }), 'All subjects');
+    set('subSemesterFilter', submittedGroups.map(function (g) { return g.semester_name; }), 'All semesters');
+  }
+
+  function renderSubmittedDetail() {
+    var card = $('submittedDetailCard');
+    var grp = submittedGroups.find(function (g) { return g.key === selectedSubmittedKey; });
+    if (!card || !grp) { if (card) card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    $('submittedDetailTitle').textContent = grp.class_name + ' · ' + grp.subject + ' · ' + grp.semester_name;
+    var comments = [];
+    if (grp.hod_comment) comments.push('HOD comment: ' + grp.hod_comment);
+    if (grp.admin_comment) comments.push('Admin comment: ' + grp.admin_comment);
+    $('submittedDetailMeta').textContent = 'Academic year: ' + (grp.academic_year || '—') +
+      ' · Students: ' + grp.student_count + ' · Average: ' + (grp.average_score == null ? '—' : grp.average_score) +
+      ' · Status: ' + (grp.status || '—');
+    $('submittedDetailComments').textContent = comments.join(' | ');
+    var body = $('submittedDetailRows');
+    if (!grp.rows.length) {
+      body.innerHTML = '<tr><td colspan="8" class="muted">No individual grade rows are stored for this submission yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = grp.rows.map(function (r) {
+      return '<tr>' +
+        '<td>' + escapeHtml(r.student_id || '—') + '</td>' +
+        '<td>' + escapeHtml(r.full_name || '—') + '</td>' +
+        '<td>' + escapeHtml(r.assessment_score == null ? '—' : r.assessment_score) + '</td>' +
+        '<td>' + escapeHtml(r.examination_score == null ? '—' : r.examination_score) + '</td>' +
+        '<td>' + escapeHtml(r.examination_status || 'Present') + '</td>' +
+        '<td>' + escapeHtml(r.score == null ? '—' : r.score) + '</td>' +
+        '<td>' + escapeHtml(r.grade_code || '—') + '</td>' +
+        '<td>' + statusBadge(String(r.status || 'submitted')) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderSubmittedResults() {
+    var body = $('submittedRows'); if (!body) return;
+    var cf = (($('subClassFilter') || {}).value || 'all');
+    var sf = (($('subSubjectFilter') || {}).value || 'all');
+    var semf = (($('subSemesterFilter') || {}).value || 'all');
+    var stf = (($('subStatusFilter') || {}).value || 'all');
+    var list = submittedGroups.filter(function (g) {
+      return (cf === 'all' || g.class_name === cf) &&
+        (sf === 'all' || g.subject === sf) &&
+        (semf === 'all' || g.semester_name === semf) &&
+        (stf === 'all' || submittedStatusGroup(g.status) === stf);
+    });
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">' + (submittedGroups.length ? 'No submitted results match these filters.' : 'No submitted results for your classes yet. Submit scores or an Excel upload first.') + '</td></tr>';
+      if (selectedSubmittedKey) { selectedSubmittedKey = null; renderSubmittedDetail(); }
+      return;
+    }
+    body.innerHTML = list.map(function (g) {
+      var when = g.updated_at ? new Date(g.updated_at).toLocaleString() : '—';
+      return '<tr>' +
+        '<td><strong>' + escapeHtml(g.class_name) + '</strong> · ' + escapeHtml(g.subject) + ' · ' + escapeHtml(g.semester_name) + '</td>' +
+        '<td>' + escapeHtml(g.academic_year || '—') + '</td>' +
+        '<td>' + escapeHtml(String(g.student_count || 0)) + '</td>' +
+        '<td>' + escapeHtml(g.average_score == null ? '—' : g.average_score) + '</td>' +
+        '<td>' + statusBadge(String(g.status || 'Submitted to HOD')) + '</td>' +
+        '<td>' + escapeHtml(when) + '</td>' +
+        '<td><button type="button" class="button button-outline btn-sm" data-submitted-view="' + escapeHtml(g.key) + '">View scores</button></td>' +
+      '</tr>';
+    }).join('');
+    body.querySelectorAll('[data-submitted-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectedSubmittedKey = btn.getAttribute('data-submitted-view');
+        renderSubmittedDetail();
+        var card = $('submittedDetailCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+    if (selectedSubmittedKey && !list.some(function (g) { return g.key === selectedSubmittedKey; })) {
+      selectedSubmittedKey = null; renderSubmittedDetail();
+    }
+  }
+
+  async function loadSubmittedResults() {
+    var body = $('submittedRows'); if (!body) return;
+    body.innerHTML = '<tr><td colspan="7" class="muted">Loading submitted results…</td></tr>';
+    setMsg('submittedMessage', '', false);
+    try {
+      var res = await invoke('list_submitted_results', {});
+      submittedGroups = Array.isArray(res.groups) ? res.groups : [];
+      fillSubmittedFilters();
+      renderSubmittedResults();
+      renderSubmittedDetail();
+    } catch (e) {
+      submittedGroups = [];
+      body.innerHTML = '<tr><td colspan="7" class="muted">Could not load submitted results.</td></tr>';
+      setMsg('submittedMessage', e.message || 'Could not load submitted results.', true);
+    }
+  }
 
   async function loadScores() {
     var cls = $('scoreClass').value; var sub = $('scoreSubject').value; var semester = $('scoreSemester').value;
@@ -501,6 +620,11 @@
     var saveUp = $('saveUploadDraftBtn'); if (saveUp) saveUp.addEventListener('click', function(){ saveOrSubmitUpload(false); });
     var subUp = $('submitUploadBtn'); if (subUp) subUp.addEventListener('click', function(){ saveOrSubmitUpload(true); });
     var refUp = $('refreshUploadsBtn'); if (refUp) refUp.addEventListener('click', loadUploadHistory);
+    var refSub = $('refreshSubmittedBtn'); if (refSub) refSub.addEventListener('click', loadSubmittedResults);
+    ['subClassFilter', 'subSubjectFilter', 'subSemesterFilter', 'subStatusFilter'].forEach(function (id) {
+      var el = $(id); if (el) el.addEventListener('change', renderSubmittedResults);
+    });
+    var closeDetail = $('closeSubmittedDetailBtn'); if (closeDetail) closeDetail.addEventListener('click', function(){ selectedSubmittedKey = null; renderSubmittedDetail(); });
     var closePm = $('closeProfileModal'); if (closePm) closePm.addEventListener('click', function(){ $('profileModal').style.display='none'; });
     var pm = $('profileModal'); if (pm) pm.addEventListener('click', function(e){ if (e.target === pm) pm.style.display='none'; });
     restoreSession();

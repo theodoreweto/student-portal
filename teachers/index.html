@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612260000">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260000">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260000">
+  <link rel="stylesheet" href="teachers.css?v=202612260100">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260100">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260100">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612260000" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612260000" defer></script>
-  <script src="teachers.js?v=202612260000" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260100" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260100" defer></script>
+  <script src="teachers.js?v=202612260100" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -148,6 +148,10 @@
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               <span class="sidebar-link-label">Enter Scores</span>
             </button>
+            <button type="button" class="sidebar-link" data-nav="submitted-results" title="Review submitted results for your classes">
+              <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+              <span class="sidebar-link-label">Submitted Results</span>
+            </button>
             <button type="button" class="sidebar-link" data-nav="students" title="View student lists">
               <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               <span class="sidebar-link-label">Students</span>
@@ -201,6 +205,7 @@
             <p class="muted">Common tasks for teachers. More features will be connected as the portal is configured.</p>
             <div class="quick-actions">
               <button type="button" class="button button-primary" data-go="scores">Enter scores</button>
+              <button type="button" class="button button-outline" data-go="submitted-results">View submitted results</button>
               <button type="button" class="button button-outline" data-go="classes">View my classes</button>
               <button type="button" class="button button-outline" data-go="students">View students</button>
             </div>
@@ -280,6 +285,55 @@
             <div class="card" style="margin-top:14px;padding:12px;border:1px solid #e5ddf5;">
               <div class="card-heading" style="margin-bottom:8px;"><div><h3 style="margin:0;font-size:1rem;">Upload history</h3><p class="muted">Drafts, submissions, returns, and approvals for your Excel uploads.</p></div><button class="button button-outline btn-sm" type="button" id="refreshUploadsBtn">Refresh history</button></div>
               <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Class / Subject / Semester</th><th>File</th><th>Status</th><th>Summary</th><th>Comment</th></tr></thead><tbody id="uploadHistoryRows"><tr><td colspan="6" class="muted">No uploads yet.</td></tr></tbody></table></div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="submitted-results" hidden>
+          <section class="card">
+            <div class="card-heading">
+              <div><h2>Submitted results</h2><p class="muted">Results you submitted for your assigned classes, with HOD/Admin review status and published scores.</p></div>
+              <button id="refreshSubmittedBtn" class="button button-outline btn-sm" type="button">Refresh</button>
+            </div>
+            <div class="toolbar">
+              <label class="filter-field">Class
+                <select id="subClassFilter"><option value="all">All classes</option></select>
+              </label>
+              <label class="filter-field">Subject
+                <select id="subSubjectFilter"><option value="all">All subjects</option></select>
+              </label>
+              <label class="filter-field">Semester
+                <select id="subSemesterFilter"><option value="all">All semesters</option></select>
+              </label>
+              <label class="filter-field">Status
+                <select id="subStatusFilter">
+                  <option value="all">All statuses</option>
+                  <option value="submitted">Submitted to HOD</option>
+                  <option value="returned">Returned</option>
+                  <option value="approved">Approved</option>
+                  <option value="published">Published</option>
+                </select>
+              </label>
+            </div>
+            <p id="submittedMessage" class="message" role="status"></p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Class / Subject / Semester</th><th>Academic year</th><th>Students</th><th>Average</th><th>Status</th><th>Updated</th><th>Action</th></tr></thead>
+                <tbody id="submittedRows"><tr><td colspan="7" class="muted">No submitted results yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+          <section id="submittedDetailCard" class="card" style="display:none;margin-top:14px;">
+            <div class="card-heading">
+              <div><h2 id="submittedDetailTitle">Class results</h2><p class="muted" id="submittedDetailMeta"></p></div>
+              <button id="closeSubmittedDetailBtn" class="button button-outline btn-sm" type="button">Close</button>
+            </div>
+            <div id="submittedDetailComments" class="muted" style="margin-bottom:10px;"></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Student ID</th><th>Student name</th><th>Class score</th><th>Exam score</th><th>Exam status</th><th>Total</th><th>Grade</th><th>Result status</th></tr></thead>
+                <tbody id="submittedDetailRows"></tbody>
+              </table>
             </div>
           </section>
         </section>
