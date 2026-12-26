@@ -700,7 +700,9 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
       .order("created_at", { ascending: false })
       .limit(100);
     if (batchErr) { console.error(batchErr.message); return jsonResponse({ error: "Could not load submitted batches." }, 500, headers); }
-    const batches = (batchRows || []).filter((b: any) => scopes.has(scopeKey(b.class_name, b.subject, b.semester_name)) && b.status !== "Draft");
+    const batches = (batchRows || []).filter((b: any) =>
+      scopes.has(scopeKey(b.class_name, b.subject, b.semester_name)) &&
+      b.status !== "Draft" && b.status !== "Failed Validation");
 
     let profiles: any[] = [];
     if (classNames.length) {
