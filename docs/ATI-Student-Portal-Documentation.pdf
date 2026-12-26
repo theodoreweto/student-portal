@@ -7,7 +7,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
 endobj
 3 0 obj
-<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R] /Count 7 >>
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] /Count 6 >>
 endobj
 4 0 obj
 << /Length 5523 >>
@@ -247,7 +247,7 @@ BT
 1 0 0 1 50.00 66.00 Tm
 (3.3 Key design decisions) Tj
 ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 1 of 7) Tj ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 1 of 6) Tj ET
 endstream
 endobj
 5 0 obj
@@ -506,14 +506,14 @@ BT
 1 0 0 1 50.00 64.00 Tm
 (5.2 HOD \(Head of Department\)) Tj
 ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 2 of 7) Tj ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 2 of 6) Tj ET
 endstream
 endobj
 7 0 obj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
 endobj
 8 0 obj
-<< /Length 5693 >>
+<< /Length 5644 >>
 stream
 BT
 /F1 9.5 Tf
@@ -723,12 +723,12 @@ ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 182.00 Tm
-(- academic_terms: per-student semester records \(name Semester 1/Semester 2; legacy names may exist) Tj
+(- academic_semesters: per-student semester records \(Semester 1/Semester 2\). Linked to grades and) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 68.00 169.00 Tm
-(  in DB for compatibility\). Linked to grades and current-semester selection.) Tj
+(  current-semester selection.) Tj
 ET
 BT
 /F2 10.5 Tf
@@ -770,14 +770,14 @@ BT
 1 0 0 1 62.00 64.00 Tm
 (- result_grade_bands: grade boundaries/remarks \(grade_code, min_score, max_score, remark\) linked) Tj
 ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 3 of 7) Tj ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 3 of 6) Tj ET
 endstream
 endobj
 9 0 obj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 8 0 R >>
 endobj
 10 0 obj
-<< /Length 5680 >>
+<< /Length 5688 >>
 stream
 BT
 /F1 9.5 Tf
@@ -957,12 +957,12 @@ ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 283.00 Tm
-(- student_profiles 1---* academic_terms \(per student semester records\).) Tj
+(- student_profiles 1---* academic_semesters \(per student semester records\).) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 270.00 Tm
-(- academic_terms 1---* student_grades \(one grade row per semester+subject for a student\).) Tj
+(- academic_semesters 1---* student_grades \(one grade row per semester+subject for a student\).) Tj
 ET
 BT
 /F1 9.5 Tf
@@ -1034,7 +1034,7 @@ BT
 1 0 0 1 68.00 72.00 Tm
 (  admission_application_documents.) Tj
 ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 4 of 7) Tj ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 4 of 6) Tj ET
 endstream
 endobj
 11 0 obj
@@ -1293,14 +1293,14 @@ BT
 1 0 0 1 50.00 72.00 Tm
 (9. Deployment and operations \(handover\)) Tj
 ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 5 of 7) Tj ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 5 of 6) Tj ET
 endstream
 endobj
 13 0 obj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 12 0 R >>
 endobj
 14 0 obj
-<< /Length 5296 >>
+<< /Length 5266 >>
 stream
 BT
 /F2 10.5 Tf
@@ -1480,124 +1480,103 @@ ET
 BT
 /F1 9.5 Tf
 1 0 0 1 62.00 252.00 Tm
-(- UI uses Semester 1/Semester 2. Some internal DB fields/tables still use term naming \(e.g.,) Tj
+(- The entire system uses Semester 1 and Semester 2 only, including UI, API, Edge Functions and) Tj
 ET
 BT
 /F1 9.5 Tf
 1 0 0 1 68.00 239.00 Tm
-(  academic_terms.name / term_name\) for backward compatibility; this is intentional to avoid) Tj
+(  database schema \(academic_semesters, semester_id, semester_name\).) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 226.00 Tm
-(  breaking existing data.) Tj
+1 0 0 1 62.00 226.00 Tm
+(- Migration 20261226000000_semester_only.sql converted earlier test data to Semester 1 / Semester) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 213.00 Tm
-(- Live DB may contain legacy semester-record names \(First/Second/Third Term\) from earlier tests;) Tj
+1 0 0 1 68.00 213.00 Tm
+(  2 and renamed all legacy database objects.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 200.00 Tm
-(  new operations should use Semester 1/2. A supervised data-mapping migration can be done if ATI) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 68.00 187.00 Tm
-(  confirms mapping.) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 174.00 Tm
+1 0 0 1 62.00 200.00 Tm
 (- A full post-publication correction UI/API should be completed/verified if administrators need) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 161.00 Tm
+1 0 0 1 68.00 187.00 Tm
 (  frequent corrections \(schema/audit support exists\).) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 148.00 Tm
+1 0 0 1 62.00 174.00 Tm
 (- Always test result workflow with non-real data before production semester release.) Tj
 ET
 BT
 /F2 12 Tf
-1 0 0 1 50.00 123.00 Tm
+1 0 0 1 50.00 149.00 Tm
 (12. Appendix: key locations) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 107.00 Tm
+1 0 0 1 62.00 133.00 Tm
 (- Frontend portals: /index.html, /admissions/, /teachers/, /hod/, /parent/, /shared/.) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 94.00 Tm
+1 0 0 1 62.00 120.00 Tm
 (- Migrations: /supabase/migrations/*.sql) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 62.00 81.00 Tm
+1 0 0 1 62.00 107.00 Tm
 (- Edge Functions: /supabase/functions/admissions-admin, hod-admin, teachers-admin, parents-admin,) Tj
 ET
 BT
 /F1 9.5 Tf
-1 0 0 1 68.00 68.00 Tm
+1 0 0 1 68.00 94.00 Tm
 (  recycle-bin) Tj
 ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 6 of 7) Tj ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 81.00 Tm
+(- Docs \(Markdown\): /docs/*.md) Tj
+ET
+BT
+/F1 9.5 Tf
+1 0 0 1 62.00 68.00 Tm
+(- PDF handover: /docs/ATI-Student-Portal-Documentation.pdf) Tj
+ET
+BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 6 of 6) Tj ET
 endstream
 endobj
 15 0 obj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 14 0 R >>
 endobj
 16 0 obj
-<< /Length 275 >>
-stream
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 742.00 Tm
-(- Docs \(Markdown\): /docs/*.md) Tj
-ET
-BT
-/F1 9.5 Tf
-1 0 0 1 62.00 729.00 Tm
-(- PDF handover: /docs/ATI-Student-Portal-Documentation.pdf) Tj
-ET
-BT /F1 8 Tf 1 0 0 1 50 30 Tm (ATI Student Portal Handover Documentation | Page 7 of 7) Tj ET
-endstream
-endobj
-17 0 obj
-<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 16 0 R >>
-endobj
-18 0 obj
 << /Type /Catalog /Pages 3 0 R >>
 endobj
 xref
-0 19
+0 17
 0000000000 65535 f 
 0000000015 00000 n 
 0000000085 00000 n 
 0000000160 00000 n 
-0000000257 00000 n 
-0000005832 00000 n 
-0000005968 00000 n 
-0000011718 00000 n 
-0000011854 00000 n 
-0000017599 00000 n 
-0000017735 00000 n 
-0000023468 00000 n 
-0000023606 00000 n 
-0000029309 00000 n 
-0000029447 00000 n 
-0000034796 00000 n 
-0000034934 00000 n 
-0000035261 00000 n 
-0000035399 00000 n 
+0000000250 00000 n 
+0000005825 00000 n 
+0000005961 00000 n 
+0000011711 00000 n 
+0000011847 00000 n 
+0000017543 00000 n 
+0000017679 00000 n 
+0000023420 00000 n 
+0000023558 00000 n 
+0000029261 00000 n 
+0000029399 00000 n 
+0000034718 00000 n 
+0000034856 00000 n 
 trailer
-<< /Size 19 /Root 18 0 R >>
+<< /Size 17 /Root 16 0 R >>
 startxref
-35449
+34906
 %%EOF

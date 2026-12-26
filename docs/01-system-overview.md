@@ -9,7 +9,7 @@ The Anlo Technical Institute (ATI) portal is one connected system with six entry
 3. **Teaching and marking** — teachers self-register, are approved by an administrator, are assigned to department classes/subjects by their Head of Department, enter class and exam scores, and submit them for review.
 4. **Results approval and publication** — marks travel through HOD review → administrator approval → administrator publication. Students and parents only ever see officially **published** results.
 5. **Parent access** — a parent/guardian account is created automatically when a student is enrolled or created with a guardian email, and can only read the published results of their linked child(ren).
-6. **Administration and maintenance** — administrators manage departments, subjects, HODs, academic years/terms, classes, notifications, activity logs and a recycle bin; authorized staff can edit and permanently delete records through role-scoped tools.
+6. **Administration and maintenance** — administrators manage departments, subjects, HODs, academic years/semesters, classes, notifications, activity logs and a recycle bin; authorized staff can edit and permanently delete records through role-scoped tools.
 
 ## The six portals
 
@@ -26,25 +26,25 @@ All portals use the ATI school colours (purple `#5b3fa6` / `#34215f`, amber `#e8
 
 ## The people (roles) in one paragraph
 
-- **Administrator** — the top authority. Reviews applications, approves teacher registrations and HOD student requests, manages departments/programmes/subjects/academic years/terms/HOD accounts, approves and **publishes** results, and maintains logs, notifications and the recycle bin. An administrator does **not** directly add students or edit student scores.
+- **Administrator** — the top authority. Reviews applications, approves teacher registrations and HOD student requests, manages departments/programmes/subjects/academic years/semesters/HOD accounts, approves and **publishes** results, and maintains logs, notifications and the recycle bin. An administrator does **not** directly add students or edit student scores.
 - **Head of Department (HOD)** — responsible for one department only. Creates programme-based classes, creates students directly (or submits student requests for admin approval), views and assigns **approved** teachers to classes/subjects, manages department subjects, reviews teacher-submitted scores and submits approved results to the administrator. An HOD **never publishes** results and **cannot create teacher accounts**.
 - **Teacher** — self-registers with no department/class/subject preselection; one account can be assigned across multiple departments. After administrator approval, can view only assigned classes, subjects and students, enter class score (out of 30) and exam score (out of 70), and submit marks for HOD review. Pending, rejected or suspended teachers cannot access protected features.
 - **Student** — signs in with Student ID (e.g. `ATI-2026-0013`) and the password issued on enrollment/creation. Can view their profile, subjects and teachers, timetable, attendance, fees, assignments, announcements, notifications, and **published** grades. Cannot see unpublished marks or another student's data.
 - **Parent / guardian** — account is created automatically by the school when a student is enrolled or created with a guardian email. Read-only; sees only officially published results of linked children. No self-registration and no manual parent account management.
 - **Applicant** — fills in the public online application form and uploads supporting documents; cannot see any other applicant's data.
 
-## Key terms and glossary
+## Key definitions and glossary
 
-| Term | Meaning |
+| Semester / Concept | Meaning |
 | --- | --- |
 | **Student ID** | Official number in the form `ATI-YYYY-NNNN`, allocated from a database counter each admission year. Also used as the student's login name. |
 | **Login email (student)** | A non-deliverable internal address `<student-id>@students.anlo.invalid` used only so Supabase Auth can authenticate the Student ID + password. Students never need to open this mailbox. |
 | **Department / Programme** | e.g. Mechanical Engineering Technology. An HOD is authorized for exactly one department via `hods.department_id`. |
 | **Class / Form** | Programme-based class name such as `MECH 1` or `MECH 2`. There are **no A/B/C divisions**. |
-| **Academic year / Term** | e.g. `2026/2027` and `First Term`. One term is marked `is_current` per student; that is the term shown on the student's Current Term tab. |
+| **Academic year / Semester** | e.g. `2026/2027` and `Semester 1`. One semester is marked `is_current` per student; that is the semester shown on the student's Current Semester tab. |
 | **Subject** | A department subject (e.g. English Language) that can be assigned to teachers and students. |
 | **Class score (CA)** | Continuous assessment / class score, maximum 30. |
-| **Exam score** | End-of-term examination score, maximum 70. Total score = class + exam (maximum 100). |
+| **Exam score** | End-of-semester examination score, maximum 70. Total score = class + exam (maximum 100). |
 | **Result status** | `draft` → `submitted` → `under_review` → `rejected` / `approved` → `published`. Only `published` reaches students and parents. |
 | **Credential notice** | A private on-screen dialog showing the randomly generated student and parent passwords together when a student account is created. Admin can reopen the **same** student password via "Student access notice" on the application (encrypted copy in `student_access_credentials`) until the student changes their password, or issue a new one. Parent passwords are reissued via "Parent access notice". |
 | **Soft delete** | A student is first marked with `deleted_at` so it can be recovered from the Recycle Bin. **Permanent deletion** removes the profile and cascading records, then deletes the Auth user. |

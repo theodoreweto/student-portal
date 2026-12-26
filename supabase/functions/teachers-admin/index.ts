@@ -141,11 +141,11 @@ Deno.serve(async (request: Request) => {
 
   async function getAssignments() {
     let { data, error } = await adminClient
-      .from("teacher_class_assignments").select("id, class_name, subject, term_name, department, academic_year, is_active")
+      .from("teacher_class_assignments").select("id, class_name, subject, semester_name, department, academic_year, is_active")
       .eq("teacher_user_id", user.id).order("class_name", { ascending: true });
     if (error) {
       const fb = await adminClient
-        .from("teacher_class_assignments").select("id, class_name, subject, term_name, department")
+        .from("teacher_class_assignments").select("id, class_name, subject, semester_name, department")
         .eq("teacher_user_id", user.id).order("class_name", { ascending: true });
       data = fb.data as any; error = fb.error as any;
     }
@@ -153,24 +153,24 @@ Deno.serve(async (request: Request) => {
     return (data || []).filter((a: any) => a.is_active !== false);
   }
 
-  async function ensureTermsForStudents(termName: string, userIds: string[]) {
+  async function ensureSemestersForStudents(semesterName: string, userIds: string[]) {
     const map: Record<string, string> = {};
     const ids = [...new Set(userIds.filter(Boolean))];
-    if (!termName || !ids.length) return map;
-    const { data: existing } = await adminClient.from("academic_terms")
-      .select("id, user_id").in("user_id", ids).eq("name", termName);
+    if (!semesterName || !ids.length) return map;
+    const { data: existing } = await adminClient.from("academic_semesters")
+      .select("id, user_id").in("user_id", ids).eq("name", semesterName);
     for (const row of (existing || []) as any[]) map[row.user_id] = row.id;
     const missing = ids.filter((id) => !map[id]);
     if (missing.length) {
-      const { data: currentRows } = await adminClient.from("academic_terms")
+      const { data: currentRows } = await adminClient.from("academic_semesters")
         .select("user_id").in("user_id", missing).eq("is_current", true);
       const hasCurrent = new Set((currentRows || []).map((r: any) => r.user_id));
-      const { error } = await adminClient.from("academic_terms")
-        .upsert(missing.map((uid) => ({ user_id: uid, name: termName, week: 1, total_weeks: 1, is_current: !hasCurrent.has(uid) })),
+      const { error } = await adminClient.from("academic_semesters")
+        .upsert(missing.map((uid) => ({ user_id: uid, name: semesterName, week: 1, total_weeks: 1, is_current: !hasCurrent.has(uid) })),
           { onConflict: "user_id,name", ignoreDuplicates: true });
-      if (error) console.error("ensureTermsForStudents", error.message);
-      const { data: refetched } = await adminClient.from("academic_terms")
-        .select("id, user_id").in("user_id", ids).eq("name", termName);
+      if (error) console.error("ensureSemestersForStudents", error.message);
+      const { data: refetched } = await adminClient.from("academic_semesters")
+        .select("id, user_id").in("user_id", ids).eq("name", semesterName);
       for (const row of (refetched || []) as any[]) map[row.user_id] = row.id;
     }
     return map;
@@ -184,7 +184,7 @@ Deno.serve(async (request: Request) => {
     const { data: deptClassRows } = deptNames.length
       ? await adminClient.from("department_classes").select("name,department_id,academic_year,level,status").in("name", classNames)
       : { data: [] };
-    const { data: termRows } = await adminClient.from("academic_terms").select("name").limit(500);
+    const { data: semesterRows } = await adminClient.from("academic_semesters").select("name").limit(500);
     const departments = (deptRows || []).map((d: any) => ({
       id: d.id, name: d.name, code: d.code || "",
       subjects: (subjectRows || []).filter((s: any) => s.department_id === d.id)
@@ -195,9 +195,9 @@ Deno.serve(async (request: Request) => {
     return {
       departments,
       classes: collect(...classNames, ...(deptClassRows || []).map((c: any) => c.name)),
-      terms: collect(...assignments.map((a: any) => a.term_name), ...(termRows || []).map((t: any) => t.name), "First Term", "Second Term", "Third Term"),
+      semesters: collect(...assignments.map((a: any) => a.semester_name), ...(semesterRows || []).map((t: any) => t.name), "Semester 1", "Semester 2"),
       academic_years: collect(...assignments.map((a: any) => a.academic_year), ...(deptClassRows || []).map((c: any) => c.academic_year), `${currentYear}/${currentYear + 1}`),
-      assignments: assignments.map((a: any) => ({ class_name: a.class_name, subject: a.subject, term_name: a.term_name || "", academic_year: a.academic_year || "", department: a.department || "" })),
+      assignments: assignments.map((a: any) => ({ class_name: a.class_name, subject: a.subject, semester_name: a.semester_name || "", academic_year: a.academic_year || "", department: a.department || "" })),
     };
   }
 
@@ -223,16 +223,16 @@ Deno.serve(async (request: Request) => {
     const countByClass: Record<string, number> = {};
     for (const s of students) countByClass[s.class_name] = (countByClass[s.class_name] || 0) + 1;
     const classes = assignments.map((a: any) => ({
-      class_name: a.class_name, subject: a.subject, term: a.term_name || "", academic_year: a.academic_year || "", department: a.department || "",
+      class_name: a.class_name, subject: a.subject, semester: a.semester_name || "", academic_year: a.academic_year || "", department: a.department || "",
       student_count: countByClass[a.class_name] || 0,
     }));
-    const currentTerm = assignments.find((a: any) => a.term_name)?.term_name || null;
+    const currentSemester = assignments.find((a: any) => a.semester_name)?.semester_name || null;
 
     return jsonResponse({
       teacher: { ...teacher, email: teacher.email || user.email || "" },
       classes_count: classNames.length, students_count: students.length, pending_scores: 0,
-      current_term: currentTerm, classes, students,
-      departments: academic.departments, terms: academic.terms,
+      current_semester: currentSemester, classes, students,
+      departments: academic.departments, semesters: academic.semesters,
       academic_years: academic.academic_years, subjects: academic.departments.flatMap((d: any) => d.subjects),
     }, 200, headers);
   }
@@ -286,21 +286,21 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     const n = Number(text);
     return Number.isFinite(n) ? n : "invalid";
   }
-  async function logResultAction(actionName: string, entityType: string, entityId: string | null, details: Record<string, unknown>, scope?: { class_name?: string; subject?: string; term_name?: string; academic_year?: string | null }) {
+  async function logResultAction(actionName: string, entityType: string, entityId: string | null, details: Record<string, unknown>, scope?: { class_name?: string; subject?: string; semester_name?: string; academic_year?: string | null }) {
     try {
       await adminClient.from("result_audit_logs").insert({
         actor_user_id: user.id, actor_role: "teacher", action: actionName, entity_type: entityType, entity_id: entityId,
-        class_name: scope?.class_name || null, subject: scope?.subject || null, term_name: scope?.term_name || null,
+        class_name: scope?.class_name || null, subject: scope?.subject || null, semester_name: scope?.semester_name || null,
         academic_year: scope?.academic_year || null, details,
       });
     } catch (_e) {}
   }
 
-  async function getAssignmentContext(className: string, subject: string, termName: string) {
+  async function getAssignmentContext(className: string, subject: string, semesterName: string) {
     const assigns = await getAssignments();
     const forClass = assigns.filter((a: any) => String(a.class_name || "") === className);
     if (!forClass.length) return { ok: false, assignments: assigns, assignment: null };
-    const assignedSubject = forClass.find((a: any) => String(a.subject || "") === subject && (String(a.term_name || "") === (termName || "") || !a.term_name));
+    const assignedSubject = forClass.find((a: any) => String(a.subject || "") === subject && (String(a.semester_name || "") === (semesterName || "") || !a.semester_name));
     if (assignedSubject) return { ok: true, assignments: assigns, assignment: assignedSubject };
     const deptNames = [...new Set(forClass.map((a: any) => a.department).filter(Boolean))];
     if (!deptNames.length) return { ok: false, assignments: assigns, assignment: null };
@@ -309,11 +309,11 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     if (!deptIds.length) return { ok: false, assignments: assigns, assignment: null };
     const { data: subjects } = await adminClient.from("department_subjects").select("subject_name").in("department_id", deptIds).eq("is_active", true);
     const ok = (subjects || []).some((s: any) => String(s.subject_name || "") === subject);
-    return { ok, assignments: assigns, assignment: ok ? { ...forClass[0], subject, term_name: termName, department_id: forClass[0].department_id || deptIds[0] || null } : null };
+    return { ok, assignments: assigns, assignment: ok ? { ...forClass[0], subject, semester_name: semesterName, department_id: forClass[0].department_id || deptIds[0] || null } : null };
   }
 
-  async function assertAssignment(className: string, subject: string, termName: string) {
-    return (await getAssignmentContext(className, subject, termName)).ok;
+  async function assertAssignment(className: string, subject: string, semesterName: string) {
+    return (await getAssignmentContext(className, subject, semesterName)).ok;
   }
 
   async function getClassStudents(className: string) {
@@ -338,26 +338,26 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
-  async function buildTemplatePayload(className: string, subject: string, termName: string, academicYear: string | null) {
-    const ctx = await getAssignmentContext(className, subject, termName);
-    if (!ctx.ok) return { error: "You are not assigned to this class/subject/term.", status: 403 };
+  async function buildTemplatePayload(className: string, subject: string, semesterName: string, academicYear: string | null) {
+    const ctx = await getAssignmentContext(className, subject, semesterName);
+    if (!ctx.ok) return { error: "You are not assigned to this class/subject/semester.", status: 403 };
     const classRes = await getClassStudents(className);
     if (classRes.error) return { error: classRes.error, status: classRes.status };
     const settings = await getResultSettings();
     const students = classRes.students;
     const userIds = students.map((s: any) => s.user_id);
-    await ensureTermsForStudents(termName, userIds);
-    const { data: tRows } = userIds.length ? await adminClient.from("academic_terms").select("id,user_id").in("user_id", userIds).eq("name", termName) : { data: [] as any[] };
-    const termIds = (tRows || []).map((t: any) => t.id);
+    await ensureSemestersForStudents(semesterName, userIds);
+    const { data: tRows } = userIds.length ? await adminClient.from("academic_semesters").select("id,user_id").in("user_id", userIds).eq("name", semesterName) : { data: [] as any[] };
+    const semesterIds = (tRows || []).map((t: any) => t.id);
     let grades: any[] = [];
-    if (termIds.length) {
-      const { data: gRows } = await adminClient.from("student_grades").select("user_id,assessment_score,examination_score,examination_status").in("term_id", termIds).eq("subject", subject);
+    if (semesterIds.length) {
+      const { data: gRows } = await adminClient.from("student_grades").select("user_id,assessment_score,examination_score,examination_status").in("semester_id", semesterIds).eq("subject", subject);
       grades = gRows || [];
     }
     const byUser: Record<string, any> = {};
     for (const g of grades) byUser[g.user_id] = g;
     const token = encodeContext({
-      v: 1, teacher_user_id: user.id, class_name: className, subject, term_name: termName, academic_year: academicYear || null,
+      v: 1, teacher_user_id: user.id, class_name: className, subject, semester_name: semesterName, academic_year: academicYear || null,
       department: ctx.assignment?.department || null, department_id: ctx.assignment?.department_id || null,
       assessment_max: settings.assessment_max, examination_max: settings.examination_max,
       student_ids: students.map((s: any) => s.student_id).filter(Boolean),
@@ -368,10 +368,10 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
   if (action === "download_result_template") {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
-    const termName = String(body.term_name || "").trim();
+    const semesterName = String(body.semester_name || "").trim();
     const academicYear = String(body.academic_year || "").trim() || null;
-    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
-    const built: any = await buildTemplatePayload(className, subject, termName, academicYear);
+    if (!className || !subject || !semesterName) return jsonResponse({ error: "class_name, subject and semester_name are required." }, 400, headers);
+    const built: any = await buildTemplatePayload(className, subject, semesterName, academicYear);
     if (built.error) return jsonResponse({ error: built.error }, built.status || 400, headers);
     const { settings, students, token } = built;
     const bytes = buildXlsxTemplate({
@@ -385,36 +385,36 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     });
     let binary = ""; for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
     const fileBase64 = btoa(binary);
-    const safeName = (className + "_" + subject + "_" + termName).replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120) + ".xlsx";
-    await logResultAction("template_downloaded", "result_template", null, { file_name: safeName, row_count: students.length }, { class_name: className, subject, term_name: termName, academic_year: academicYear });
+    const safeName = (className + "_" + subject + "_" + semesterName).replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120) + ".xlsx";
+    await logResultAction("template_downloaded", "result_template", null, { file_name: safeName, row_count: students.length }, { class_name: className, subject, semester_name: semesterName, academic_year: academicYear });
     return jsonResponse({ ok: true, file_name: safeName, file_base64: fileBase64, content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", row_count: students.length, settings: { assessment_max: settings.assessment_max, examination_max: settings.examination_max } }, 200, headers);
   }
 
   if (action === "list_scores") {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
-    const termName = String(body.term_name || "").trim();
-    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
-    if (!(await assertAssignment(className, subject, termName))) return jsonResponse({ error: "You are not assigned to this class/subject/term." }, 403, headers);
+    const semesterName = String(body.semester_name || "").trim();
+    if (!className || !subject || !semesterName) return jsonResponse({ error: "class_name, subject and semester_name are required." }, 400, headers);
+    if (!(await assertAssignment(className, subject, semesterName))) return jsonResponse({ error: "You are not assigned to this class/subject/semester." }, 403, headers);
     const settings = await getResultSettings();
     const { data: profs, error: pErr } = await adminClient.from("student_profiles")
       .select("user_id, full_name, student_id").eq("form", className).is("deleted_at", null).order("full_name", { ascending: true });
     if (pErr) return jsonResponse({ error: "Could not load students." }, 500, headers);
     const students = profs || [];
     const userIds = students.map((s: any) => s.user_id);
-    await ensureTermsForStudents(termName, userIds);
-    let terms: any[] = [];
+    await ensureSemestersForStudents(semesterName, userIds);
+    let semesters: any[] = [];
     if (userIds.length) {
-      const { data: tRows, error: termErr } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", userIds).eq("name", termName);
-      if (termErr) return jsonResponse({ error: "Could not load terms." }, 500, headers);
-      terms = tRows || [];
+      const { data: tRows, error: semesterErr } = await adminClient.from("academic_semesters").select("id, user_id, name").in("user_id", userIds).eq("name", semesterName);
+      if (semesterErr) return jsonResponse({ error: "Could not load semesters." }, 500, headers);
+      semesters = tRows || [];
     }
-    const termIds = terms.map((t: any) => t.id);
+    const semesterIds = semesters.map((t: any) => t.id);
     let grades: any[] = [];
-    if (termIds.length) {
+    if (semesterIds.length) {
       const { data: gRows, error: gErr } = await adminClient.from("student_grades")
-        .select("id, user_id, term_id, subject, assessment_score, examination_score, score, grade_code, examination_status, status, is_published, review_comment, upload_batch_id")
-        .in("term_id", termIds).eq("subject", subject);
+        .select("id, user_id, semester_id, subject, assessment_score, examination_score, score, grade_code, examination_status, status, is_published, review_comment, upload_batch_id")
+        .in("semester_id", semesterIds).eq("subject", subject);
       if (gErr) { console.error(gErr.message); return jsonResponse({ error: "Could not load grades." }, 500, headers); }
       grades = gRows || [];
     }
@@ -434,9 +434,9 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     return jsonResponse({ rows, settings: { assessment_max: settings.assessment_max, examination_max: settings.examination_max, bands: settings.bands } }, 200, headers);
   }
 
-  async function upsertScores(rows: any[], className: string, subject: string, termName: string, mode: "draft" | "submit", opts?: { source?: string; uploadBatchId?: string | null; academicYear?: string | null }) {
-    const ctx = await getAssignmentContext(className, subject, termName);
-    if (!ctx.ok) return { error: "You are not assigned to this class/subject/term.", status: 403 };
+  async function upsertScores(rows: any[], className: string, subject: string, semesterName: string, mode: "draft" | "submit", opts?: { source?: string; uploadBatchId?: string | null; academicYear?: string | null }) {
+    const ctx = await getAssignmentContext(className, subject, semesterName);
+    if (!ctx.ok) return { error: "You are not assigned to this class/subject/semester.", status: 403 };
     if (!Array.isArray(rows) || !rows.length) return { error: "No score rows provided.", status: 400 };
     const settings = await getResultSettings();
     const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", className).is("deleted_at", null);
@@ -445,20 +445,20 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     if (!userIds.length) return { error: "No valid rows.", status: 400 };
     for (const uid of userIds) if (!allowed.has(uid)) return { error: "One or more students are outside your assigned class.", status: 403 };
 
-    const { data: tRows, error: tErr } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", userIds).eq("name", termName);
-    if (tErr) { console.error(tErr.message); return { error: "Could not load terms for these students.", status: 500 }; }
-    const termByUser: Record<string, string> = {};
-    for (const tr of (tRows || [])) termByUser[tr.user_id] = tr.id;
-    const missingTerms = userIds.filter((id) => !termByUser[id]);
-    if (missingTerms.length) {
-      await ensureTermsForStudents(termName, missingTerms);
-      const { data: newTerms } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", missingTerms).eq("name", termName);
-      for (const tr of (newTerms || []) as any[]) termByUser[tr.user_id] = tr.id;
+    const { data: tRows, error: tErr } = await adminClient.from("academic_semesters").select("id, user_id, name").in("user_id", userIds).eq("name", semesterName);
+    if (tErr) { console.error(tErr.message); return { error: "Could not load semesters for these students.", status: 500 }; }
+    const semesterByUser: Record<string, string> = {};
+    for (const tr of (tRows || [])) semesterByUser[tr.user_id] = tr.id;
+    const missingSemesters = userIds.filter((id) => !semesterByUser[id]);
+    if (missingSemesters.length) {
+      await ensureSemestersForStudents(semesterName, missingSemesters);
+      const { data: newSemesters } = await adminClient.from("academic_semesters").select("id, user_id, name").in("user_id", missingSemesters).eq("name", semesterName);
+      for (const tr of (newSemesters || []) as any[]) semesterByUser[tr.user_id] = tr.id;
     }
-    if (userIds.some((id) => !termByUser[id])) return { error: "Could not initialize the selected term for these students.", status: 500 };
+    if (userIds.some((id) => !semesterByUser[id])) return { error: "Could not initialize the selected semester for these students.", status: 500 };
 
-    const termIds = Object.values(termByUser);
-    const { data: existing } = await adminClient.from("student_grades").select("id,user_id,status,submitted_by,submitted_at,review_comment").in("term_id", termIds).eq("subject", subject);
+    const semesterIds = Object.values(semesterByUser);
+    const { data: existing } = await adminClient.from("student_grades").select("id,user_id,status,submitted_by,submitted_at,review_comment").in("semester_id", semesterIds).eq("subject", subject);
     const existingByUser: Record<string, any> = {};
     for (const g of (existing || [])) existingByUser[g.user_id] = g;
 
@@ -489,7 +489,7 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
       const nextStatus = mode === "submit" ? "submitted" : "draft";
       toUpsert.push({
         user_id: uid,
-        term_id: termByUser[uid],
+        semester_id: semesterByUser[uid],
         subject,
         assessment_score: ca,
         examination_score: ex,
@@ -506,7 +506,7 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
       });
     }
     if (!toUpsert.length) return { error: "No editable rows to save. Submitted/approved/published rows are locked until rejected by HOD/Admin.", status: 400 };
-    const { error: upErr } = await adminClient.from("student_grades").upsert(toUpsert, { onConflict: "user_id,term_id,subject" });
+    const { error: upErr } = await adminClient.from("student_grades").upsert(toUpsert, { onConflict: "user_id,semester_id,subject" });
     if (upErr) { console.error(upErr.message); return { error: "Could not save scores.", status: 500 }; }
     return { ok: true, saved: toUpsert.length, status: mode === "submit" ? "submitted" : "draft", assessment_max: settings.assessment_max, examination_max: settings.examination_max };
   }
@@ -514,15 +514,15 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
   async function validateWorkbookUpload(payload: any) {
     const className = String(payload.class_name || "").trim();
     const subject = String(payload.subject || "").trim();
-    const termName = String(payload.term_name || "").trim();
+    const semesterName = String(payload.semester_name || "").trim();
     const academicYear = String(payload.academic_year || "").trim() || null;
     const fileName = String(payload.file_name || "results.xlsx").trim() || "results.xlsx";
     const fileBase64 = String(payload.file_base64 || "").trim();
-    if (!className || !subject || !termName) return { error: "class_name, subject and term_name are required.", status: 400 };
+    if (!className || !subject || !semesterName) return { error: "class_name, subject and semester_name are required.", status: 400 };
     if (!fileBase64) return { error: "Upload an .xlsx result file.", status: 400 };
     if (!/\.xlsx$/i.test(fileName)) return { error: "Only .xlsx Excel files are accepted.", status: 400 };
-    const ctx = await getAssignmentContext(className, subject, termName);
-    if (!ctx.ok) return { error: "You are not assigned to this class/subject/term.", status: 403 };
+    const ctx = await getAssignmentContext(className, subject, semesterName);
+    if (!ctx.ok) return { error: "You are not assigned to this class/subject/semester.", status: 403 };
     const classRes = await getClassStudents(className);
     if (classRes.error) return { error: classRes.error, status: classRes.status };
     const settings = await getResultSettings();
@@ -549,7 +549,7 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
       if (String(context.teacher_user_id || "") !== String(user.id)) ctxErrors.push("This template was generated for a different teacher account.");
       if (String(context.class_name || "") !== className) ctxErrors.push("Template class does not match the selected class.");
       if (String(context.subject || "") !== subject) ctxErrors.push("Template subject does not match the selected subject.");
-      if (String(context.term_name || "") !== termName) ctxErrors.push("Template term does not match the selected term.");
+      if (String(context.semester_name || "") !== semesterName) ctxErrors.push("Template semester does not match the selected semester.");
       if (context.academic_year && academicYear && String(context.academic_year) !== academicYear) ctxErrors.push("Template academic year does not match the selected academic year.");
       if (ctxErrors.length) return { error: ctxErrors[0], status: 400, errors: ctxErrors.map((m) => ({ row: null, student_id: null, message: m })) };
     }
@@ -606,11 +606,11 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
       }
     }
     const userIds = rows.map((r) => r.user_id);
-    await ensureTermsForStudents(termName, userIds);
-    const { data: tRows } = userIds.length ? await adminClient.from("academic_terms").select("id,user_id").in("user_id", userIds).eq("name", termName) : { data: [] as any[] };
-    const termIds = (tRows || []).map((t: any) => t.id);
-    if (termIds.length) {
-      const { data: existing } = await adminClient.from("student_grades").select("user_id,status").in("term_id", termIds).eq("subject", subject);
+    await ensureSemestersForStudents(semesterName, userIds);
+    const { data: tRows } = userIds.length ? await adminClient.from("academic_semesters").select("id,user_id").in("user_id", userIds).eq("name", semesterName) : { data: [] as any[] };
+    const semesterIds = (tRows || []).map((t: any) => t.id);
+    if (semesterIds.length) {
+      const { data: existing } = await adminClient.from("student_grades").select("user_id,status").in("semester_id", semesterIds).eq("subject", subject);
       for (const g of (existing || []) as any[]) {
         const st = String(g.status || "draft");
         if (["submitted", "under_review", "approved", "published"].includes(st)) {
@@ -620,12 +620,12 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
       }
     }
     const summary = { total_students: templateIds.length, valid_rows: rows.length, error_count: errors.length, present_count: rows.filter((r) => r.examination_status === "Present").length, absent_count: rows.filter((r) => r.examination_status === "Absent").length, excused_count: rows.filter((r) => r.examination_status === "Excused").length, pending_count: rows.filter((r) => r.examination_status === "Pending").length, assessment_max: settings.assessment_max, examination_max: settings.examination_max, warning: tokenWarning };
-    return { ok: errors.length === 0, status: 200, class_name: className, subject, term_name: termName, academic_year: academicYear, file_name: fileName, file_size_bytes: bytes.length, file_sha256: await sha256Hex(bytes), template_context: parsed.contextToken || null, rows, errors, summary, settings, department: ctx.assignment?.department || null, department_id: ctx.assignment?.department_id || null, warning: tokenWarning };
+    return { ok: errors.length === 0, status: 200, class_name: className, subject, semester_name: semesterName, academic_year: academicYear, file_name: fileName, file_size_bytes: bytes.length, file_sha256: await sha256Hex(bytes), template_context: parsed.contextToken || null, rows, errors, summary, settings, department: ctx.assignment?.department || null, department_id: ctx.assignment?.department_id || null, warning: tokenWarning };
   }
 
   async function upsertBatchFromValidation(validation: any, status: string, batchId?: string | null) {
     const now = new Date().toISOString();
-    const payload: any = { teacher_user_id: user.id, department: validation.department || null, department_id: validation.department_id || null, class_name: validation.class_name, subject: validation.subject, term_name: validation.term_name, academic_year: validation.academic_year || null, file_name: validation.file_name, file_size_bytes: validation.file_size_bytes, file_sha256: validation.file_sha256, template_context: validation.template_context, status, row_count: validation.summary?.total_students || validation.rows?.length || 0, valid_row_count: validation.rows?.length || 0, error_count: validation.errors?.length || 0, errors_json: validation.errors || [], summary_json: validation.summary || {}, parsed_rows_json: validation.rows || [], updated_at: now };
+    const payload: any = { teacher_user_id: user.id, department: validation.department || null, department_id: validation.department_id || null, class_name: validation.class_name, subject: validation.subject, semester_name: validation.semester_name, academic_year: validation.academic_year || null, file_name: validation.file_name, file_size_bytes: validation.file_size_bytes, file_sha256: validation.file_sha256, template_context: validation.template_context, status, row_count: validation.summary?.total_students || validation.rows?.length || 0, valid_row_count: validation.rows?.length || 0, error_count: validation.errors?.length || 0, errors_json: validation.errors || [], summary_json: validation.summary || {}, parsed_rows_json: validation.rows || [], updated_at: now };
     if (status === "Draft") { payload.hod_comment = null; payload.admin_comment = null; }
     if (status === "Submitted to HOD") { payload.submitted_to_hod_at = now; payload.submitted_to_hod_by = user.id; }
     if (batchId) {
@@ -641,7 +641,7 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
   if (action === "validate_result_upload") {
     const result: any = await validateWorkbookUpload(body);
     if (result.error && !result.summary) return jsonResponse({ error: result.error, errors: result.errors || [] }, result.status || 400, headers);
-    await logResultAction("upload_validated", "result_upload", null, { file_name: result.file_name, ok: result.ok, summary: result.summary, error_count: result.errors?.length || 0 }, { class_name: result.class_name, subject: result.subject, term_name: result.term_name, academic_year: result.academic_year });
+    await logResultAction("upload_validated", "result_upload", null, { file_name: result.file_name, ok: result.ok, summary: result.summary, error_count: result.errors?.length || 0 }, { class_name: result.class_name, subject: result.subject, semester_name: result.semester_name, academic_year: result.academic_year });
     return jsonResponse({ ok: result.ok, errors: result.errors, summary: result.summary, rows: result.rows, file_name: result.file_name, file_sha256: result.file_sha256, settings: { assessment_max: result.settings.assessment_max, examination_max: result.settings.examination_max } }, 200, headers);
   }
 
@@ -650,24 +650,24 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
     if (validation.error && !validation.summary) return jsonResponse({ error: validation.error, errors: validation.errors || [] }, validation.status || 400, headers);
     if (!validation.ok) return jsonResponse({ error: "The uploaded file has validation errors. Fix them and upload again.", errors: validation.errors, summary: validation.summary }, 400, headers);
     const mode = action === "submit_result_upload" ? "submit" : "draft";
-    const save: any = await upsertScores(validation.rows, validation.class_name, validation.subject, validation.term_name, mode, { source: "excel_upload", academicYear: validation.academic_year });
+    const save: any = await upsertScores(validation.rows, validation.class_name, validation.subject, validation.semester_name, mode, { source: "excel_upload", academicYear: validation.academic_year });
     if (save.error) return jsonResponse({ error: save.error }, save.status || 400, headers);
     const batchRes: any = await upsertBatchFromValidation(validation, mode === "submit" ? "Submitted to HOD" : "Draft", String(body.batch_id || "") || null);
     if (batchRes.error) return jsonResponse({ error: batchRes.error }, batchRes.status || 500, headers);
     const batchId = batchRes.batch.id;
     const { data: profs2 } = await adminClient.from("student_profiles").select("user_id").eq("form", validation.class_name).is("deleted_at", null);
     const userIds2 = (profs2 || []).map((p: any) => p.user_id);
-    const { data: tRows2 } = userIds2.length ? await adminClient.from("academic_terms").select("id").in("user_id", userIds2).eq("name", validation.term_name) : { data: [] as any[] };
-    const termIds2 = (tRows2 || []).map((t: any) => t.id);
-    if (termIds2.length) {
-      await adminClient.from("student_grades").update({ upload_batch_id: batchId, source: "excel_upload", updated_at: new Date().toISOString() }).in("term_id", termIds2).eq("subject", validation.subject).in("user_id", validation.rows.map((r: any) => r.user_id));
+    const { data: tRows2 } = userIds2.length ? await adminClient.from("academic_semesters").select("id").in("user_id", userIds2).eq("name", validation.semester_name) : { data: [] as any[] };
+    const semesterIds2 = (tRows2 || []).map((t: any) => t.id);
+    if (semesterIds2.length) {
+      await adminClient.from("student_grades").update({ upload_batch_id: batchId, source: "excel_upload", updated_at: new Date().toISOString() }).in("semester_id", semesterIds2).eq("subject", validation.subject).in("user_id", validation.rows.map((r: any) => r.user_id));
     }
-    await logResultAction(mode === "submit" ? "upload_submitted" : "upload_saved_draft", "result_upload_batch", batchId, { file_name: validation.file_name, summary: validation.summary }, { class_name: validation.class_name, subject: validation.subject, term_name: validation.term_name, academic_year: validation.academic_year });
+    await logResultAction(mode === "submit" ? "upload_submitted" : "upload_saved_draft", "result_upload_batch", batchId, { file_name: validation.file_name, summary: validation.summary }, { class_name: validation.class_name, subject: validation.subject, semester_name: validation.semester_name, academic_year: validation.academic_year });
     return jsonResponse({ ok: true, batch_id: batchId, status: mode === "submit" ? "Submitted to HOD" : "Draft", saved: save.saved, summary: validation.summary }, 200, headers);
   }
 
   if (action === "list_result_uploads") {
-    const { data, error } = await adminClient.from("result_upload_batches").select("id,class_name,subject,term_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at").eq("teacher_user_id", user.id).order("created_at", { ascending: false }).limit(50);
+    const { data, error } = await adminClient.from("result_upload_batches").select("id,class_name,subject,semester_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at").eq("teacher_user_id", user.id).order("created_at", { ascending: false }).limit(50);
     if (error) { console.error(error.message); return jsonResponse({ error: "Could not load upload history." }, 500, headers); }
     return jsonResponse({ uploads: data || [] }, 200, headers);
   }
@@ -683,10 +683,10 @@ const EXAM_STATUSES = ["Present", "Absent", "Excused", "Pending"] as const;
   if (action === "save_scores" || action === "submit_scores") {
     const className = String(body.class_name || (Array.isArray(body.rows) && body.rows[0]?.class_name) || "").trim();
     const subject = String(body.subject || (Array.isArray(body.rows) && body.rows[0]?.subject) || "").trim();
-    const termName = String(body.term_name || (Array.isArray(body.rows) && body.rows[0]?.term_name) || "").trim();
+    const semesterName = String(body.semester_name || (Array.isArray(body.rows) && body.rows[0]?.semester_name) || "").trim();
     const rows = Array.isArray(body.rows) ? body.rows : [];
-    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
-    const out = await upsertScores(rows, className, subject, termName, action === "submit_scores" ? "submit" : "draft");
+    if (!className || !subject || !semesterName) return jsonResponse({ error: "class_name, subject and semester_name are required." }, 400, headers);
+    const out = await upsertScores(rows, className, subject, semesterName, action === "submit_scores" ? "submit" : "draft");
     if (out.error) return jsonResponse({ error: out.error }, out.status || 400, headers);
     return jsonResponse(out, 200, headers);
   }

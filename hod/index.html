@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="hod.css?v=202612252345">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242300">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612242300">
+  <link rel="stylesheet" href="hod.css?v=202612260000">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260000">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260000">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612242300" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612242300" defer></script>
-  <script src="hod.js?v=202612252345" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260000" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260000" defer></script>
+  <script src="hod.js?v=202612260000" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -213,7 +213,7 @@
                 <label>Approved teacher<select id="assignTeacherSelect" required><option value="">Select approved teacher</option></select></label>
                 <label>Class<select id="assignTeacherClass" required><option value="">Select class</option></select></label>
                 <label>Subject<select id="assignTeacherSubject" required><option value="">Select subject</option></select></label>
-                <label>Semester (optional)<input id="assignTeacherTerm" list="hodTermOptions" type="text" placeholder="Select or type semester"></label>
+                <label>Semester (optional)<input id="assignTeacherSemester" list="hodSemesterOptions" type="text" placeholder="Select or type semester"></label>
                 <label>Academic year (optional)<input id="assignTeacherYear" list="hodYearOptions" type="text" placeholder="e.g. 2026/2027"></label>
               </div>
               <div class="form-actions" style="margin-top:10px; justify-content:flex-start;">
@@ -259,7 +259,7 @@
             <div class="form-grid" style="max-width:900px;">
               <label>Class<select id="resClass"><option value="">Select class</option></select></label>
               <label>Subject<select id="resSubject"><option value="">Select subject</option></select></label>
-              <label>Semester<select id="resTerm"><option value="">Select semester</option></select></label>
+              <label>Semester<select id="resSemester"><option value="">Select semester</option></select></label>
             </div>
             <div class="form-actions" style="margin-top:10px; justify-content:flex-start; gap:10px; flex-wrap:wrap;">
               <button id="loadResultsBtn" class="button button-primary" type="button">Load results</button>

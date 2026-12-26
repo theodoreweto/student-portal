@@ -5,7 +5,7 @@ alter table public.teacher_account_requests
   add column if not exists programme text,
   add column if not exists class_name text,
   add column if not exists subject text,
-  add column if not exists term_name text,
+  add column if not exists semester_name text,
   add column if not exists academic_year text;
 
 create table if not exists public.student_account_requests (

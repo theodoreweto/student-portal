@@ -18,7 +18,7 @@ create table if not exists public.result_submissions (
   department_id uuid references public.departments (id) on delete set null,
   class_name text not null,
   subject text not null,
-  term_name text not null,
+  semester_name text not null,
   academic_year text,
   grade_count integer not null default 0,
   status text not null default 'pending'
@@ -35,9 +35,9 @@ create table if not exists public.result_submissions (
 create index if not exists result_submissions_status_idx
   on public.result_submissions (status, created_at desc);
 create index if not exists result_submissions_dept_idx
-  on public.result_submissions (hod_department, class_name, subject, term_name);
+  on public.result_submissions (hod_department, class_name, subject, semester_name);
 create unique index if not exists result_submissions_one_pending_idx
-  on public.result_submissions (class_name, subject, term_name, coalesce(academic_year, ''))
+  on public.result_submissions (class_name, subject, semester_name, coalesce(academic_year, ''))
   where status = 'pending';
 
 create table if not exists public.result_submission_items (

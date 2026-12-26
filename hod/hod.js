@@ -133,7 +133,7 @@
       if ($('classProgramme') && h.department) $('classProgramme').value = h.department;
       await loadAcademicOptions();
       fillResultSubjects();
-      fillResultTerms();
+      fillResultSemesters();
       if (d.warning) setMsg('teachersMessage', d.warning, true);
       // store counts for overview
       window.__hodCounts = counts;
@@ -155,7 +155,7 @@
     if (!tbody) return;
     if (!teachers.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No teacher assignments yet.</td></tr>'; return; }
     tbody.innerHTML = teachers.map(function (t) {
-      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.term_name || '—') + '</td><td><button type="button" class="button button-outline btn-sm" data-remove-assignment="' + esc(t.assignment_id || '') + '">Remove</button></td></tr>';
+      return '<tr><td>' + esc(t.full_name) + '</td><td>' + esc(t.email || '') + '</td><td>' + esc(t.class_name || '') + '</td><td>' + esc(t.subject || '') + '</td><td>' + esc(t.semester_name || '—') + '</td><td><button type="button" class="button button-outline btn-sm" data-remove-assignment="' + esc(t.assignment_id || '') + '">Remove</button></td></tr>';
     }).join('');
   }
 
@@ -184,7 +184,7 @@
     return '<span class="status '+cls+'">'+esc(label)+'</span>';
   }
 
-  var academicOptions = { departments: [], classes: [], terms: [], academic_years: [], programmes: [] };
+  var academicOptions = { departments: [], classes: [], semesters: [], academic_years: [], programmes: [] };
 
   function fillDatalist(id, values) {
     var el = $(id); if (!el) return;
@@ -222,7 +222,7 @@
       fillAssignmentOptions();
       fillStudentClassSelects();
       fillResultSubjects();
-      fillResultTerms();
+      fillResultSemesters();
       fillDatalist('hodClassOptions', classNameOptions());
     } catch (e) {
       console.error(e);
@@ -319,7 +319,7 @@
     fillAssignmentOptions();
     fillStudentClassSelects();
     fillDatalist('hodClassOptions', classNameOptions());
-    fillDatalist('hodTermOptions', academicOptions.terms);
+    fillDatalist('hodSemesterOptions', academicOptions.semesters);
     fillDatalist('hodYearOptions', academicOptions.academic_years);
   }
 
@@ -373,7 +373,7 @@
       academicOptions = {
         departments: res.departments || [],
         classes: res.classes || [],
-        terms: res.terms || [],
+        semesters: res.semesters || [],
         academic_years: res.academic_years || [],
         programmes: res.programmes || []
       };
@@ -391,7 +391,7 @@
         teacher_user_id: ($('assignTeacherSelect') || {}).value || '',
         class_name: ($('assignTeacherClass') || {}).value || '',
         subject: ($('assignTeacherSubject') || {}).value || '',
-        term_name: (($('assignTeacherTerm') || {}).value || '').trim(),
+        semester_name: (($('assignTeacherSemester') || {}).value || '').trim(),
         academic_year: (($('assignTeacherYear') || {}).value || '').trim()
       });
       setMsg('assignTeacherMessage', 'Teacher assigned to class/subject.', false);
@@ -557,17 +557,17 @@
     if (prev && names.indexOf(prev) !== -1) sub.value = prev;
   }
 
-  function fillResultTerms() {
-    var term = $('resTerm'); if (!term) return;
-    var prev = term.value;
-    var names = [...new Set((academicOptions.terms || []).concat(
-      (classes || []).map(function (c) { return c.term_name || ''; }),
+  function fillResultSemesters() {
+    var semester = $('resSemester'); if (!semester) return;
+    var prev = semester.value;
+    var names = [...new Set((academicOptions.semesters || []).concat(
+      (classes || []).map(function (c) { return c.semester_name || ''; }),
       ['Semester 1', 'Semester 2']
     ).filter(Boolean))].sort();
-    term.innerHTML = '<option value="">Select semester</option>' +
+    semester.innerHTML = '<option value="">Select semester</option>' +
       names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
-    if (prev && names.indexOf(prev) !== -1) term.value = prev;
-    fillDatalist('hodTermOptions', names);
+    if (prev && names.indexOf(prev) !== -1) semester.value = prev;
+    fillDatalist('hodSemesterOptions', names);
   }
 
   var currentResultRows = [];
@@ -579,12 +579,12 @@
   }
 
   async function loadResults() {
-    var cls=$('resClass').value, sub=$('resSubject').value, term=$('resTerm').value;
-    if (!cls||!sub||!term) { setMsg('resultsMessage','Select class, subject, and semester.', true); return; }
+    var cls=$('resClass').value, sub=$('resSubject').value, semester=$('resSemester').value;
+    if (!cls||!sub||!semester) { setMsg('resultsMessage','Select class, subject, and semester.', true); return; }
     setMsg('resultsMessage','Loading results…', false);
     ['submitResultsBtn','approveResultsBtn','rejectResultsBtn','reviewResultsBtn'].forEach(function(id){ var b=$(id); if(b) b.disabled=true; });
     try {
-      var res = await invoke('list_results', { class_name: cls, subject: sub, term_name: term });
+      var res = await invoke('list_results', { class_name: cls, subject: sub, semester_name: semester });
       var rows = res.rows || [];
       currentResultRows = rows;
       if (!rows.length) { $('resultsRows').innerHTML = '<tr><td colspan="7" class="muted">No students/results found for this selection.</td></tr>'; setMsg('resultsMessage','No rows found.', false); return; }
@@ -605,7 +605,7 @@
       if ($('approveResultsBtn')) $('approveResultsBtn').disabled = !hasReviewable;
       if ($('rejectResultsBtn')) $('rejectResultsBtn').disabled = !hasRejectable;
       if ($('submitResultsBtn')) $('submitResultsBtn').disabled = !hasApproved;
-      ['submitResultsBtn','approveResultsBtn','rejectResultsBtn','reviewResultsBtn'].forEach(function(id){ var b=$(id); if(b){ b.dataset.cls=cls; b.dataset.sub=sub; b.dataset.term=term; } });
+      ['submitResultsBtn','approveResultsBtn','rejectResultsBtn','reviewResultsBtn'].forEach(function(id){ var b=$(id); if(b){ b.dataset.cls=cls; b.dataset.sub=sub; b.dataset.semester=semester; } });
       setMsg('resultsMessage', rows.length + ' row(s). Draft '+(by.draft||0)+', Submitted '+(by.submitted||0)+', Under review '+(by.under_review||0)+', Rejected '+(by.rejected||0)+', Approved '+(by.approved||0)+', Published '+(by.published||0)+'.', false);
     } catch (e) { console.error(e); setMsg('resultsMessage', e.message || 'Could not load results.', true); }
   }
@@ -613,15 +613,15 @@
   async function doResultAction(action, opts) {
     opts = opts || {};
     var btn = $(opts.btnId || 'submitResultsBtn');
-    var cls = btn && btn.dataset.cls, sub = btn && btn.dataset.sub, term = btn && btn.dataset.term;
-    if (!cls||!sub||!term) return;
+    var cls = btn && btn.dataset.cls, sub = btn && btn.dataset.sub, semester = btn && btn.dataset.semester;
+    if (!cls||!sub||!semester) return;
     var comment = ($('reviewComment') && $('reviewComment').value || '').trim();
     if (opts.requireComment && !comment) { setMsg('resultsMessage','A reason/comment is required when rejecting results.', true); return; }
     if (opts.confirm && !window.confirm(opts.confirm)) return;
     if (btn) btn.disabled = true;
     setMsg('resultsMessage', opts.pending || 'Working…', false);
     try {
-      var res = await invoke(action, { class_name: cls, subject: sub, term_name: term, comment: comment || undefined });
+      var res = await invoke(action, { class_name: cls, subject: sub, semester_name: semester, comment: comment || undefined });
       toast((opts.success || 'Done') + ' (' + (res.updated || 0) + ').');
       setMsg('resultsMessage', (opts.success || 'Done') + ' for ' + (res.updated || 0) + ' row(s).', false);
       if ($('reviewComment')) $('reviewComment').value = '';
@@ -632,13 +632,13 @@
 
   async function submitResultsToAdmin() {
     var btn = $('submitResultsBtn');
-    var cls = btn && btn.dataset.cls, sub = btn && btn.dataset.sub, term = btn && btn.dataset.term;
-    if (!cls || !sub || !term) return;
-    if (!window.confirm('Submit all approved results for ' + cls + ' / ' + sub + ' / ' + term + ' to the administrator for final approval? Publication is authorized only by the administrator.')) return;
+    var cls = btn && btn.dataset.cls, sub = btn && btn.dataset.sub, semester = btn && btn.dataset.semester;
+    if (!cls || !sub || !semester) return;
+    if (!window.confirm('Submit all approved results for ' + cls + ' / ' + sub + ' / ' + semester + ' to the administrator for final approval? Publication is authorized only by the administrator.')) return;
     if (btn) btn.disabled = true;
     setMsg('resultsMessage', 'Submitting approved results to administrator…', false);
     try {
-      var res = await invoke('submit_results_to_admin', { class_name: cls, subject: sub, term_name: term });
+      var res = await invoke('submit_results_to_admin', { class_name: cls, subject: sub, semester_name: semester });
       toast('Submitted ' + (res.submitted || 0) + ' results to administrator.');
       setMsg('resultsMessage', (res.submitted || 0) + ' result(s) submitted to the administrator for approval.', false);
       await loadResults();
@@ -662,7 +662,7 @@
         var actions = canReview
           ? '<button class="button button-outline btn-sm" data-batch-approve="'+esc(b.id)+'">Approve</button> <button class="button button-outline btn-sm" data-batch-return="'+esc(b.id)+'">Return</button>'
           : '<span class="muted">No action</span>';
-        return '<tr><td>'+esc(when?new Date(when).toLocaleString():'—')+'</td><td>'+esc((b.class_name||'')+' / '+(b.subject||'')+' / '+(b.term_name||''))+'<div class="muted" style="font-size:12px;">'+esc(b.department||'')+'</div></td><td>'+esc(b.file_name||'—')+'</td><td>'+statusBadge(String(b.status||'').toLowerCase().replace(/ /g,'_'), false)+'<div class="muted" style="font-size:12px;">'+esc(b.status||'')+'</div></td><td>'+esc(summary)+'</td><td>'+esc(comment)+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+        return '<tr><td>'+esc(when?new Date(when).toLocaleString():'—')+'</td><td>'+esc((b.class_name||'')+' / '+(b.subject||'')+' / '+(b.semester_name||''))+'<div class="muted" style="font-size:12px;">'+esc(b.department||'')+'</div></td><td>'+esc(b.file_name||'—')+'</td><td>'+statusBadge(String(b.status||'').toLowerCase().replace(/ /g,'_'), false)+'<div class="muted" style="font-size:12px;">'+esc(b.status||'')+'</div></td><td>'+esc(summary)+'</td><td>'+esc(comment)+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
       }).join('');
       setMsg('batchMessage', rows.length + ' batch(es).', false);
     } catch (e) {
@@ -686,7 +686,7 @@
       toast(decision === 'approve' ? 'Batch approved.' : 'Batch returned.');
       await loadBatches();
       await loadDashboard();
-      if ($('resClass')?.value && $('resSubject')?.value && $('resTerm')?.value) loadResults();
+      if ($('resClass')?.value && $('resSubject')?.value && $('resSemester')?.value) loadResults();
     } catch (e) { console.error(e); setMsg('batchMessage', e.message || 'Could not review batch.', true); }
   }
 
@@ -978,8 +978,8 @@
     var resubmitStudentForm = $('resubmitStudentForm'); if (resubmitStudentForm) resubmitStudentForm.addEventListener('submit', submitResubmitStudent);
     $('studentSearch').addEventListener('input', renderStudents);
     $('studentClassFilter').addEventListener('change', renderStudents);
-    $('resClass').addEventListener('change', function(){ fillResultSubjects(); fillResultTerms(); });
-    $('resSubject').addEventListener('change', fillResultTerms);
+    $('resClass').addEventListener('change', function(){ fillResultSubjects(); fillResultSemesters(); });
+    $('resSubject').addEventListener('change', fillResultSemesters);
     $('loadResultsBtn').addEventListener('click', loadResults);
     var submitResultsBtn = $('submitResultsBtn'); if (submitResultsBtn) submitResultsBtn.addEventListener('click', submitResultsToAdmin);
     var refreshBatchesBtn = $('refreshBatchesBtn'); if (refreshBatchesBtn) refreshBatchesBtn.addEventListener('click', function(){ loadBatches().catch(function(){}); });

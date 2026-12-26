@@ -14,9 +14,9 @@ create table if not exists public.teacher_class_assignments (
   teacher_user_id uuid not null references public.teachers (user_id) on delete cascade,
   class_name text not null, -- matches student_profiles.form (e.g. Form 1 / Year 1)
   subject text not null,
-  term_name text, -- optional, matches academic_terms.name
+  semester_name text, -- optional, matches academic_semesters.name
   created_at timestamptz not null default now(),
-  unique (teacher_user_id, class_name, subject, term_name)
+  unique (teacher_user_id, class_name, subject, semester_name)
 );
 
 alter table public.teachers enable row level security;

@@ -35,11 +35,11 @@ var EMPTY_PORTAL_DATA = {
     notifications: { fees: true, exams: true, announcements: true, assignments: true }
   },
   profile: {},
-  term: { name: 'Current semester', week: 0, totalWeeks: 0, average: null },
+  semester: { name: 'Current semester', week: 0, totalWeeks: 0, average: null },
   stats: { average: 0, attendance: 0, rank: 0, classSize: 0 },
   fees: { items: [], payments: [] },
   grades: [],
-  termHistory: [],
+  semesterHistory: [],
   timetable: { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [] },
   attendance: [],
   announcements: [],
@@ -71,7 +71,7 @@ var data = clone(EMPTY_PORTAL_DATA);
       n.push({ id:'fee-due', type:'fee', iconSvg:'wallet', cls:'warn', title:'Fees balance: ' + money(balance()), body:'Review your account balance in Fees & Payments.',
       view:'fees', params:{} });
       }
-      var configuredExamDate = data.term && data.term.nextExamDate;
+      var configuredExamDate = data.semester && data.semester.nextExamDate;
       if (data.settings.notifications.exams && configuredExamDate) {
         var exam = new Date(configuredExamDate + 'T00:00:00');
         var days = daysUntil(exam);
@@ -425,11 +425,11 @@ function enhancePasswordInputs(root) {
                   if (!el) return;
                   var p = data.profile || {};
                   var firstName = p.name ? String(p.name).trim().split(' ')[0] : 'Student';
-                  var term = data.term || {};
+                  var semester = data.semester || {};
                   var house = p.house || '';
                   var houseColor = (typeof HOUSE_COLOURS !== 'undefined' && HOUSE_COLOURS[house]) ? HOUSE_COLOURS[house] : { name:'', value:'#64748b' };
-                  var semesterWeek = term.week
-                    ? 'Week ' + term.week + (term.totalWeeks ? ' of ' + term.totalWeeks : '')
+                  var semesterWeek = semester.week
+                    ? 'Week ' + semester.week + (semester.totalWeeks ? ' of ' + semester.totalWeeks : '')
                     : 'Semester week unavailable';
                   var avatarHtml = p.avatar
                     ? '<img class="sd-avatar-img" src="' + esc(p.avatar) + '" alt="Profile photo">'
@@ -438,7 +438,7 @@ function enhancePasswordInputs(root) {
                   el.innerHTML = '' +
                     '<section class="student-greeting" aria-label="Welcome">' +
                       '<div class="student-greeting-copy"><p class="student-greeting-kicker">Student portal</p><h2 class="student-greeting-title">' + esc(greetWord() + ', ' + firstName) + '</h2></div>' +
-                      '<div class="student-greeting-meta"><p class="student-greeting-date">' + esc(formatToday()) + '</p><div class="student-greeting-semester"><span class="student-greeting-term">' + esc(term.name || 'Current semester') + '</span><strong class="student-greeting-week">' + esc(semesterWeek) + '</strong></div></div>' +
+                      '<div class="student-greeting-meta"><p class="student-greeting-date">' + esc(formatToday()) + '</p><div class="student-greeting-semester"><span class="student-greeting-semester-label">' + esc(semester.name || 'Current semester') + '</span><strong class="student-greeting-week">' + esc(semesterWeek) + '</strong></div></div>' +
                       '<div class="student-greeting-shapes" aria-hidden="true"><span class="student-greeting-shape shape-circle shape-one"></span><span class="student-greeting-shape shape-triangle shape-two"></span><span class="student-greeting-shape shape-square shape-three"></span><span class="student-greeting-shape shape-circle shape-four"></span><span class="student-greeting-shape shape-triangle shape-five"></span><span class="student-greeting-shape shape-square shape-six"></span></div>' +
                     '</section>' +
                     '<section class="dh-section dh-profile-section" aria-label="Student details">' +
@@ -576,7 +576,7 @@ function enhancePasswordInputs(root) {
                     var className = profile.form || profile.level || (rows[0] && rows[0].className) || 'your class';
                     var dept = profile.programme || (rows[0] && rows[0].department) || '';
                     var list = rows.length ? rows.map(function(r){
-                      var meta = [r.className || className, r.termName, r.academicYear].filter(Boolean).join(' · ');
+                      var meta = [r.className || className, r.semesterName, r.academicYear].filter(Boolean).join(' · ');
                       var teacher = r.teacherName || 'Teacher not assigned';
                       var email = r.teacherEmail ? '<div class="muted" style="font-size:12px;margin-top:4px;">' + esc(r.teacherEmail) + '</div>' : '';
                       return '<div class="card" style="padding:14px;margin-bottom:10px;">'
@@ -594,11 +594,11 @@ function enhancePasswordInputs(root) {
                   function renderGrades() { var el=$('view-grades');
                           var tabs='<button class="tab' +
                           (state.gradesTab==='current' ? ' active' : '' )
-                          + '" data-tab="current">Current Term</button>' +
-                          data.termHistory.map(function (t, i) {
+                          + '" data-tab="current">Current Semester</button>' +
+                          data.semesterHistory.map(function (t, i) {
                           return '<button class="tab' + (state.gradesTab==='h' +
                           i ? ' active' : '' ) + '" data-tab="h' + i + '">' +
-                          esc(t.term) + '</button>' ; }).join(''); var body='' ;
+                          esc(t.semester) + '</button>' ; }).join(''); var body='' ;
                           if (state.gradesTab==='current' ) {
                           body=data.grades.map(function (g) {
                           var examStatus = g.examStatus || (g.exam === null && g.score === null && g.ca !== null ? 'Pending' : 'Present');
@@ -626,12 +626,12 @@ function enhancePasswordInputs(root) {
                           ) + '" style="width:' + g.score
                           + '%"></span></div></div>' ; }).join(''); } else { var
                           idx=Number(state.gradesTab.slice(1)); var
-                          term=data.termHistory[idx];
+                          semester=data.semesterHistory[idx];
                           body='<div class="card-head" style="margin-bottom:12px;"><h3>'
-                          + esc(term.term) + '</h3>'
-                          + '<span class="aside">Avg ' + term.average.toFixed(1)
-                          + ' · Agg ' + term.aggregate + '</span></div>' +
-                          term.subjects.map(function (s) { var low=s.score < 60;
+                          + esc(semester.semester) + '</h3>'
+                          + '<span class="aside">Avg ' + semester.average.toFixed(1)
+                          + ' · Agg ' + semester.aggregate + '</span></div>' +
+                          semester.subjects.map(function (s) { var low=s.score < 60;
                           return '<div class="grade-row"><div class="grade-top"><span class="grade-name">'
                           + esc(s.subject) + '</span>'
                           + '<span class="grade-total' + (low ? ' low' : '' )
@@ -641,8 +641,8 @@ function enhancePasswordInputs(root) {
                           + '%"></span></div></div>' ; }).join(''); }
                           var graded=data.grades.filter(function(g){return g.score!==null});
                           var calculatedAverage=graded.length ? graded.reduce(function(sum,g){return sum+g.score;},0)/graded.length : 0;
-                          var average=data.term && data.term.average !== null && data.term.average !== undefined
-                            ? Number(data.term.average) : calculatedAverage;
+                          var average=data.semester && data.semester.average !== null && data.semester.average !== undefined
+                            ? Number(data.semester.average) : calculatedAverage;
                           var strongest=graded.reduce(function(best,g){return g.score>best.score ? g : best;},graded[0]||{subject:'-',score:0});
                           var summary=state.gradesTab==='current'
                             ? '<div class="grades-summary">'
@@ -651,21 +651,21 @@ function enhancePasswordInputs(root) {
                               + '<div class="grades-stat warn"><span class="k">Needs Attention</span><span class="v">'+graded.filter(function(g){return g.score<60;}).length+'</span></div>'
                               + '</div>'
                             : '';
-                          el.innerHTML='<div class="page-head" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;"><div><h1>Academic Grades</h1><p>'+esc(data.term.name)+' · Assessment and examination performance</p></div><button type="button" class="button button-outline btn-sm" id="printResultSlipBtn">Print / Download result slip</button></div>'
+                          el.innerHTML='<div class="page-head" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;"><div><h1>Academic Grades</h1><p>'+esc(data.semester.name)+' · Assessment and examination performance</p></div><button type="button" class="button button-outline btn-sm" id="printResultSlipBtn">Print / Download result slip</button></div>'
                           + '<div class="tabs">' + tabs + '</div>'
                           + summary
                           + '<div class="card grades-card" id="gradesSlipCard">' + body + '</div>'
                           + '<p style="font-size:11.5px;color:var(--text-muted);padding:0 4px;">'
                           + (state.gradesTab==='current'
                           ? 'Tap a subject to see the detailed breakdown. WAEC scale: A1 (75–100), B2 (70–74), B3 (65–69), C4–C6 (50–64), D7–F9 (&lt;50). Absent/Excused/Pending subjects show status and no fabricated total/grade.'
-                          : 'Aggregate reflects best six subjects. Past terms are archived and cannot be edited.'
+                          : 'Aggregate reflects best six subjects. Past semesters are archived and cannot be edited.'
                           ) + '</p>' ;
                           var printBtn = $('printResultSlipBtn');
                           if (printBtn) printBtn.addEventListener('click', function(){
                             var card = $('gradesSlipCard');
                             var w = window.open('', '_blank');
                             if (!w) { window.print(); return; }
-                            var head = '<h2 style="margin:0 0 6px;">Anlo Technical Institute (ATI) - Result Slip</h2><p style="margin:0 0 12px;color:#444;">'+esc(data.profile.name||'Student')+' · '+esc(data.profile.studentId||'')+' · '+esc(data.profile.course||data.profile.programme||'')+' · '+esc(data.term.name||'')+'</p>';
+                            var head = '<h2 style="margin:0 0 6px;">Anlo Technical Institute (ATI) - Result Slip</h2><p style="margin:0 0 12px;color:#444;">'+esc(data.profile.name||'Student')+' · '+esc(data.profile.studentId||'')+' · '+esc(data.profile.course||data.profile.programme||'')+' · '+esc(data.semester.name||'')+'</p>';
                             w.document.write('<html><head><title>ATI Result Slip</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#1f1633;} .grade-row{border-bottom:1px solid #ddd;padding:10px 0;} .grade-top{display:flex;justify-content:space-between;gap:10px;font-weight:600;} .grade-sub{font-size:12px;color:#444;margin-top:4px;} .bar{display:none;}</style></head><body>'+head+(card?card.innerHTML:'')+'<p style="margin-top:14px;font-size:12px;color:#444;">Only officially published results are shown.</p></body></html>');
                             w.document.close(); w.focus(); w.print();
                           });
@@ -712,7 +712,7 @@ function enhancePasswordInputs(root) {
                           function renderAttendance() {
                           var el = $('view-attendance');
                           var weeks = data.attendance || [];
-                          var tw = (data.term && data.term.totalWeeks) ? data.term.totalWeeks : 12;
+                          var tw = (data.semester && data.semester.totalWeeks) ? data.semester.totalWeeks : 12;
                           var allRows = [];
                           weeks.forEach(function(w){ if(w && w.rows) w.rows.forEach(function(r){ allRows.push(r); }); });
                           var totalSessions = allRows.reduce(function(s,r){ return s + (r.total||0); }, 0);
@@ -767,7 +767,7 @@ function enhancePasswordInputs(root) {
                             }).join('') : '<p style="font-size:12.5px;color:var(--text-muted);padding:4px 0;">No payments recorded yet.</p>';
 
                           el.innerHTML =
-                            '<div class="page-head"><h1>Fees &amp; Payments</h1><p>' + esc(data.term.name) + '</p></div>' +
+                            '<div class="page-head"><h1>Fees &amp; Payments</h1><p>' + esc(data.semester.name) + '</p></div>' +
                             '<div class="fee-balance"><div class="k">Outstanding Balance</div><div class="v">' + money(bal) + '</div>' +
                               '<div class="d">' + (bal > 0 ? 'Pay at the Accounts Office; records are updated by staff.' : 'No outstanding balance.') + '</div></div>' +
                             '<div class="card"><div class="card-head"><h3>Fee Breakdown</h3><span class="aside">Total ' + money(total) + '</span></div>' + items + '</div>' +
@@ -1131,7 +1131,7 @@ function renderSettings() {
                                   + '<div class="card"><div class="card-head"><h3>Notifications</h3></div>'
                                   + toggleRow('Fee reminders', 'When a balance is outstanding'
                                   , 'fees' , s.notifications.fees) +
-                                  toggleRow('Exam alerts', 'Countdown to mid-term and end of term'
+                                  toggleRow('Exam alerts', 'Countdown to mid-semester and end of semester'
                                   , 'exams' , s.notifications.exams) +
                                   toggleRow('Announcements', 'School-wide notices'
                                   , 'announcements' ,

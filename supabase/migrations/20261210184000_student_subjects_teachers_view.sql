@@ -5,7 +5,7 @@ create or replace function public.get_my_subjects_and_teachers()
 returns table (
   class_name text,
   subject text,
-  term_name text,
+  semester_name text,
   teacher_name text,
   teacher_email text,
   department text,
@@ -26,7 +26,7 @@ as $$
   select
     a.class_name,
     a.subject,
-    a.term_name,
+    a.semester_name,
     coalesce(t.full_name, 'Teacher not assigned') as teacher_name,
     t.email as teacher_email,
     a.department,
@@ -42,7 +42,7 @@ as $$
       (me.form is not null and trim(me.form) <> '' and a.class_name = me.form)
       or (me.department is not null and trim(me.department) <> '' and a.department = me.department and (me.form is null or trim(me.form) = ''))
     )
-  order by a.subject, a.class_name, a.term_name, teacher_name;
+  order by a.subject, a.class_name, a.semester_name, teacher_name;
 $$;
 
 revoke all on function public.get_my_subjects_and_teachers() from public;

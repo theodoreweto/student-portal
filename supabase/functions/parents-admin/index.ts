@@ -111,7 +111,7 @@ Deno.serve(async (request: Request) => {
       {
         const r = await adminClient
           .from("student_grades")
-          .select("id, term_id, subject, assessment_score, examination_score, score, grade_code, remark, examination_status, is_published, published_at, status")
+          .select("id, semester_id, subject, assessment_score, examination_score, score, grade_code, remark, examination_status, is_published, published_at, status")
           .eq("user_id", studentUserId)
           .eq("is_published", true)
           .order("subject", { ascending: true });
@@ -119,7 +119,7 @@ Deno.serve(async (request: Request) => {
         if (gErr && /remark|examination_status|column/i.test(String(gErr.message || ""))) {
           const r2 = await adminClient
             .from("student_grades")
-            .select("id, term_id, subject, assessment_score, examination_score, score, grade_code, is_published, published_at, status")
+            .select("id, semester_id, subject, assessment_score, examination_score, score, grade_code, is_published, published_at, status")
             .eq("user_id", studentUserId)
             .eq("is_published", true)
             .order("subject", { ascending: true });
@@ -128,17 +128,17 @@ Deno.serve(async (request: Request) => {
       }
       if (gErr) { console.error(gErr.message); return jsonResponse({ error: "Could not load results." }, 500, headers); }
 
-      const termIds = [...new Set((grades || []).map((g: any) => g.term_id).filter(Boolean))];
-      let terms: any[] = [];
-      if (termIds.length) {
-        let tRes = await adminClient.from("academic_terms").select("id, name, starts_on, ends_on").in("id", termIds);
+      const semesterIds = [...new Set((grades || []).map((g: any) => g.semester_id).filter(Boolean))];
+      let semesters: any[] = [];
+      if (semesterIds.length) {
+        let tRes = await adminClient.from("academic_semesters").select("id, name, starts_on, ends_on").in("id", semesterIds);
         if (tRes.error && /starts_on|ends_on|column/i.test(String(tRes.error.message || ""))) {
-          tRes = await adminClient.from("academic_terms").select("id, name").in("id", termIds);
+          tRes = await adminClient.from("academic_semesters").select("id, name").in("id", semesterIds);
         }
-        terms = tRes.data || [];
+        semesters = tRes.data || [];
       }
-      const termById: Record<string, any> = {};
-      for (const t of terms) termById[t.id] = t;
+      const semesterById: Record<string, any> = {};
+      for (const t of semesters) semesterById[t.id] = t;
       const rows = (grades || []).map((g: any) => {
         const examStatus = String(g.examination_status || "Present");
         const present = examStatus === "Present";
@@ -150,22 +150,22 @@ Deno.serve(async (request: Request) => {
           score: present ? (g.score ?? null) : null,
           grade_code: present ? (g.grade_code ?? null) : null,
           remark: g.remark ?? null,
-          term_name: termById[g.term_id]?.name || "Term",
-          term_starts_on: termById[g.term_id]?.starts_on || null,
-          term_ends_on: termById[g.term_id]?.ends_on || null,
+          semester_name: semesterById[g.semester_id]?.name || "Semester",
+          semester_starts_on: semesterById[g.semester_id]?.starts_on || null,
+          semester_ends_on: semesterById[g.semester_id]?.ends_on || null,
         };
       });
 
-      // Group by term
-      const byTerm: Record<string, any> = {};
+      // Group by semester
+      const bySemester: Record<string, any> = {};
       for (const r of rows) {
-        const key = r.term_id || r.term_name;
-        if (!byTerm[key]) byTerm[key] = { term_id: r.term_id, term_name: r.term_name, term_starts_on: r.term_starts_on, term_ends_on: r.term_ends_on, rows: [] };
-        byTerm[key].rows.push(r);
+        const key = r.semester_id || r.semester_name;
+        if (!bySemester[key]) bySemester[key] = { semester_id: r.semester_id, semester_name: r.semester_name, semester_starts_on: r.semester_starts_on, semester_ends_on: r.semester_ends_on, rows: [] };
+        bySemester[key].rows.push(r);
       }
-      const termsOut = Object.values(byTerm).sort((a: any, b: any) => String(b.term_starts_on || b.term_name || '').localeCompare(String(a.term_starts_on || a.term_name || '')) || String(a.term_name).localeCompare(String(b.term_name)));
+      const semestersOut = Object.values(bySemester).sort((a: any, b: any) => String(b.semester_starts_on || b.semester_name || '').localeCompare(String(a.semester_starts_on || a.semester_name || '')) || String(a.semester_name).localeCompare(String(b.semester_name)));
 
-      return jsonResponse({ student, terms: termsOut }, 200, headers);
+      return jsonResponse({ student, semesters: semestersOut }, 200, headers);
     } catch (e) {
       console.error(e);
       return jsonResponse({ error: "Could not load results." }, 500, headers);

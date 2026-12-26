@@ -1192,9 +1192,9 @@ Deno.serve(async (request: Request) => {
     if (hErr) ({ data: hods, error: hErr } = await adminClient.from("hods").select("user_id, full_name, email, department, department_id, is_active, staff_id, created_at").order("full_name"));
     if (hErr) { console.error(hErr.message); return jsonResponse({ error: "Could not load HODs." }, 500, headers); }
     let assigns = null; let aErr = null;
-    ({ data: assigns, error: aErr } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, programme, is_active").order("class_name"));
+    ({ data: assigns, error: aErr } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department, academic_year, programme, is_active").order("class_name"));
     if (aErr) {
-      ({ data: assigns, error: aErr } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department").order("class_name"));
+      ({ data: assigns, error: aErr } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department").order("class_name"));
     }
     if (aErr) { console.error(aErr.message); return jsonResponse({ error: "Could not load assignments." }, 500, headers); }
 
@@ -1220,10 +1220,10 @@ Deno.serve(async (request: Request) => {
       for (const d of (deptRows || []) as any[]) { if (d.name && d.is_active !== false) deptsSet.add(String(d.name).trim()); }
     } catch (_) {}
 
-    const { data: terms } = await adminClient.from("academic_terms").select("name").limit(500);
-    const termSet = new Set<string>();
-    for (const trm of (terms || []) as any[]) { if (trm.name) termSet.add(String(trm.name).trim()); }
-    for (const a of (assigns || []) as any[]) { if (a.term_name) termSet.add(String(a.term_name).trim()); }
+    const { data: semesters } = await adminClient.from("academic_semesters").select("name").limit(500);
+    const semesterSet = new Set<string>();
+    for (const trm of (semesters || []) as any[]) { if (trm.name) semesterSet.add(String(trm.name).trim()); }
+    for (const a of (assigns || []) as any[]) { if (a.semester_name) semesterSet.add(String(a.semester_name).trim()); }
 
     return jsonResponse({
       teachers: teachers || [], hods: hods || [], assignments: assigns || [],
@@ -1231,7 +1231,7 @@ Deno.serve(async (request: Request) => {
         classes: [...classesSet].filter(Boolean).sort(),
         programmes: [...programmesSet].filter(Boolean).sort(),
         departments: [...deptsSet].filter(Boolean).sort(),
-        terms: [...termSet].filter(Boolean).sort(),
+        semesters: [...semesterSet].filter(Boolean).sort(),
       }
     }, 200, headers);
   }
@@ -1304,12 +1304,12 @@ Deno.serve(async (request: Request) => {
     for (const a of assignments as any[]) {
       const className = optionalText(a?.class_name, 80);
       const subject = optionalText(a?.subject, 120);
-      const termName = optionalText(a?.term_name, 120);
+      const semesterName = optionalText(a?.semester_name, 120);
       const academicYear = optionalText(a?.academic_year, 40);
       const programme = optionalText(a?.programme, 160);
       const aDept = optionalText(a?.department, 120) || department || null;
       if (!className || !subject) continue;
-      const payload: Record<string, unknown> = { teacher_user_id: created.user.id, class_name: className, subject, term_name: termName || null, department: aDept, is_active: true };
+      const payload: Record<string, unknown> = { teacher_user_id: created.user.id, class_name: className, subject, semester_name: semesterName || null, department: aDept, is_active: true };
       if (academicYear) payload.academic_year = academicYear;
       if (programme) payload.programme = programme;
       const { error: asErr } = await adminClient.from("teacher_class_assignments").insert(payload);
@@ -1324,7 +1324,7 @@ Deno.serve(async (request: Request) => {
     const teacherUserId = typeof body.teacher_user_id === "string" ? body.teacher_user_id : "";
     const className = optionalText(body.class_name, 80);
     const subject = optionalText(body.subject, 120);
-    const termName = optionalText(body.term_name, 120);
+    const semesterName = optionalText(body.semester_name, 120);
     const academicYear = optionalText(body.academic_year, 40);
     const department = optionalText(body.department, 120);
     const programme = optionalText(body.programme, 160);
@@ -1334,13 +1334,13 @@ Deno.serve(async (request: Request) => {
     if (!teacher) return jsonResponse({ error: "Teacher account was not found." }, 404, headers);
     if (teacher.is_active === false || teacher.status === "inactive") return jsonResponse({ error: "This teacher account is inactive. Activate it before assigning classes." }, 400, headers);
 
-    // Prevent duplicate active assignment for same teacher/class/subject/term.
+    // Prevent duplicate active assignment for same teacher/class/subject/semester.
     let dupQ = adminClient.from("teacher_class_assignments").select("id").eq("teacher_user_id", teacherUserId).ilike("class_name", className).ilike("subject", subject).eq("is_active", true);
-    if (termName) dupQ = dupQ.ilike("term_name", termName); else dupQ = dupQ.is("term_name", null);
+    if (semesterName) dupQ = dupQ.ilike("semester_name", semesterName); else dupQ = dupQ.is("semester_name", null);
     const { data: dup } = await dupQ.maybeSingle();
     if (dup) return jsonResponse({ error: "This active assignment already exists for the selected teacher." }, 409, headers);
 
-    const payload: Record<string, unknown> = { teacher_user_id: teacherUserId, class_name: className, subject, term_name: termName || null, department: department || teacher.department || null, is_active: true, updated_at: new Date().toISOString() };
+    const payload: Record<string, unknown> = { teacher_user_id: teacherUserId, class_name: className, subject, semester_name: semesterName || null, department: department || teacher.department || null, is_active: true, updated_at: new Date().toISOString() };
     // optional columns added by hardening migration; include only when provided to remain compatible pre-migration.
     if (academicYear) payload.academic_year = academicYear;
     if (programme) payload.programme = programme;
@@ -1357,7 +1357,7 @@ Deno.serve(async (request: Request) => {
     if (!staffRow) return jsonResponse({ error: "Not authorized." }, 403, headers);
     let { data, error } = await adminClient
       .from("teacher_account_requests")
-      .select("id, requested_by, hod_department, full_name, staff_id, email, phone, department, programme, class_name, subject, term_name, academic_year, notes, status, admin_note, reviewed_by, reviewed_at, approved_teacher_user_id, created_at")
+      .select("id, requested_by, hod_department, full_name, staff_id, email, phone, department, programme, class_name, subject, semester_name, academic_year, notes, status, admin_note, reviewed_by, reviewed_at, approved_teacher_user_id, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
     if (error && /column|schema cache/i.test(error.message)) {
@@ -1473,7 +1473,7 @@ Deno.serve(async (request: Request) => {
     const programme = reqRow.programme ? String(reqRow.programme).trim() : department;
     const className = reqRow.class_name ? String(reqRow.class_name).trim() : null;
     const subject = reqRow.subject ? String(reqRow.subject).trim() : null;
-    const termName = reqRow.term_name ? String(reqRow.term_name).trim() : null;
+    const semesterName = reqRow.semester_name ? String(reqRow.semester_name).trim() : null;
     const academicYear = reqRow.academic_year ? String(reqRow.academic_year).trim() : null;
 
     if (staffId) {
@@ -1496,7 +1496,7 @@ Deno.serve(async (request: Request) => {
         teacher_user_id: created.user.id,
         class_name: className,
         subject,
-        term_name: termName || null,
+        semester_name: semesterName || null,
         department: department || null,
         is_active: true,
         updated_at: new Date().toISOString(),
@@ -1801,11 +1801,23 @@ Deno.serve(async (request: Request) => {
 
     if (body.action === "list_result_batches") {
       const statusFilter = String(body.status || "").trim();
-      let q = adminClient.from("result_upload_batches").select("id,teacher_user_id,department,class_name,subject,term_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at,hod_reviewed_at").order("created_at", { ascending: false }).limit(150);
+      let q = adminClient.from("result_upload_batches").select("id,teacher_user_id,department,class_name,subject,semester_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at,hod_reviewed_at").order("created_at", { ascending: false }).limit(150);
       if (statusFilter) q = q.eq("status", statusFilter);
       const { data, error } = await q;
       if (error) return jsonResponse({ error: "Could not load result batches." }, 500, headers);
       return jsonResponse({ batches: data || [] }, 200, headers);
+    }
+
+    async function ensureSemestersForStudents(semesterName: string, userIds: string[]) {
+      if (!semesterName || !userIds.length) return;
+      const { data: existing } = await adminClient.from("academic_semesters")
+        .select("id,user_id").in("user_id", userIds).eq("name", semesterName);
+      const have = new Set((existing || []).map((r: any) => r.user_id));
+      const missing = userIds.filter((id) => !have.has(id));
+      if (!missing.length) return;
+      const rows = missing.map((id) => ({ user_id: id, name: semesterName, is_current: false }));
+      const { error } = await adminClient.from("academic_semesters").upsert(rows, { onConflict: "user_id,name", ignoreDuplicates: true });
+      if (error) console.error("ensureSemestersForStudents", error.message);
     }
 
     if (body.action === "admin_review_result_batch") {
@@ -1819,31 +1831,31 @@ Deno.serve(async (request: Request) => {
       const now = new Date().toISOString();
       const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
       const ids = (profs||[]).map((p:any)=>p.user_id);
-      await ensureTermsForStudents(batch.term_name, ids);
-      const { data: tRows } = ids.length ? await adminClient.from("academic_terms").select("id").in("user_id", ids).eq("name", batch.term_name) : { data: [] as any[] };
-      const termIds = (tRows||[]).map((t:any)=>t.id);
+      await ensureSemestersForStudents(batch.semester_name, ids);
+      const { data: tRows } = ids.length ? await adminClient.from("academic_semesters").select("id").in("user_id", ids).eq("name", batch.semester_name) : { data: [] as any[] };
+      const semesterIds = (tRows||[]).map((t:any)=>t.id);
       if (decision === "approve") {
         if (!["HOD Approved","Admin Approved","Returned by Administrator"].includes(String(batch.status))) return jsonResponse({ error: `This batch is ${batch.status} and cannot be approved now.` }, 409, headers);
-        if (termIds.length) await adminClient.from("student_grades").update({ status: "approved", admin_approved_at: now, admin_approved_by: user.id, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["approved","submitted","under_review"]);
+        if (semesterIds.length) await adminClient.from("student_grades").update({ status: "approved", admin_approved_at: now, admin_approved_by: user.id, updated_at: now }).in("semester_id", semesterIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["approved","submitted","under_review"]);
         await adminClient.from("result_upload_batches").update({ status: "Admin Approved", admin_reviewed_at: now, admin_reviewed_by: user.id, admin_comment: comment, updated_at: now }).eq("id", batchId);
       } else if (decision === "publish") {
         if (!["Admin Approved","HOD Approved","Published"].includes(String(batch.status))) return jsonResponse({ error: `This batch is ${batch.status} and cannot be published now.` }, 409, headers);
-        if (termIds.length) await adminClient.from("student_grades").update({ status: "published", is_published: true, published_at: now, published_by: user.id, admin_approved_at: now, admin_approved_by: user.id, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["approved","published"]);
+        if (semesterIds.length) await adminClient.from("student_grades").update({ status: "published", is_published: true, published_at: now, published_by: user.id, admin_approved_at: now, admin_approved_by: user.id, updated_at: now }).in("semester_id", semesterIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["approved","published"]);
         await adminClient.from("result_upload_batches").update({ status: "Published", published_at: now, published_by: user.id, admin_reviewed_at: now, admin_reviewed_by: user.id, admin_comment: comment, updated_at: now }).eq("id", batchId);
       } else {
         if (["Published"].includes(String(batch.status))) return jsonResponse({ error: "Published batches cannot be returned by upload overwrite; use correction workflow." }, 409, headers);
-        if (termIds.length) await adminClient.from("student_grades").update({ status: "rejected", is_published: false, review_comment: comment, reviewed_at: now, reviewed_by: user.id, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).neq("status", "published");
+        if (semesterIds.length) await adminClient.from("student_grades").update({ status: "rejected", is_published: false, review_comment: comment, reviewed_at: now, reviewed_by: user.id, updated_at: now }).in("semester_id", semesterIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).neq("status", "published");
         await adminClient.from("result_upload_batches").update({ status: "Returned by Administrator", admin_reviewed_at: now, admin_reviewed_by: user.id, admin_comment: comment, updated_at: now }).eq("id", batchId);
       }
-      try { await adminClient.from("result_audit_logs").insert({ actor_user_id: user.id, actor_role: "admin", action: `admin_${decision}_batch`, entity_type: "result_upload_batch", entity_id: batchId, details: { comment, status: batch.status, class_name: batch.class_name, subject: batch.subject, term_name: batch.term_name } }); } catch {}
+      try { await adminClient.from("result_audit_logs").insert({ actor_user_id: user.id, actor_role: "admin", action: `admin_${decision}_batch`, entity_type: "result_upload_batch", entity_id: batchId, details: { comment, status: batch.status, class_name: batch.class_name, subject: batch.subject, semester_name: batch.semester_name } }); } catch {}
       return jsonResponse({ ok: true }, 200, headers);
     }
 
     if (body.action === "list_result_submissions") {
       let q = adminClient.from("result_submissions")
-        .select("id, submitted_by, hod_department, department_id, class_name, subject, term_name, academic_year, grade_count, status, review_comment, reviewed_at, published_at, created_at, updated_at")
+        .select("id, submitted_by, hod_department, department_id, class_name, subject, semester_name, academic_year, grade_count, status, review_comment, reviewed_at, published_at, created_at, updated_at")
         .order("created_at", { ascending: false }).limit(200);
-      for (const field of ["hod_department", "class_name", "subject", "term_name", "academic_year", "status"]) {
+      for (const field of ["hod_department", "class_name", "subject", "semester_name", "academic_year", "status"]) {
         const val = optionalText(body[field], 160);
         if (val) q = q.eq(field, val);
       }
@@ -1882,13 +1894,13 @@ Deno.serve(async (request: Request) => {
         return jsonResponse({ error: `This submission is ${sub.status}; it must be ${expected} for this action.` }, 409, headers);
       }
       const { data: grades, error: gErr } = await adminClient.from("student_grades")
-        .select("id, user_id, term_id, subject").eq("submission_id", submissionId);
+        .select("id, user_id, semester_id, subject").eq("submission_id", submissionId);
       if (gErr) { console.error(gErr.message); return jsonResponse({ error: "Could not load submitted grades." }, 500, headers); }
       const gradeIds = (grades || []).map((g: any) => g.id);
       const now = new Date().toISOString();
       const hods = await getHodNames([sub.submitted_by]);
       const hodName = hods[sub.submitted_by] || "HOD";
-      const label = `${sub.class_name} · ${sub.subject} · ${sub.term_name}`;
+      const label = `${sub.class_name} · ${sub.subject} · ${sub.semester_name}`;
 
       if (body.action === "approve_result_submission") {
         if (gradeIds.length) {
@@ -1906,7 +1918,7 @@ Deno.serve(async (request: Request) => {
         if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
         await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "admin_approved", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || null });
         for (const g of (grades || [])) {
-          try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, term_id: g.term_id, subject: g.subject, action: "approved", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || null }); } catch (_e) {}
+          try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, semester_id: g.semester_id, subject: g.subject, action: "approved", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || null }); } catch (_e) {}
         }
         await notify({
           recipient_role: "hod", recipient_user_id: sub.submitted_by, recipient_department: sub.hod_department,
@@ -1933,7 +1945,7 @@ Deno.serve(async (request: Request) => {
         if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
         await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "admin_rejected", actor_user_id: userResult.user.id, actor_role: "admin", comment });
         for (const g of (grades || [])) {
-          try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, term_id: g.term_id, subject: g.subject, action: "rejected", actor_user_id: userResult.user.id, actor_role: "admin", comment }); } catch (_e) {}
+          try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, semester_id: g.semester_id, subject: g.subject, action: "rejected", actor_user_id: userResult.user.id, actor_role: "admin", comment }); } catch (_e) {}
         }
         await notify({
           recipient_role: "hod", recipient_user_id: sub.submitted_by, recipient_department: sub.hod_department,
@@ -1953,21 +1965,21 @@ Deno.serve(async (request: Request) => {
         }).in("id", gradeIds);
         if (upErr) { console.error(upErr.message); return jsonResponse({ error: "Could not publish results." }, 500, headers); }
 
-        // Make the published term the student's current term so the student portal
+        // Make the published semester the student's current semester so the student portal
         // shows the results immediately under the Current tab.
-        const publishedTerms = new Map<string, string>();
+        const publishedSemesters = new Map<string, string>();
         for (const g of (grades || []) as any[]) {
-          if (g.user_id && g.term_id) publishedTerms.set(g.user_id, g.term_id);
+          if (g.user_id && g.semester_id) publishedSemesters.set(g.user_id, g.semester_id);
         }
-        for (const [uid, termId] of publishedTerms) {
-          const { error: clearErr } = await adminClient.from("academic_terms")
+        for (const [uid, semesterId] of publishedSemesters) {
+          const { error: clearErr } = await adminClient.from("academic_semesters")
             .update({ is_current: false })
-            .eq("user_id", uid).eq("is_current", true).neq("id", termId);
-          if (clearErr) console.error("clear current term", clearErr.message);
-          const { error: setErr } = await adminClient.from("academic_terms")
+            .eq("user_id", uid).eq("is_current", true).neq("id", semesterId);
+          if (clearErr) console.error("clear current semester", clearErr.message);
+          const { error: setErr } = await adminClient.from("academic_semesters")
             .update({ is_current: true })
-            .eq("user_id", uid).eq("id", termId);
-          if (setErr) console.error("set current term", setErr.message);
+            .eq("user_id", uid).eq("id", semesterId);
+          if (setErr) console.error("set current semester", setErr.message);
         }
       }
       const { error: subErr } = await adminClient.from("result_submissions").update({
@@ -1976,7 +1988,7 @@ Deno.serve(async (request: Request) => {
       if (subErr) { console.error(subErr.message); return jsonResponse({ error: "Could not update submission." }, 500, headers); }
       await adminClient.from("result_approval_history").insert({ submission_id: submissionId, action: "published", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || "Official publication authorized" });
       for (const g of (grades || [])) {
-        try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, term_id: g.term_id, subject: g.subject, action: "published", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || "Official publication" }); } catch (_e) {}
+        try { await adminClient.from("result_workflow_audit").insert({ grade_id: g.id, user_id: g.user_id, semester_id: g.semester_id, subject: g.subject, action: "published", actor_user_id: userResult.user.id, actor_role: "admin", comment: comment || "Official publication" }); } catch (_e) {}
       }
       const { data: items } = await adminClient.from("result_submission_items").select("user_id, student_name").eq("submission_id", submissionId);
       await notify({
@@ -2001,7 +2013,7 @@ Deno.serve(async (request: Request) => {
           await notify({
             recipient_role: "student", recipient_user_id: item.user_id,
             event_type: "result_published", title: "Your results are published",
-            body: `Your ${sub.subject} results for ${sub.term_name} are now officially published.`,
+            body: `Your ${sub.subject} results for ${sub.semester_name} are now officially published.`,
             link_view: "results", related_entity_type: "result_submissions", related_entity_id: submissionId,
           });
         }
@@ -2012,7 +2024,7 @@ Deno.serve(async (request: Request) => {
     if (body.action === "list_result_approval_history") {
       const [{ data: hist }, { data: subs }] = await Promise.all([
         adminClient.from("result_approval_history").select("*").order("created_at", { ascending: false }).limit(150),
-        adminClient.from("result_submissions").select("id, hod_department, class_name, subject, term_name, academic_year, status"),
+        adminClient.from("result_submissions").select("id, hod_department, class_name, subject, semester_name, academic_year, status"),
       ]);
       const subMap: Record<string, any> = {};
       for (const s of (subs || [])) subMap[s.id] = s;
@@ -2586,7 +2598,7 @@ Deno.serve(async (request: Request) => {
       }
     }
     // Remove portal rows explicitly before the Auth user (student_profiles is not FK-linked to auth.users).
-    // Child rows (terms, grades, attendance, fees, parent links, assignments, preferences) cascade from student_profiles.
+    // Child rows (semesters, grades, attendance, fees, parent links, assignments, preferences) cascade from student_profiles.
     const { error: profileDeleteError } = await adminClient
       .from("student_profiles")
       .delete()

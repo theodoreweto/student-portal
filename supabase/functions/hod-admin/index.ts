@@ -232,29 +232,29 @@ Deno.serve(async (request: Request) => {
     };
   }
 
-  // Ensure each student has an academic_terms row for the selected term so scores and
-  // HOD result review work even when terms were not pre-created in the database.
-  async function ensureTermsForStudents(termName: string, userIds: string[]) {
+  // Ensure each student has an academic_semesters row for the selected semester so scores and
+  // HOD result review work even when semesters were not pre-created in the database.
+  async function ensureSemestersForStudents(semesterName: string, userIds: string[]) {
     const map: Record<string, string> = {};
     const ids = [...new Set(userIds.filter(Boolean))];
-    if (!termName || !ids.length) return map;
-    const { data: existing } = await adminClient.from("academic_terms")
-      .select("id, user_id").in("user_id", ids).eq("name", termName);
+    if (!semesterName || !ids.length) return map;
+    const { data: existing } = await adminClient.from("academic_semesters")
+      .select("id, user_id").in("user_id", ids).eq("name", semesterName);
     for (const row of (existing || []) as any[]) map[row.user_id] = row.id;
     const missing = ids.filter((id) => !map[id]);
     if (missing.length) {
-      const { data: currentRows } = await adminClient.from("academic_terms")
+      const { data: currentRows } = await adminClient.from("academic_semesters")
         .select("user_id").in("user_id", missing).eq("is_current", true);
       const hasCurrent = new Set((currentRows || []).map((r: any) => r.user_id));
-      const { data: inserted, error } = await adminClient.from("academic_terms")
-        .upsert(missing.map((uid) => ({ user_id: uid, name: termName, week: 1, total_weeks: 1, is_current: !hasCurrent.has(uid) })),
+      const { data: inserted, error } = await adminClient.from("academic_semesters")
+        .upsert(missing.map((uid) => ({ user_id: uid, name: semesterName, week: 1, total_weeks: 1, is_current: !hasCurrent.has(uid) })),
           { onConflict: "user_id,name", ignoreDuplicates: true })
         .select("id, user_id");
-      if (error) console.error("ensureTermsForStudents", error.message);
+      if (error) console.error("ensureSemestersForStudents", error.message);
       for (const row of (inserted || []) as any[]) map[row.user_id] = row.id;
       if (Object.keys(map).length !== ids.length) {
-        const { data: refetched } = await adminClient.from("academic_terms")
-          .select("id, user_id").in("user_id", ids).eq("name", termName);
+        const { data: refetched } = await adminClient.from("academic_semesters")
+          .select("id, user_id").in("user_id", ids).eq("name", semesterName);
         for (const row of (refetched || []) as any[]) map[row.user_id] = row.id;
       }
     }
@@ -300,12 +300,12 @@ Deno.serve(async (request: Request) => {
   }
 
   async function getDeptAssignments() {
-    let q = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, is_active");
+    let q = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department, academic_year, is_active");
     if (dept) q = q.eq("department", dept);
     let { data, error } = await q.order("class_name", { ascending: true });
     if (error) {
       // backward compatibility before hardening migration
-      let q2 = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department");
+      let q2 = adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department");
       if (dept) q2 = q2.eq("department", dept);
       const fb = await q2.order("class_name", { ascending: true });
       data = fb.data as any; error = fb.error as any;
@@ -316,9 +316,9 @@ Deno.serve(async (request: Request) => {
       const { data: tRows } = await adminClient.from("teachers").select("user_id").eq("department", dept);
       const ids = (tRows || []).map((t: any) => t.user_id);
       if (ids.length) {
-        let { data: a2, error: a2Err } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, academic_year, is_active").in("teacher_user_id", ids);
+        let { data: a2, error: a2Err } = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department, academic_year, is_active").in("teacher_user_id", ids);
         if (a2Err) {
-          const fb2 = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department").in("teacher_user_id", ids);
+          const fb2 = await adminClient.from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department").in("teacher_user_id", ids);
           a2 = fb2.data as any;
         }
         rows = (a2 || []).filter((a: any) => a.is_active !== false);
@@ -499,7 +499,7 @@ Deno.serve(async (request: Request) => {
       const teacherMap = await getApprovedTeacherMap(teacherIds);
       const teachers = assignments.map((a: any) => {
         const t = teacherMap[a.teacher_user_id] || {};
-        return { assignment_id: a.id, teacher_user_id: a.teacher_user_id, full_name: t.full_name || "Unknown teacher", email: t.email || "", class_name: a.class_name, subject: a.subject, term_name: a.term_name || "" };
+        return { assignment_id: a.id, teacher_user_id: a.teacher_user_id, full_name: t.full_name || "Unknown teacher", email: t.email || "", class_name: a.class_name, subject: a.subject, semester_name: a.semester_name || "" };
       });
       const students = await getDeptStudents(assignments);
       const deptClasses = await listDeptClasses();
@@ -513,11 +513,11 @@ Deno.serve(async (request: Request) => {
         const userIds = (profs || []).map((p: any) => p.user_id);
         if (userIds.length) {
           const { data: grades } = await adminClient.from("student_grades")
-            .select("user_id, subject, status, term:academic_terms!inner(name)")
+            .select("user_id, subject, status, semester:academic_semesters!inner(name)")
             .in("user_id", userIds);
           for (const g of (grades || []) as any[]) {
-            const termName = Array.isArray(g.term) ? g.term[0]?.name : g.term?.name;
-            const matches = assignments.some((a: any) => a.subject === g.subject && (!a.term_name || a.term_name === termName));
+            const semesterName = Array.isArray(g.semester) ? g.semester[0]?.name : g.semester?.name;
+            const matches = assignments.some((a: any) => a.subject === g.subject && (!a.semester_name || a.semester_name === semesterName));
             if (matches) counts[g.status || "draft"] = (counts[g.status || "draft"] || 0) + 1;
           }
         }
@@ -530,7 +530,7 @@ Deno.serve(async (request: Request) => {
         students_count: students.length,
         counts,
         teachers,
-        classes: assignments.map((a: any) => ({ class_name: a.class_name, subject: a.subject, term_name: a.term_name || "" })),
+        classes: assignments.map((a: any) => ({ class_name: a.class_name, subject: a.subject, semester_name: a.semester_name || "" })),
         department_classes: deptClasses,
         class_names: classNames,
         students: students.slice(0, 500),
@@ -541,7 +541,7 @@ Deno.serve(async (request: Request) => {
     }
   }
 
-  async function listRows(className: string, subject: string, termName: string) {
+  async function listRows(className: string, subject: string, semesterName: string) {
     const 
  assignments = await getDeptAssignments();
     if (!dept) return { error: "Your HOD account has no department assigned.", status: 403, rows: [] as any[] };
@@ -552,20 +552,20 @@ Deno.serve(async (request: Request) => {
     if (pErr) return { error: "Could not load students.", status: 500, rows: [] as any[] };
     const students = (profs || []).filter((p: any) => !p.department || p.department === dept || inDeptClass(className, assignments));
     const userIds = students.map((s: any) => s.user_id);
-    await ensureTermsForStudents(termName, userIds);
-    let terms: any[] = [];
+    await ensureSemestersForStudents(semesterName, userIds);
+    let semesters: any[] = [];
     if (userIds.length) {
-      const { data: tRows } = await adminClient.from("academic_terms").select("id, user_id, name").in("user_id", userIds).eq("name", termName);
-      terms = tRows || [];
+      const { data: tRows } = await adminClient.from("academic_semesters").select("id, user_id, name").in("user_id", userIds).eq("name", semesterName);
+      semesters = tRows || [];
     }
-    const termByUser: Record<string, string> = {};
-    for (const t of terms) termByUser[t.user_id] = t.id;
-    const termIds = terms.map((t: any) => t.id);
+    const semesterByUser: Record<string, string> = {};
+    for (const t of semesters) semesterByUser[t.user_id] = t.id;
+    const semesterIds = semesters.map((t: any) => t.id);
     let grades: any[] = [];
-    if (termIds.length) {
+    if (semesterIds.length) {
       const { data: gRows } = await adminClient.from("student_grades")
-        .select("id, user_id, term_id, subject, assessment_score, examination_score, score, is_published, status, review_comment")
-        .in("term_id", termIds).eq("subject", subject);
+        .select("id, user_id, semester_id, subject, assessment_score, examination_score, score, is_published, status, review_comment")
+        .in("semester_id", semesterIds).eq("subject", subject);
       grades = gRows || [];
     }
     const gradeByUser: Record<string, any> = {};
@@ -574,7 +574,7 @@ Deno.serve(async (request: Request) => {
       const g = gradeByUser[s.user_id] || {};
       return {
         user_id: s.user_id, full_name: s.full_name, student_id: s.student_id,
-        term_id: termByUser[s.user_id] || null, grade_id: g.id || null,
+        semester_id: semesterByUser[s.user_id] || null, grade_id: g.id || null,
         assessment_score: g.assessment_score ?? null, examination_score: g.examination_score ?? null,
         score: g.score ?? null, is_published: !!g.is_published,
         status: g.status || (g.is_published ? "published" : "draft"),
@@ -587,15 +587,15 @@ Deno.serve(async (request: Request) => {
   if (action === "list_results") {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
-    const termName = String(body.term_name || "").trim();
-    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
-    const out = await listRows(className, subject, termName);
+    const semesterName = String(body.semester_name || "").trim();
+    if (!className || !subject || !semesterName) return jsonResponse({ error: "class_name, subject and semester_name are required." }, 400, headers);
+    const out = await listRows(className, subject, semesterName);
     if (out.error) return jsonResponse({ error: out.error }, out.status, headers);
     return jsonResponse({ rows: out.rows }, 200, headers);
   }
 
-  async function transitionResults(opts: { className: string; subject: string; termName: string; from: string[]; to: string; requireComment?: boolean; comment?: string }) {
-    const { className, subject, termName, from, to, requireComment, comment } = opts;
+  async function transitionResults(opts: { className: string; subject: string; semesterName: string; from: string[]; to: string; requireComment?: boolean; comment?: string }) {
+    const { className, subject, semesterName, from, to, requireComment, comment } = opts;
     const assignments = await getDeptAssignments();
     if (!dept) return { error: "Your HOD account has no department assigned.", status: 403 };
     if (!inDeptClass(className, assignments)) return { error: "You are not allowed to access this class/department.", status: 403 };
@@ -604,10 +604,10 @@ Deno.serve(async (request: Request) => {
     const students = (profs || []).filter((p: any) => !p.department || p.department === dept);
     const userIds = students.map((p: any) => p.user_id);
     if (!userIds.length) return { updated: 0 };
-    await ensureTermsForStudents(termName, userIds);
-    const { data: tRows } = await adminClient.from("academic_terms").select("id,user_id").in("user_id", userIds).eq("name", termName);
-    const termIds = (tRows || []).map((t: any) => t.id);
-    if (!termIds.length) return { updated: 0 };
+    await ensureSemestersForStudents(semesterName, userIds);
+    const { data: tRows } = await adminClient.from("academic_semesters").select("id,user_id").in("user_id", userIds).eq("name", semesterName);
+    const semesterIds = (tRows || []).map((t: any) => t.id);
+    if (!semesterIds.length) return { updated: 0 };
     const now = new Date().toISOString();
     const patch: any = { status: to, reviewed_by: user.id, reviewed_at: now, updated_at: now };
     if (to === "rejected") patch.review_comment = comment;
@@ -618,11 +618,11 @@ Deno.serve(async (request: Request) => {
     }
     if (to === "under_review") patch.review_comment = comment || null;
     const { data: updated, error } = await adminClient.from("student_grades")
-      .update(patch).in("term_id", termIds).eq("subject", subject).in("status", from)
-      .is("submission_id", null).select("id, user_id, term_id");
+      .update(patch).in("semester_id", semesterIds).eq("subject", subject).in("status", from)
+      .is("submission_id", null).select("id, user_id, semester_id");
     if (error) { console.error(error.message); return { error: "Could not update results.", status: 500 }; }
     for (const row of (updated || [])) {
-      try { await adminClient.from("result_workflow_audit").insert({ grade_id: row.id, user_id: row.user_id, term_id: row.term_id, subject, action: to, actor_user_id: user.id, actor_role: "hod", comment: comment || null }); } catch (_e) {}
+      try { await adminClient.from("result_workflow_audit").insert({ grade_id: row.id, user_id: row.user_id, semester_id: row.semester_id, subject, action: to, actor_user_id: user.id, actor_role: "hod", comment: comment || null }); } catch (_e) {}
     }
     return { updated: (updated || []).length };
   }
@@ -636,13 +636,13 @@ Deno.serve(async (request: Request) => {
   if (["set_under_review","approve_results","reject_results"].includes(action)) {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
-    const termName = String(body.term_name || "").trim();
+    const semesterName = String(body.semester_name || "").trim();
     const comment = String(body.comment || "").trim() || undefined;
-    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
+    if (!className || !subject || !semesterName) return jsonResponse({ error: "class_name, subject and semester_name are required." }, 400, headers);
     let out: any;
-    if (action === "approve_results") out = await transitionResults({ className, subject, termName, from: ["submitted","rejected"], to: "approved", comment });
-    else if (action === "reject_results") out = await transitionResults({ className, subject, termName, from: ["submitted","approved"], to: "rejected", requireComment: true, comment });
-    else out = await transitionResults({ className, subject, termName, from: ["submitted"], to: "under_review", comment });
+    if (action === "approve_results") out = await transitionResults({ className, subject, semesterName, from: ["submitted","rejected"], to: "approved", comment });
+    else if (action === "reject_results") out = await transitionResults({ className, subject, semesterName, from: ["submitted","approved"], to: "rejected", requireComment: true, comment });
+    else out = await transitionResults({ className, subject, semesterName, from: ["submitted"], to: "under_review", comment });
     if (out?.error) return jsonResponse({ error: out.error }, out.status || 400, headers);
     if (action === "reject_results" && out.updated > 0) {
       const teacherIds = await getAssignedTeacherIds(className, subject);
@@ -651,7 +651,7 @@ Deno.serve(async (request: Request) => {
           recipient_role: "teacher", recipient_user_id: tid, recipient_department: dept,
           event_type: "result_rejected",
           title: "Results returned for correction",
-          body: `Your HOD rejected ${subject} results for ${className} (${termName}). Reason: ${comment}`,
+          body: `Your HOD rejected ${subject} results for ${className} (${semesterName}). Reason: ${comment}`,
           link_view: "scores", related_entity_type: "student_grades",
         });
       }
@@ -660,7 +660,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (action === "list_result_batches") {
-    const { data, error } = await adminClient.from("result_upload_batches").select("id,teacher_user_id,department,class_name,subject,term_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at").eq("department", dept).in("status", ["Submitted to HOD","Returned by HOD","HOD Approved","Returned by Administrator","Admin Approved","Published","Draft"]).order("created_at",{ascending:false}).limit(100);
+    const { data, error } = await adminClient.from("result_upload_batches").select("id,teacher_user_id,department,class_name,subject,semester_name,academic_year,file_name,status,row_count,valid_row_count,error_count,summary_json,hod_comment,admin_comment,created_at,updated_at,submitted_to_hod_at").eq("department", dept).in("status", ["Submitted to HOD","Returned by HOD","HOD Approved","Returned by Administrator","Admin Approved","Published","Draft"]).order("created_at",{ascending:false}).limit(100);
     if (error) return jsonResponse({ error: "Could not load result batches." }, 500, headers);
     return jsonResponse({ batches: data || [] }, 200, headers);
   }
@@ -678,59 +678,59 @@ Deno.serve(async (request: Request) => {
     const now = new Date().toISOString();
     if (decision === "approve") {
       const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
-      const ids = (profs||[]).map((p:any)=>p.user_id); await ensureTermsForStudents(batch.term_name, ids);
-      const { data: tRows } = ids.length ? await adminClient.from("academic_terms").select("id").in("user_id", ids).eq("name", batch.term_name) : { data: [] as any[] };
-      const termIds = (tRows||[]).map((t:any)=>t.id);
-      if (termIds.length) {
-        const { data: affected } = await adminClient.from("student_grades").select("id").in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["submitted","draft","rejected","under_review"]);
-        await adminClient.from("student_grades").update({ status: "approved", hod_approved_at: now, hod_approved_by: user.id, reviewed_at: now, reviewed_by: user.id, review_comment: comment, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["submitted","draft","rejected","under_review"]);
+      const ids = (profs||[]).map((p:any)=>p.user_id); await ensureSemestersForStudents(batch.semester_name, ids);
+      const { data: tRows } = ids.length ? await adminClient.from("academic_semesters").select("id").in("user_id", ids).eq("name", batch.semester_name) : { data: [] as any[] };
+      const semesterIds = (tRows||[]).map((t:any)=>t.id);
+      if (semesterIds.length) {
+        const { data: affected } = await adminClient.from("student_grades").select("id").in("semester_id", semesterIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["submitted","draft","rejected","under_review"]);
+        await adminClient.from("student_grades").update({ status: "approved", hod_approved_at: now, hod_approved_by: user.id, reviewed_at: now, reviewed_by: user.id, review_comment: comment, updated_at: now }).in("semester_id", semesterIds).eq("subject", batch.subject).eq("upload_batch_id", batchId).in("status", ["submitted","draft","rejected","under_review"]);
         // best-effort audit
-        try { await adminClient.from("result_audit_logs").insert({ actor_user_id: user.id, actor_role: "hod", action: "hod_approved_batch", entity_type: "result_upload_batch", entity_id: batchId, details: { affected: (affected||[]).length, subject: batch.subject, class_name: batch.class_name, term_name: batch.term_name } }); } catch {}
+        try { await adminClient.from("result_audit_logs").insert({ actor_user_id: user.id, actor_role: "hod", action: "hod_approved_batch", entity_type: "result_upload_batch", entity_id: batchId, details: { affected: (affected||[]).length, subject: batch.subject, class_name: batch.class_name, semester_name: batch.semester_name } }); } catch {}
       }
       await adminClient.from("result_upload_batches").update({ status: "HOD Approved", hod_reviewed_at: now, hod_reviewed_by: user.id, hod_comment: comment, updated_at: now }).eq("id", batchId);
       // keep result_submissions in sync for admin approvals page
       const { data: profs2 } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
-      const ids2 = (profs2||[]).map((p:any)=>p.user_id); const { data: t2 } = ids2.length ? await adminClient.from("academic_terms").select("id,user_id").in("user_id", ids2).eq("name", batch.term_name) : { data: [] as any[] };
-      const termIds2 = (t2||[]).map((t:any)=>t.id); const termByUser:any = {}; (t2||[]).forEach((t:any)=>{ termByUser[t.user_id]=t.id; });
-      const { data: grades } = termIds2.length ? await adminClient.from("student_grades").select("id,user_id,assessment_score,examination_score,score,grade_code,status").in("term_id", termIds2).eq("subject", batch.subject).eq("upload_batch_id", batchId) : { data: [] as any[] };
+      const ids2 = (profs2||[]).map((p:any)=>p.user_id); const { data: t2 } = ids2.length ? await adminClient.from("academic_semesters").select("id,user_id").in("user_id", ids2).eq("name", batch.semester_name) : { data: [] as any[] };
+      const semesterIds2 = (t2||[]).map((t:any)=>t.id); const semesterByUser:any = {}; (t2||[]).forEach((t:any)=>{ semesterByUser[t.user_id]=t.id; });
+      const { data: grades } = semesterIds2.length ? await adminClient.from("student_grades").select("id,user_id,assessment_score,examination_score,score,grade_code,status").in("semester_id", semesterIds2).eq("subject", batch.subject).eq("upload_batch_id", batchId) : { data: [] as any[] };
       if ((grades||[]).length) {
-        const { data: sub } = await adminClient.from("result_submissions").upsert({ department: dept, department_id: hodDeptId, class_name: batch.class_name, subject: batch.subject, term_name: batch.term_name, submitted_by: batch.teacher_user_id, status: "approved", reviewed_by: user.id, reviewed_at: now, admin_note: comment, updated_at: now }, { onConflict: "class_name,subject,term_name" }).select("id").single();
+        const { data: sub } = await adminClient.from("result_submissions").upsert({ department: dept, department_id: hodDeptId, class_name: batch.class_name, subject: batch.subject, semester_name: batch.semester_name, submitted_by: batch.teacher_user_id, status: "approved", reviewed_by: user.id, reviewed_at: now, admin_note: comment, updated_at: now }, { onConflict: "class_name,subject,semester_name" }).select("id").single();
         if (sub?.id) {
-          const items = (grades||[]).map((g:any)=>({ submission_id: sub.id, grade_id: g.id, user_id: g.user_id, term_id: termByUser[g.user_id], assessment_score: g.assessment_score, examination_score: g.examination_score, score: g.score, grade_code: g.grade_code, status: "approved" }));
+          const items = (grades||[]).map((g:any)=>({ submission_id: sub.id, grade_id: g.id, user_id: g.user_id, semester_id: semesterByUser[g.user_id], assessment_score: g.assessment_score, examination_score: g.examination_score, score: g.score, grade_code: g.grade_code, status: "approved" }));
           await adminClient.from("result_submission_items").upsert(items, { onConflict: "submission_id,grade_id" });
         }
       }
     } else {
       const { data: profs } = await adminClient.from("student_profiles").select("user_id").eq("form", batch.class_name).is("deleted_at", null);
-      const ids = (profs||[]).map((p:any)=>p.user_id); await ensureTermsForStudents(batch.term_name, ids);
-      const { data: tRows } = ids.length ? await adminClient.from("academic_terms").select("id").in("user_id", ids).eq("name", batch.term_name) : { data: [] as any[] };
-      const termIds = (tRows||[]).map((t:any)=>t.id);
-      if (termIds.length) await adminClient.from("student_grades").update({ status: "rejected", reviewed_at: now, reviewed_by: user.id, review_comment: comment, updated_at: now }).in("term_id", termIds).eq("subject", batch.subject).in("status", ["submitted","under_review","approved","draft"]).eq("upload_batch_id", batchId);
+      const ids = (profs||[]).map((p:any)=>p.user_id); await ensureSemestersForStudents(batch.semester_name, ids);
+      const { data: tRows } = ids.length ? await adminClient.from("academic_semesters").select("id").in("user_id", ids).eq("name", batch.semester_name) : { data: [] as any[] };
+      const semesterIds = (tRows||[]).map((t:any)=>t.id);
+      if (semesterIds.length) await adminClient.from("student_grades").update({ status: "rejected", reviewed_at: now, reviewed_by: user.id, review_comment: comment, updated_at: now }).in("semester_id", semesterIds).eq("subject", batch.subject).in("status", ["submitted","under_review","approved","draft"]).eq("upload_batch_id", batchId);
       await adminClient.from("result_upload_batches").update({ status: "Returned by HOD", hod_reviewed_at: now, hod_reviewed_by: user.id, hod_comment: comment, updated_at: now }).eq("id", batchId);
     }
-    if (batch.teacher_user_id) await notify({ recipient_role: "teacher", recipient_user_id: batch.teacher_user_id, recipient_department: dept, event_type: decision === "approve" ? "result_batch_approved" : "result_batch_returned", title: decision === "approve" ? "Result batch approved by HOD" : "Result batch returned by HOD", body: `${batch.subject} (${batch.class_name}, ${batch.term_name}) was ${decision === "approve" ? "approved" : "returned"} by HOD.${comment ? " Comment: " + comment : ""}`, link_view: "scores", related_entity_type: "result_upload_batches", related_entity_id: batchId });
+    if (batch.teacher_user_id) await notify({ recipient_role: "teacher", recipient_user_id: batch.teacher_user_id, recipient_department: dept, event_type: decision === "approve" ? "result_batch_approved" : "result_batch_returned", title: decision === "approve" ? "Result batch approved by HOD" : "Result batch returned by HOD", body: `${batch.subject} (${batch.class_name}, ${batch.semester_name}) was ${decision === "approve" ? "approved" : "returned"} by HOD.${comment ? " Comment: " + comment : ""}`, link_view: "scores", related_entity_type: "result_upload_batches", related_entity_id: batchId });
     return jsonResponse({ ok: true, status: decision === "approve" ? "HOD Approved" : "Returned by HOD" }, 200, headers);
   }
 
   if (action === "submit_results_to_admin") {
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
-    const termName = String(body.term_name || "").trim();
+    const semesterName = String(body.semester_name || "").trim();
     const academicYear = String(body.academic_year || "").trim() || null;
-    if (!className || !subject || !termName) return jsonResponse({ error: "class_name, subject and term_name are required." }, 400, headers);
+    if (!className || !subject || !semesterName) return jsonResponse({ error: "class_name, subject and semester_name are required." }, 400, headers);
     const assignments = await getDeptAssignments();
     if (!dept) return jsonResponse({ error: "Your HOD account has no department assigned." }, 403, headers);
     if (!inDeptClass(className, assignments)) return jsonResponse({ error: "You are not allowed to access this class/department." }, 403, headers);
-    const out = await listRows(className, subject, termName);
+    const out = await listRows(className, subject, semesterName);
     if (out.error) return jsonResponse({ error: out.error }, out.status, headers);
     const editable = out.rows.filter((r: any) => r.grade_id);
     if (!editable.length) return jsonResponse({ error: "No results found to submit." }, 400, headers);
     const unapproved = editable.filter((r: any) => r.status !== "approved");
     if (unapproved.length) return jsonResponse({ error: `Approve all ${editable.length} student results before submitting them to the administrator (${unapproved.length} still pending HOD approval).` }, 409, headers);
     const { data: dup } = await adminClient.from("result_submissions")
-      .select("id").eq("class_name", className).eq("subject", subject).eq("term_name", termName)
+      .select("id").eq("class_name", className).eq("subject", subject).eq("semester_name", semesterName)
       .eq("status", "pending").maybeSingle();
-    if (dup) return jsonResponse({ error: "A pending submission already exists for this class, subject and term." }, 409, headers);
+    if (dup) return jsonResponse({ error: "A pending submission already exists for this class, subject and semester." }, 409, headers);
     const { data: deptRow } = await adminClient.from("departments").select("id").ilike("name", dept).maybeSingle();
     const { data: submission, error: sErr } = await adminClient.from("result_submissions").insert({
       submitted_by: user.id,
@@ -738,7 +738,7 @@ Deno.serve(async (request: Request) => {
       department_id: deptRow?.id || null,
       class_name: className,
       subject,
-      term_name: termName,
+      semester_name: semesterName,
       academic_year: academicYear,
       grade_count: editable.length,
       status: "pending",
@@ -767,12 +767,12 @@ Deno.serve(async (request: Request) => {
       comment: `${editable.length} student results submitted for admin approval`,
     });
     for (const r of editable) {
-      try { await adminClient.from("result_workflow_audit").insert({ grade_id: r.grade_id, user_id: r.user_id, term_id: r.term_id, subject, action: "under_review", actor_user_id: user.id, actor_role: "hod", comment: "Submitted to administrator" }); } catch (_e) {}
+      try { await adminClient.from("result_workflow_audit").insert({ grade_id: r.grade_id, user_id: r.user_id, semester_id: r.semester_id, subject, action: "under_review", actor_user_id: user.id, actor_role: "hod", comment: "Submitted to administrator" }); } catch (_e) {}
     }
     await notifyAdmins({
       event_type: "result_submission_created",
       title: "New HOD result submission",
-      body: `${hod.full_name || dept} submitted ${subject} results for ${className} (${termName}) — ${editable.length} students.`,
+      body: `${hod.full_name || dept} submitted ${subject} results for ${className} (${semesterName}) — ${editable.length} students.`,
       link_view: "hod-submissions", related_entity_type: "result_submissions", related_entity_id: submission.id,
     });
     return jsonResponse({ ok: true, submission_id: submission.id, submitted: editable.length }, 200, headers);
@@ -825,8 +825,8 @@ Deno.serve(async (request: Request) => {
     const { data: studentRows } = await adminClient
       .from("student_profiles").select("form, programme, department").is("deleted_at", null).limit(1000);
     const { data: assignmentRows } = await adminClient
-      .from("teacher_class_assignments").select("class_name, programme, term_name, academic_year").is("is_active", true).limit(1000);
-    const { data: termRows } = await adminClient.from("academic_terms").select("name").limit(500);
+      .from("teacher_class_assignments").select("class_name, programme, semester_name, academic_year").is("is_active", true).limit(1000);
+    const { data: semesterRows } = await adminClient.from("academic_semesters").select("name").limit(500);
     const { data: deptClassRows } = hodDeptId
       ? await adminClient.from("department_classes").select("id, name, academic_year, level, status").eq("department_id", hodDeptId).order("name")
       : { data: [] };
@@ -842,10 +842,10 @@ Deno.serve(async (request: Request) => {
     const collect = (...values: any[]) => [...new Set(values.map((v) => String(v || "").trim()).filter(Boolean))].sort();
     const classes = collect(...(studentRows || []).map((r: any) => r.form), ...(assignmentRows || []).map((r: any) => r.class_name), ...(deptClassRows || []).map((c: any) => c.name));
     const currentYear = new Date().getFullYear();
-    const terms = collect(...(assignmentRows || []).map((r: any) => r.term_name), ...(termRows || []).map((t: any) => t.name), "First Term", "Second Term", "Third Term");
+    const semesters = collect(...(assignmentRows || []).map((r: any) => r.semester_name), ...(semesterRows || []).map((t: any) => t.name), "Semester 1", "Semester 2");
     const academicYears = collect(...(assignmentRows || []).map((r: any) => r.academic_year), ...(deptClassRows || []).map((c: any) => c.academic_year), `${currentYear}/${currentYear + 1}`);
     const programmes = collect(dept, ...(studentRows || []).map((r: any) => r.programme), ...(assignmentRows || []).map((r: any) => r.programme));
-    return jsonResponse({ departments, classes, terms, academic_years: academicYears, programmes, department_classes: deptClassRows || [] }, 200, headers);
+    return jsonResponse({ departments, classes, semesters, academic_years: academicYears, programmes, department_classes: deptClassRows || [] }, 200, headers);
   }
 
   if (["submit_teacher_request", "resubmit_teacher_request", "list_teacher_requests"].includes(action)) {
@@ -871,8 +871,8 @@ Deno.serve(async (request: Request) => {
     const teacherUserId = String(body.teacher_user_id || "").trim();
     const className = String(body.class_name || "").trim();
     const subject = String(body.subject || "").trim();
-    const termName = String(body.term_name || "").trim() || null;
-    if (termName && termName.length > 80) return jsonResponse({ error: "Term name is too long." }, 400, headers);
+    const semesterName = String(body.semester_name || "").trim() || null;
+    if (semesterName && semesterName.length > 80) return jsonResponse({ error: "Semester name is too long." }, 400, headers);
     const academicYear = String(body.academic_year || "").trim() || null;
     if (!isUuid(teacherUserId)) return jsonResponse({ error: "Select an approved teacher." }, 400, headers);
     if (!className || !subject) return jsonResponse({ error: "Class and subject are required." }, 400, headers);
@@ -900,13 +900,13 @@ Deno.serve(async (request: Request) => {
     const { data: dup } = await adminClient.from("teacher_class_assignments")
       .select("id").eq("teacher_user_id", teacherUserId).ilike("class_name", className)
       .ilike("subject", subject).eq("is_active", true)
-      .or(termName ? `term_name.ilike."${termName.replace(/"/g, '\\"')}"` : "term_name.is.null").maybeSingle();
-    if (dup) return jsonResponse({ error: "This teacher is already assigned to this class, subject, and term." }, 409, headers);
+      .or(semesterName ? `semester_name.ilike."${semesterName.replace(/"/g, '\\"')}"` : "semester_name.is.null").maybeSingle();
+    if (dup) return jsonResponse({ error: "This teacher is already assigned to this class, subject, and semester." }, 409, headers);
     const payload: Record<string, unknown> = {
       teacher_user_id: teacherUserId,
       class_name: className,
       subject,
-      term_name: termName,
+      semester_name: semesterName,
       department,
       academic_year: academicYear || cls?.academic_year || null,
       programme: department,
@@ -919,7 +919,7 @@ Deno.serve(async (request: Request) => {
       recipient_role: "teacher", recipient_user_id: teacherUserId,
       event_type: "teacher_assigned",
       title: "New class/subject assignment",
-      body: `${hod.full_name || department} assigned you to teach ${subject} in ${className}${termName ? " (" + termName + ")" : ""}.`,
+      body: `${hod.full_name || department} assigned you to teach ${subject} in ${className}${semesterName ? " (" + semesterName + ")" : ""}.`,
       link_view: "scores", related_entity_type: "teacher_class_assignments",
     });
     return jsonResponse({ ok: true }, 200, headers);
@@ -930,7 +930,7 @@ Deno.serve(async (request: Request) => {
     const assignmentId = String(body.assignment_id || "").trim();
     if (!isUuid(assignmentId)) return jsonResponse({ error: "A valid assignment ID is required." }, 400, headers);
     const { data: assignment } = await adminClient
-      .from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, term_name, department, is_active")
+      .from("teacher_class_assignments").select("id, teacher_user_id, class_name, subject, semester_name, department, is_active")
       .eq("id", assignmentId).maybeSingle();
     if (!assignment || assignment.is_active === false) return jsonResponse({ error: "Assignment was not found." }, 404, headers);
     if (String(assignment.department || "").toLowerCase() !== String(hod.department || "").toLowerCase() || !(await activeClassNameAllowed(assignment.class_name))) {

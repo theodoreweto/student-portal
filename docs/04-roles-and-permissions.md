@@ -56,7 +56,7 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 - **Teachers (view and assign only):** `list_approved_teachers`, `assign_teacher_subject`, `remove_teacher_assignment`. `submit_teacher_request`, `resubmit_teacher_request` and `list_teacher_requests` all explicitly return **403**: *"HOD accounts cannot create teacher accounts. Teachers register themselves and are approved by an administrator; HODs can only view approved teachers and assign them to subjects."*
 - **Students:** `create_student` (direct creation with hashed Auth account, Student ID and one-time student + parent password notice), `update_student` (dept-scoped; changing `guardian_email` issues parent credentials), `get_student_profile`, `submit_student_request`, `resubmit_student_request`, `list_student_requests`.
 - **Results review (never publication):** `list_results`, `set_under_review`, `approve_results`, `reject_results` (comment required; notifies teacher), `submit_results_to_admin` (requires all rows `approved`; creates a `result_submissions` row with `pending` status and locks the grade rows with `submission_id`). HOD transitions ignore grades already attached to a submission (`.is("submission_id", null)`). There is **no publish action** in `hod-admin`.
-- **Academic options:** `get_academic_options` for class/subject/term/year selectors.
+- **Academic options:** `get_academic_options` for class/subject/semester/year selectors.
 - **Shared Data Manager:** department-scoped record viewing/editing/deletion and recycle bin.
 
 ## 4. Teacher (`teachers` + `teacher_self_registrations`)
@@ -65,7 +65,7 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 
 **What an approved teacher can do:**
 - `me`, `dashboard`, `get_academic_options` (derived from active `teacher_class_assignments`).
-- `list_scores`, `save_scores` (`status = 'draft'`), `submit_scores` (`status = 'submitted'`) — only for classes/subjects/terms in an active assignment (`assertAssignment`), and only for non-deleted students of the assigned class. Scores: class score 0–30, exam score 0–70. Grades in `submitted`, `under_review`, `approved` or `published` status are **locked** until an HOD rejects them.
+- `list_scores`, `save_scores` (`status = 'draft'`), `submit_scores` (`status = 'submitted'`) — only for classes/subjects/semesters in an active assignment (`assertAssignment`), and only for non-deleted students of the assigned class. Scores: class score 0–30, exam score 0–70. Grades in `submitted`, `under_review`, `approved` or `published` status are **locked** until an HOD rejects them.
 - `get_student_profile` — read-only, only for students in assigned classes.
 - Shared Data Manager (`recycle-bin` function, scoped to own assignments and students).
 
@@ -73,7 +73,7 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 
 **Authentication:** Student ID + password. `supabase-client.js` converts the ID to `<student-id>@students.anlo.invalid` and calls `signInWithPassword`. Session restores via `getSession()`; 5-minute inactivity triggers logout. The student portal reads directly through PostgREST with RLS — it has **no write access to grades**.
 
-**Visible data:** own profile, `academic_terms`, `timetable_entries`, `attendance_records`, `fee_items`, `fee_payments` (`status = 'confirmed'`), `announcements` (broadcast + own), `announcement_reads`, `student_assignments`, `student_preferences`, **My Subjects** (`get_my_subjects_and_teachers()` RPC), and `student_grades` **only where `is_published = true`**. The Current Term tab shows the term marked `is_current = true` (or the most recently published term as fallback). Students can update only `student_phone`, `guardian_phone`, `avatar_url`, their preferences and announcement read status, and change their own password (`change_temporary_password` via `admissions-admin`).
+**Visible data:** own profile, `academic_semesters`, `timetable_entries`, `attendance_records`, `fee_items`, `fee_payments` (`status = 'confirmed'`), `announcements` (broadcast + own), `announcement_reads`, `student_assignments`, `student_preferences`, **My Subjects** (`get_my_subjects_and_teachers()` RPC), and `student_grades` **only where `is_published = true`**. The Current Semester tab shows the semester marked `is_current = true` (or the most recently published semester as fallback). Students can update only `student_phone`, `guardian_phone`, `avatar_url`, their preferences and announcement read status, and change their own password (`change_temporary_password` via `admissions-admin`).
 
 ## 6. Parent / Guardian (`parents` + `parent_student_links`)
 
@@ -84,7 +84,7 @@ The system has **six kinds of users**: Administrator, Head of Department (HOD), 
 
 `issueParentAccess` generates a 12-character random password, creates or resets the Auth user by guardian email, upserts `parents` and `parent_student_links` (`relationship = 'Parent / Guardian'`), and returns the plaintext password **once** in the same credential notice as the student password. A new parent has `must_change_password = true`; `parent/parent.js` forces a password change before dashboard use.
 
-**Read-only access:** `parents-admin` exposes only `dashboard`, `get_student_results` (checks the active `parent_student_links` row, then returns `student_grades` where `is_published = true`, grouped by term) and `change_password`.
+**Read-only access:** `parents-admin` exposes only `dashboard`, `get_student_results` (checks the active `parent_student_links` row, then returns `student_grades` where `is_published = true`, grouped by semester) and `change_password`.
 
 ## 6b. One-time student password notice recovery
 

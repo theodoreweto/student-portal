@@ -1419,7 +1419,7 @@
   }
 
   // ---- Staff management (HOD/Teacher accounts) ----
-  var staffState = { teachers: [], hods: [], assignments: [], options: { classes:[], programmes:[], departments:[], terms:[] } };
+  var staffState = { teachers: [], hods: [], assignments: [], options: { classes:[], programmes:[], departments:[], semesters:[] } };
 
 
   var teacherRequests = [];
@@ -1500,7 +1500,7 @@
       var label = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Pending');
       var pill = '<span class="status status-' + (status==='approved'?'approved':(status==='rejected'?'rejected':'pending')) + '">' + escapeHtml(label) + '</span>' +
         (status === 'rejected' && r.admin_note ? '<div class="muted" style="font-size:12px;white-space:normal;">Reason: ' + escapeHtml(r.admin_note) + '</div>' : '');
-      var assignment = [r.department || r.programme, r.class_name, r.subject, r.term_name, r.academic_year].filter(Boolean).join(' · ');
+      var assignment = [r.department || r.programme, r.class_name, r.subject, r.semester_name, r.academic_year].filter(Boolean).join(' · ');
       var actions = status === 'pending'
         ? '<button class="button button-outline" type="button" data-approve-teacher-request="' + escapeHtml(r.id) + '">Review / approve</button>'
         : '<span class="muted">—</span>';
@@ -1798,7 +1798,7 @@
       staffState.teachers = res.teachers || [];
       staffState.hods = res.hods || [];
       staffState.assignments = res.assignments || [];
-      staffState.options = res.options || { classes:[], programmes:[], departments:[], terms:[] };
+      staffState.options = res.options || { classes:[], programmes:[], departments:[], semesters:[] };
       await fillHodDepartmentSelect();
       renderStaff();
       setMessage('hodMessage', '', false);
@@ -1904,7 +1904,7 @@
     staffState.teachers.forEach(function(t){ teacherName[t.user_id] = t.full_name; });
     body.innerHTML = staffState.assignments.map(function(a){
       var inactive = a.is_active === false;
-      return '<tr><td>'+escapeHtml(teacherName[a.teacher_user_id] || a.teacher_user_id)+'</td><td>'+escapeHtml(a.class_name||'')+(a.programme?'<div class="muted" style="font-size:11px;">'+escapeHtml(a.programme)+'</div>':'')+'</td><td>'+escapeHtml(a.subject||'')+(a.academic_year?'<div class="muted" style="font-size:11px;">'+escapeHtml(a.academic_year)+'</div>':'')+'</td><td>'+escapeHtml(a.term_name||'—')+'</td><td>'+escapeHtml(a.department||'—')+(inactive?' <span class="muted">(ended)</span>':'')+'</td><td>'+(inactive?'<span class="muted">Ended</span>':'<button class="button button-outline btn-sm" data-remove-assignment="'+escapeHtml(a.id)+'">End</button>')+'</td></tr>';
+      return '<tr><td>'+escapeHtml(teacherName[a.teacher_user_id] || a.teacher_user_id)+'</td><td>'+escapeHtml(a.class_name||'')+(a.programme?'<div class="muted" style="font-size:11px;">'+escapeHtml(a.programme)+'</div>':'')+'</td><td>'+escapeHtml(a.subject||'')+(a.academic_year?'<div class="muted" style="font-size:11px;">'+escapeHtml(a.academic_year)+'</div>':'')+'</td><td>'+escapeHtml(a.semester_name||'—')+'</td><td>'+escapeHtml(a.department||'—')+(inactive?' <span class="muted">(ended)</span>':'')+'</td><td>'+(inactive?'<span class="muted">Ended</span>':'<button class="button button-outline btn-sm" data-remove-assignment="'+escapeHtml(a.id)+'">End</button>')+'</td></tr>';
     }).join('');
     body.querySelectorAll('[data-remove-assignment]').forEach(function(btn){
       btn.addEventListener('click', async function(){
@@ -1931,7 +1931,7 @@
     fillDatalist('assignDepartmentOptions', opts.departments || []);
     fillDatalist('assignClassOptions', opts.classes || []);
     fillDatalist('assignProgrammeOptions', opts.programmes || []);
-    fillDatalist('assignTermOptions', (opts.terms && opts.terms.length ? opts.terms : ['Semester 1','Semester 2']));
+    fillDatalist('assignSemesterOptions', (opts.semesters && opts.semesters.length ? opts.semesters : ['Semester 1','Semester 2']));
   }
 
   function openHodForm(mode, hod) {
@@ -2062,12 +2062,12 @@
         teacher_user_id: $('assignTeacherSelect').value,
         class_name: $('assignClassName').value.trim(),
         subject: $('assignSubject').value.trim(),
-        term_name: $('assignTerm').value.trim() || null,
+        semester_name: $('assignSemester').value.trim() || null,
         academic_year: $('assignAcademicYear') ? $('assignAcademicYear').value.trim() || null : null,
         department: $('assignDepartment').value.trim() || null,
         programme: $('assignProgramme') ? $('assignProgramme').value.trim() || null : null
       });
-      $('assignClassName').value=''; $('assignSubject').value=''; $('assignTerm').value=''; $('assignDepartment').value='';
+      $('assignClassName').value=''; $('assignSubject').value=''; $('assignSemester').value=''; $('assignDepartment').value='';
       if ($('assignAcademicYear')) $('assignAcademicYear').value=''; if ($('assignProgramme')) $('assignProgramme').value='';
       setMessage('assignTeacherMessage','Assignment added.',false);
       showToast('Assignment added.');
@@ -2162,7 +2162,7 @@
           '<label>Class<select data-sub-filter="class_name"><option value="">All classes</option></select></label>' +
           '<label>Subject<select data-sub-filter="subject"><option value="">All subjects</option></select></label>' +
           '<label>Academic year<select data-sub-filter="academic_year"><option value="">All years</option></select></label>' +
-          '<label>Semester<select data-sub-filter="term_name"><option value="">All semesters</option></select></label>' +
+          '<label>Semester<select data-sub-filter="semester_name"><option value="">All semesters</option></select></label>' +
           '<button type="button" class="button button-outline" data-sub-clear>Clear filters</button>' +
         '</div>' +
         '<p class="muted" data-sub-summary style="margin:0 0 10px;font-size:13px;"></p>' +
@@ -2189,7 +2189,7 @@
     var rows = submissionState.all || [];
     var map = {
       hod_department: 'Department', class_name: 'Class', subject: 'Subject',
-      academic_year: 'Academic year', term_name: 'Semester'
+      academic_year: 'Academic year', semester_name: 'Semester'
     };
     document.querySelectorAll('[data-submissions-view]').forEach(function (host) {
       Object.keys(map).forEach(function (key) {
@@ -2234,7 +2234,7 @@
         '<td>' + escapeHtml(s.created_at ? new Date(s.created_at).toLocaleString() : '—') + '</td>' +
         '<td>' + escapeHtml(s.hod_department || '—') + '<div class="muted" style="font-size:12px;">' + escapeHtml(s.hod_name || 'HOD') + '</div></td>' +
         '<td><strong>' + escapeHtml(s.class_name || '') + '</strong> · ' + escapeHtml(s.subject || '') +
-          '<div class="muted" style="font-size:12px;">' + escapeHtml(s.term_name || '') + (s.academic_year ? ' · ' + escapeHtml(s.academic_year) : '') + '</div></td>' +
+          '<div class="muted" style="font-size:12px;">' + escapeHtml(s.semester_name || '') + (s.academic_year ? ' · ' + escapeHtml(s.academic_year) : '') + '</div></td>' +
         '<td>' + Number(s.grade_count || 0) + '</td>' +
         '<td><span class="badge ' + statusClass + '">' + escapeHtml(statusLabel) + '</span>' + reason + '</td>' +
         '<td>' + pub + '</td>' +
@@ -2261,7 +2261,7 @@
         if (status === 'Admin Approved' || status === 'HOD Approved') actions += '<button class="button button-primary btn-sm" data-admin-batch="publish" data-batch-id="'+escapeHtml(b.id)+'">Publish</button> ';
         if (status !== 'Published') actions += '<button class="button button-outline btn-sm" data-admin-batch="return" data-batch-id="'+escapeHtml(b.id)+'">Return</button>';
         if (!actions) actions = '<span class="muted">Published</span>';
-        return '<tr><td>'+escapeHtml(when?new Date(when).toLocaleString():'—')+'</td><td>'+escapeHtml((b.department||'')+' / '+(b.class_name||'')+' / '+(b.subject||'')+' / '+(b.term_name||''))+'</td><td>'+escapeHtml(b.file_name||'—')+'</td><td><span class="badge '+(status==='Published'?'approved':(status.indexOf('Returned')>=0?'rejected':'pending'))+'">'+escapeHtml(status||'—')+'</span></td><td>'+escapeHtml(summary)+'</td><td>'+escapeHtml(comment)+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
+        return '<tr><td>'+escapeHtml(when?new Date(when).toLocaleString():'—')+'</td><td>'+escapeHtml((b.department||'')+' / '+(b.class_name||'')+' / '+(b.subject||'')+' / '+(b.semester_name||''))+'</td><td>'+escapeHtml(b.file_name||'—')+'</td><td><span class="badge '+(status==='Published'?'approved':(status.indexOf('Returned')>=0?'rejected':'pending'))+'">'+escapeHtml(status||'—')+'</span></td><td>'+escapeHtml(summary)+'</td><td>'+escapeHtml(comment)+'</td><td style="white-space:nowrap;">'+actions+'</td></tr>';
       }).join('');
       setMessage('resultBatchesMessage', rows.length + ' batch(es).', false);
     } catch (e) { console.error(e); body.innerHTML = '<tr><td colspan="7" class="message error">Could not load batches.</td></tr>'; setMessage('resultBatchesMessage', e.message || 'Could not load batches.', true); }
@@ -2348,7 +2348,7 @@
       if (!details) return;
       details.innerHTML =
         '<div class="eyebrow">Administrator score review (read-only)</div>' +
-        '<h2>' + escapeHtml(sub.class_name || '') + ' · ' + escapeHtml(sub.subject || '') + ' · ' + escapeHtml(sub.term_name || '') + '</h2>' +
+        '<h2>' + escapeHtml(sub.class_name || '') + ' · ' + escapeHtml(sub.subject || '') + ' · ' + escapeHtml(sub.semester_name || '') + '</h2>' +
         '<p class="muted">' + escapeHtml(sub.hod_department || '') + ' · Submitted by ' + escapeHtml(sub.hod_name || 'HOD') +
           ' on ' + escapeHtml(sub.created_at ? new Date(sub.created_at).toLocaleString() : '—') +
           (sub.academic_year ? ' · ' + escapeHtml(sub.academic_year) : '') + '</p>' +
@@ -2429,7 +2429,7 @@
         return '<tr><td>' + escapeHtml(h.created_at ? new Date(h.created_at).toLocaleString() : '—') + '</td>' +
           '<td><span class="badge ' + cls + '">' + escapeHtml(label) + '</span></td>' +
           '<td>' + escapeHtml(sub.hod_department || '—') + '</td>' +
-          '<td>' + escapeHtml([sub.class_name, sub.subject, sub.term_name, sub.academic_year].filter(Boolean).join(' · ') || '—') + '</td>' +
+          '<td>' + escapeHtml([sub.class_name, sub.subject, sub.semester_name, sub.academic_year].filter(Boolean).join(' · ') || '—') + '</td>' +
           '<td>' + escapeHtml(h.actor_role || '—') + '</td>' +
           '<td>' + escapeHtml(h.comment || '—') + '</td></tr>';
       }).join('');

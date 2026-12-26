@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="teachers.css?v=202612252355">
-  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612242300">
-  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612242300">
+  <link rel="stylesheet" href="teachers.css?v=202612260000">
+  <link rel="stylesheet" href="../shared/ati-data-manager.css?v=202612260000">
+  <link rel="stylesheet" href="../shared/ati-theme.css?v=202612260000">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="../shared/ati-data-manager.js?v=202612242300" defer></script>
-  <script src="../shared/ati-mobile.js?v=202612242300" defer></script>
-  <script src="teachers.js?v=202612252355" defer></script>
+  <script src="../shared/ati-data-manager.js?v=202612260000" defer></script>
+  <script src="../shared/ati-mobile.js?v=202612260000" defer></script>
+  <script src="teachers.js?v=202612260000" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -194,7 +194,7 @@
             <div class="overview-stat"><span class="overview-num" id="ovClasses">0</span><span class="overview-label">Classes</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovStudents">0</span><span class="overview-label">Students</span></div>
             <div class="overview-stat"><span class="overview-num" id="ovPending">0</span><span class="overview-label">Pending scores</span></div>
-            <div class="overview-stat"><span class="overview-num" id="ovTerm">—</span><span class="overview-label">Current semester</span></div>
+            <div class="overview-stat"><span class="overview-num" id="ovSemester">—</span><span class="overview-label">Current semester</span></div>
           </div>
           <section class="card">
             <h2>Quick actions</h2>
@@ -241,7 +241,7 @@
               <label>Class<select id="scoreClass"><option value="">Select class</option></select></label>
               <label>Department / programme<select id="scoreDepartment"><option value="">All assigned departments</option></select></label>
               <label>Subject<select id="scoreSubject"><option value="">Select subject</option></select></label>
-              <label>Semester<select id="scoreTerm"><option value="">Select semester</option></select></label>
+              <label>Semester<select id="scoreSemester"><option value="">Select semester</option></select></label>
             </div>
             <p id="scoresMessage" class="message" role="status"></p>
             <div class="table-wrap" style="margin-top:14px;">

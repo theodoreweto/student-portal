@@ -105,8 +105,8 @@ const ENTITIES: Record<string, EntityDef> = {
   },
   teacher_class_assignments: {
     table: "teacher_class_assignments", pk: "id", label: "Teacher class assignments", roles: ALL_ROLES, scope: "assignments",
-    columns: ["id", "teacher_user_id", "class_name", "subject", "term_name", "department", "academic_year", "programme", "is_active", "ended_at", "created_at", "updated_at"],
-    editable: ["class_name", "subject", "term_name", "department", "academic_year", "programme", "is_active", "ended_at"],
+    columns: ["id", "teacher_user_id", "class_name", "subject", "semester_name", "department", "academic_year", "programme", "is_active", "ended_at", "created_at", "updated_at"],
+    editable: ["class_name", "subject", "semester_name", "department", "academic_year", "programme", "is_active", "ended_at"],
   },
   student_profiles: {
     table: "student_profiles", pk: "user_id", label: "Student profiles", roles: ALL_ROLES, scope: "student_profile",
@@ -131,11 +131,11 @@ const ENTITIES: Record<string, EntityDef> = {
   },
   student_grades: {
     table: "student_grades", pk: "id", label: "Student grades / results", roles: ALL_ROLES, scope: "grades",
-    columns: ["id", "grade_id", "user_id", "term_id", "subject", "assessment_score", "assessment_max", "examination_score", "examination_max", "score", "grade_code", "class_average", "teacher_name", "teacher_comment", "is_published", "updated_at", "status", "submitted_at", "submitted_by", "reviewed_at", "reviewed_by", "review_comment", "approved_at", "approved_by", "published_at", "published_by"],
+    columns: ["id", "grade_id", "user_id", "semester_id", "subject", "assessment_score", "assessment_max", "examination_score", "examination_max", "score", "grade_code", "class_average", "teacher_name", "teacher_comment", "is_published", "updated_at", "status", "submitted_at", "submitted_by", "reviewed_at", "reviewed_by", "review_comment", "approved_at", "approved_by", "published_at", "published_by"],
     editable: ["subject", "assessment_score", "assessment_max", "examination_score", "examination_max", "score", "grade_code", "class_average", "teacher_name", "teacher_comment", "status", "review_comment"],
   },
-  academic_terms: {
-    table: "academic_terms", pk: "id", label: "Student academic terms", roles: ALL_ROLES, scope: "students",
+  academic_semesters: {
+    table: "academic_semesters", pk: "id", label: "Student academic semesters", roles: ALL_ROLES, scope: "students",
     columns: ["id", "user_id", "name", "week", "total_weeks", "average", "aggregate", "next_exam_date", "is_current", "created_at"],
     editable: ["name", "week", "total_weeks", "average", "aggregate", "next_exam_date", "is_current"],
   },
@@ -146,13 +146,13 @@ const ENTITIES: Record<string, EntityDef> = {
   },
   attendance_records: {
     table: "attendance_records", pk: "id", label: "Attendance records", roles: ALL_ROLES, scope: "students",
-    columns: ["id", "user_id", "term_id", "week_number", "subject", "present", "absent", "updated_at"],
-    editable: ["term_id", "week_number", "subject", "present", "absent"],
+    columns: ["id", "user_id", "semester_id", "week_number", "subject", "present", "absent", "updated_at"],
+    editable: ["semester_id", "week_number", "subject", "present", "absent"],
   },
   fee_items: {
     table: "fee_items", pk: "id", label: "Fee items", roles: ALL_ROLES, scope: "students",
-    columns: ["id", "user_id", "term_id", "description", "amount", "amount_paid", "note", "created_at"],
-    editable: ["term_id", "description", "amount", "amount_paid", "note"],
+    columns: ["id", "user_id", "semester_id", "description", "amount", "amount_paid", "note", "created_at"],
+    editable: ["semester_id", "description", "amount", "amount_paid", "note"],
   },
   fee_payments: {
     table: "fee_payments", pk: "id", label: "Fee payments", roles: ALL_ROLES, scope: "students",
@@ -187,8 +187,8 @@ const ENTITIES: Record<string, EntityDef> = {
   teacher_account_requests: {
     table: "teacher_account_requests", pk: "id", label: "Teacher account requests", roles: ["admin", "hod"], scope: "requests",
     actorColumn: "requested_by",
-    columns: ["id", "requested_by", "hod_department", "full_name", "staff_id", "email", "phone", "department", "programme", "class_name", "subject", "term_name", "academic_year", "notes", "status", "admin_note", "reviewed_by", "reviewed_at", "approved_teacher_user_id", "created_at", "updated_at"],
-    editable: ["full_name", "staff_id", "email", "phone", "department", "programme", "class_name", "subject", "term_name", "academic_year", "notes", "status", "admin_note"],
+    columns: ["id", "requested_by", "hod_department", "full_name", "staff_id", "email", "phone", "department", "programme", "class_name", "subject", "semester_name", "academic_year", "notes", "status", "admin_note", "reviewed_by", "reviewed_at", "approved_teacher_user_id", "created_at", "updated_at"],
+    editable: ["full_name", "staff_id", "email", "phone", "department", "programme", "class_name", "subject", "semester_name", "academic_year", "notes", "status", "admin_note"],
   },
   student_account_requests: {
     table: "student_account_requests", pk: "id", label: "Student account requests", roles: ["admin", "hod"], scope: "requests",

@@ -35,7 +35,7 @@
   async function loadStudentData(user) {
     var requests = await Promise.all([
       client.from('student_profiles').select('*').eq('user_id', user.id).single(),
-      client.from('academic_terms').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      client.from('academic_semesters').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       client.from('student_grades').select('*').eq('user_id', user.id).eq('is_published', true),
       client.from('timetable_entries').select('*').eq('user_id', user.id).order('weekday').order('period'),
       client.from('attendance_records').select('*').eq('user_id', user.id).order('week_number', { ascending: false }),
@@ -55,7 +55,7 @@
     var profile = requests[0].data;
     if (!profile) throw new Error('This account is not active or no student profile is linked. Contact the school.');
 
-    var terms = requests[1].data || [];
+    var semesters = requests[1].data || [];
     var grades = requests[2].data || [];
     var timetableRows = requests[3].data || [];
     var attendanceRows = requests[4].data || [];
@@ -68,18 +68,18 @@
     var assignments = requests[9].data || [];
     var preferences = requests[10].data || {};
     var subjectRows = (!requests[11].error && Array.isArray(requests[11].data)) ? requests[11].data : [];
-    // Prefer the marked current term; if none is marked, use the term with the
+    // Prefer the marked current semester; if none is marked, use the semester with the
     // most recently published grades so published results are never hidden.
-    var latestPublishedByTerm = {};
+    var latestPublishedBySemester = {};
     grades.forEach(function (grade) {
       var stamp = String(grade.published_at || grade.updated_at || '');
-      if (!latestPublishedByTerm[grade.term_id] || stamp > latestPublishedByTerm[grade.term_id]) {
-        latestPublishedByTerm[grade.term_id] = stamp;
+      if (!latestPublishedBySemester[grade.semester_id] || stamp > latestPublishedBySemester[grade.semester_id]) {
+        latestPublishedBySemester[grade.semester_id] = stamp;
       }
     });
-    var gradedTerms = terms.filter(function (term) { return latestPublishedByTerm[term.id]; })
-      .sort(function (a, b) { return String(latestPublishedByTerm[b.id]).localeCompare(String(latestPublishedByTerm[a.id])); });
-    var currentTerm = terms.find(function (term) { return term.is_current; }) || gradedTerms[0] || terms[0] || null;
+    var gradedSemesters = semesters.filter(function (semester) { return latestPublishedBySemester[semester.id]; })
+      .sort(function (a, b) { return String(latestPublishedBySemester[b.id]).localeCompare(String(latestPublishedBySemester[a.id])); });
+    var currentSemester = semesters.find(function (semester) { return semester.is_current; }) || gradedSemesters[0] || semesters[0] || null;
 
     function mapGrade(row) {
       return {
@@ -96,20 +96,20 @@
       };
     }
 
-    function gradesForTerm(termId) {
-      return grades.filter(function (grade) { return grade.term_id === termId; });
+    function gradesForSemester(semesterId) {
+      return grades.filter(function (grade) { return grade.semester_id === semesterId; });
     }
 
-    var currentTermGrades = currentTerm ? gradesForTerm(currentTerm.id) : [];
-    var currentScores = currentTermGrades.filter(function (grade) { return grade.score !== null; });
+    var currentSemesterGrades = currentSemester ? gradesForSemester(currentSemester.id) : [];
+    var currentScores = currentSemesterGrades.filter(function (grade) { return grade.score !== null; });
     var average = currentScores.length
       ? currentScores.reduce(function (sum, grade) { return sum + Number(grade.score); }, 0) / currentScores.length
       : null;
-    var officialAverage = currentTerm && currentTerm.average !== null
-      ? Number(currentTerm.average)
+    var officialAverage = currentSemester && currentSemester.average !== null
+      ? Number(currentSemester.average)
       : average;
     var currentAttendance = attendanceRows.filter(function (row) {
-      return currentTerm && row.term_id === currentTerm.id;
+      return currentSemester && row.semester_id === currentSemester.id;
     });
     var totalSessions = currentAttendance.reduce(function (sum, row) {
       return sum + Number(row.present) + Number(row.absent);
@@ -175,12 +175,12 @@
         form: profile.form || profile.current_level || '',
         avatar: profile.avatar_url || null
       },
-      term: {
-        name: currentTerm ? currentTerm.name : 'Current term',
-        week: currentTerm ? Number(currentTerm.week) : 0,
-        totalWeeks: currentTerm ? Number(currentTerm.total_weeks) : 0,
+      semester: {
+        name: currentSemester ? currentSemester.name : 'Current semester',
+        week: currentSemester ? Number(currentSemester.week) : 0,
+        totalWeeks: currentSemester ? Number(currentSemester.total_weeks) : 0,
         average: officialAverage,
-        nextExamDate: currentTerm && currentTerm.next_exam_date || ''
+        nextExamDate: currentSemester && currentSemester.next_exam_date || ''
       },
       stats: {
         average: officialAverage === null ? 0 : Number(officialAverage.toFixed(1)),
@@ -190,7 +190,7 @@
       },
       fees: {
         items: feeRows.filter(function (row) {
-          return !currentTerm || !row.term_id || row.term_id === currentTerm.id;
+          return !currentSemester || !row.semester_id || row.semester_id === currentSemester.id;
         }).map(function (row) {
           return {
             id: row.id,
@@ -209,23 +209,23 @@
           };
         })
       },
-      grades: currentTermGrades.map(mapGrade),
-      termHistory: terms.filter(function (term) {
-        return !currentTerm || term.id !== currentTerm.id;
-      }).map(function (term) {
-        var termGrades = gradesForTerm(term.id).map(mapGrade).filter(function (grade) {
+      grades: currentSemesterGrades.map(mapGrade),
+      semesterHistory: semesters.filter(function (semester) {
+        return !currentSemester || semester.id !== currentSemester.id;
+      }).map(function (semester) {
+        var semesterGrades = gradesForSemester(semester.id).map(mapGrade).filter(function (grade) {
           return grade.score !== null;
         });
-        var termAverage = term.average === null
-          ? (termGrades.length ? termGrades.reduce(function (sum, grade) {
+        var semesterAverage = semester.average === null
+          ? (semesterGrades.length ? semesterGrades.reduce(function (sum, grade) {
             return sum + grade.score;
-          }, 0) / termGrades.length : 0)
-          : Number(term.average);
+          }, 0) / semesterGrades.length : 0)
+          : Number(semester.average);
         return {
-          term: term.name,
-          average: termAverage,
-          aggregate: term.aggregate || 0,
-          subjects: termGrades.map(function (grade) {
+          semester: semester.name,
+          average: semesterAverage,
+          aggregate: semester.aggregate || 0,
+          subjects: semesterGrades.map(function (grade) {
             return { subject: grade.subject, score: grade.score };
           })
         };
@@ -235,7 +235,7 @@
         return {
           className: row.class_name || profile.form || '',
           subject: row.subject || '',
-          termName: row.term_name || '',
+          semesterName: row.semester_name || '',
           teacherName: row.teacher_name || 'Teacher not assigned',
           teacherEmail: row.teacher_email || '',
           department: row.department || profile.department || '',

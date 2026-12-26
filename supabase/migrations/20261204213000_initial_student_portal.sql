@@ -25,7 +25,7 @@ create table public.student_profiles (
   updated_at timestamptz not null default now()
 );
 
-create table public.academic_terms (
+create table public.academic_semesters (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.student_profiles (user_id) on delete cascade,
   name text not null,
@@ -41,14 +41,14 @@ create table public.academic_terms (
   check (average is null or (average >= 0 and average <= 100))
 );
 
-create unique index academic_terms_one_current_per_student
-  on public.academic_terms (user_id)
+create unique index academic_semesters_one_current_per_semester
+  on public.academic_semesters (user_id)
   where is_current;
 
 create table public.student_grades (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.student_profiles (user_id) on delete cascade,
-  term_id uuid not null references public.academic_terms (id) on delete cascade,
+  semester_id uuid not null references public.academic_semesters (id) on delete cascade,
   subject text not null,
   assessment_score numeric(5,2),
   assessment_max numeric(5,2) not null default 30 check (assessment_max > 0),
@@ -66,7 +66,7 @@ create table public.student_grades (
   teacher_comment text,
   is_published boolean not null default false,
   updated_at timestamptz not null default now(),
-  unique (user_id, term_id, subject),
+  unique (user_id, semester_id, subject),
   check (assessment_score is null or (assessment_score >= 0 and assessment_score <= assessment_max)),
   check (examination_score is null or (examination_score >= 0 and examination_score <= examination_max)),
   check (class_average is null or (class_average >= 0 and class_average <= 100))
@@ -90,19 +90,19 @@ create table public.timetable_entries (
 create table public.attendance_records (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.student_profiles (user_id) on delete cascade,
-  term_id uuid not null references public.academic_terms (id) on delete cascade,
+  semester_id uuid not null references public.academic_semesters (id) on delete cascade,
   week_number integer not null check (week_number > 0),
   subject text not null,
   present integer not null default 0 check (present >= 0),
   absent integer not null default 0 check (absent >= 0),
   updated_at timestamptz not null default now(),
-  unique (user_id, term_id, week_number, subject)
+  unique (user_id, semester_id, week_number, subject)
 );
 
 create table public.fee_items (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.student_profiles (user_id) on delete cascade,
-  term_id uuid references public.academic_terms (id) on delete set null,
+  semester_id uuid references public.academic_semesters (id) on delete set null,
   description text not null,
   amount numeric(12,2) not null check (amount >= 0),
   amount_paid numeric(12,2) not null default 0 check (amount_paid >= 0 and amount_paid <= amount),
@@ -160,23 +160,23 @@ create table public.student_preferences (
   updated_at timestamptz not null default now()
 );
 
-create index academic_terms_user_created_idx
-  on public.academic_terms (user_id, created_at desc);
-create index student_grades_user_term_idx
-  on public.student_grades (user_id, term_id);
+create index academic_semesters_user_created_idx
+  on public.academic_semesters (user_id, created_at desc);
+create index student_grades_user_semester_idx
+  on public.student_grades (user_id, semester_id);
 create index timetable_entries_user_day_period_idx
   on public.timetable_entries (user_id, weekday, period);
-create index attendance_records_user_term_week_idx
-  on public.attendance_records (user_id, term_id, week_number desc);
-create index fee_items_user_term_idx
-  on public.fee_items (user_id, term_id);
+create index attendance_records_user_semester_week_idx
+  on public.attendance_records (user_id, semester_id, week_number desc);
+create index fee_items_user_semester_idx
+  on public.fee_items (user_id, semester_id);
 create index fee_payments_user_paid_at_idx
   on public.fee_payments (user_id, paid_at desc);
 create index student_assignments_user_due_idx
   on public.student_assignments (user_id, due_at);
 
 alter table public.student_profiles enable row level security;
-alter table public.academic_terms enable row level security;
+alter table public.academic_semesters enable row level security;
 alter table public.student_grades enable row level security;
 alter table public.timetable_entries enable row level security;
 alter table public.attendance_records enable row level security;
@@ -195,8 +195,8 @@ create policy "Students can update their own contact details"
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
-create policy "Students can read their own terms"
-  on public.academic_terms for select to authenticated
+create policy "Students can read their own semesters"
+  on public.academic_semesters for select to authenticated
   using (user_id = (select auth.uid()));
 create policy "Students can read published grades for their account"
   on public.student_grades for select to authenticated
@@ -254,12 +254,12 @@ create policy "Students can update their own preferences"
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
-revoke all on public.student_profiles, public.academic_terms, public.student_grades,
+revoke all on public.student_profiles, public.academic_semesters, public.student_grades,
   public.timetable_entries, public.attendance_records, public.fee_items,
   public.fee_payments, public.announcements, public.announcement_reads,
   public.student_assignments, public.student_preferences from anon, authenticated;
 
-grant select on public.student_profiles, public.academic_terms, public.student_grades,
+grant select on public.student_profiles, public.academic_semesters, public.student_grades,
   public.timetable_entries, public.attendance_records, public.fee_items,
   public.fee_payments, public.announcements, public.announcement_reads,
   public.student_assignments, public.student_preferences to authenticated;

@@ -1,4 +1,4 @@
--- Ensure officially published results are visible in the student portal's current term,
+-- Ensure officially published results are visible in the student portal's current semester,
 -- and allow result_submissions to record a 'published' status.
 
 do $$
@@ -25,29 +25,29 @@ update public.result_submissions
 set status = 'published'
 where published_at is not null and status = 'approved';
 
--- Make the most recently published term current for each student with published grades.
+-- Make the most recently published semester current for each student with published grades.
 with pub as (
-  select distinct on (user_id) user_id, term_id
+  select distinct on (user_id) user_id, semester_id
   from public.student_grades
-  where is_published = true and term_id is not null
+  where is_published = true and semester_id is not null
   order by user_id, published_at desc nulls last, updated_at desc nulls last
 )
-update public.academic_terms t
+update public.academic_semesters t
 set is_current = false
 from pub
 where t.user_id = pub.user_id
   and t.is_current = true
-  and t.id <> pub.term_id;
+  and t.id <> pub.semester_id;
 
 with pub as (
-  select distinct on (user_id) user_id, term_id
+  select distinct on (user_id) user_id, semester_id
   from public.student_grades
-  where is_published = true and term_id is not null
+  where is_published = true and semester_id is not null
   order by user_id, published_at desc nulls last, updated_at desc nulls last
 )
-update public.academic_terms t
+update public.academic_semesters t
 set is_current = true
 from pub
 where t.user_id = pub.user_id
-  and t.id = pub.term_id
+  and t.id = pub.semester_id
   and t.is_current = false;

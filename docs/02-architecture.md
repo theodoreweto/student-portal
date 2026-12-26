@@ -62,8 +62,8 @@ flowchart LR
 1. Student types Student ID (e.g. `ATI-2026-0013`) and password.
 2. `supabase-client.js` turns the Student ID into `<student-id>@students.anlo.invalid` and calls `client.auth.signInWithPassword`.
 3. Supabase Auth returns a JWT session; the browser stores it via the Supabase SDK (localStorage by default).
-4. `loadStudentData(user)` issues parallel PostgREST `select` queries using the student's JWT for `student_profiles`, `academic_terms`, `student_grades` (`is_published = true`), `timetable_entries`, `attendance_records`, `fee_items`, `fee_payments`, `announcements`, `announcement_reads`, `student_assignments`, `student_preferences`, and calls the `get_my_subjects_and_teachers` RPC.
-5. PostgreSQL RLS checks `auth.uid()` on every query; the student's own rows only are returned. `renderGrades()` shows the grades belonging to the current term.
+4. `loadStudentData(user)` issues parallel PostgREST `select` queries using the student's JWT for `student_profiles`, `academic_semesters`, `student_grades` (`is_published = true`), `timetable_entries`, `attendance_records`, `fee_items`, `fee_payments`, `announcements`, `announcement_reads`, `student_assignments`, `student_preferences`, and calls the `get_my_subjects_and_teachers` RPC.
+5. PostgreSQL RLS checks `auth.uid()` on every query; the student's own rows only are returned. `renderGrades()` shows the grades belonging to the current semester.
 
 ### 2. Staff/HOD/Teacher/Parent actions (Edge Functions)
 

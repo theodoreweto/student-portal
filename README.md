@@ -43,6 +43,11 @@ This repository is the complete source for the Anlo Technical Institute (ATI) sc
 - Full system handover PDF (technical): `docs/ATI-Student-Portal-Documentation.pdf`.
 - Full portal user manual PDF: `docs/ATI-Student-Portal-User-Manual.pdf`.
 
+## Semester-only model
+
+- ATI runs **Semester 1** and **Semester 2** only. Every portal, Edge Function, API field, and database object uses semester naming (`academic_semesters`, `semester_id`, `semester_name`).
+- Migration `supabase/migrations/20261226000000_semester_only.sql` converted legacy test labels/objects to semesters on the live project and is included for a clean rebuild.
+
 ## Excel result workflow
 
 - Teachers download an official `.xlsx` template per assigned class/subject/semester (prefilled roster; Student ID/Name locked) and upload completed files.

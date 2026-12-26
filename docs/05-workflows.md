@@ -64,7 +64,7 @@ flowchart TD
   R -->|"Admin approves (approve_teacher_registration)"| A["teachers: approved, active<br/>teacher_self_registrations: approved<br/>notification to teacher"]
   R -->|"Admin rejects / suspends"| X["approval_status = rejected / suspended<br/>is_active = false<br/>teacher cannot enter portal"]
   A --> H["HOD: list_approved_teachers<br/>assign_teacher_subject<br/>(active dept class + dept subject)"]
-  H --> AS["teacher_class_assignments<br/>department, class_name, subject,<br/>term_name (semester), academic_year, is_active = true"]
+  H --> AS["teacher_class_assignments<br/>department, class_name, subject,<br/>semester_name (semester), academic_year, is_active = true"]
   AS --> N["notification teacher_assigned"]
 ```
 
@@ -96,7 +96,7 @@ sequenceDiagram
   participant DB as PostgreSQL + Auth
 
   T->>TF: save_scores / submit_scores (class, subject, semester, rows)
-  TF->>DB: verify active assignment + class students<br/>ensureTermsForStudents<br/>upsert student_grades (draft / submitted)
+  TF->>DB: verify active assignment + class students<br/>ensureSemestersForStudents<br/>upsert student_grades (draft / submitted)
   Note over DB: status: draft → submitted<br/>is_published = false (trigger)
   TF-->>H: notification (via admin feeds)
   H->>HF: list_results → set_under_review → approve_results
@@ -107,7 +107,7 @@ sequenceDiagram
   alt Approved
     AF->>DB: grades → approved (admin_approved_at/by)<br/>submission → approved<br/>notification to HOD ("still unpublished")
     A->>AF: publish_result_submission
-    AF->>DB: grades → published, is_published = true<br/>published term set is_current = true<br/>submission → published<br/>notifications: HOD, assigned teachers, students
+    AF->>DB: grades → published, is_published = true<br/>published semester set is_current = true<br/>submission → published<br/>notifications: HOD, assigned teachers, students
     DB-->>T: Student portal RLS now returns grades
     DB-->>H: Parent portal get_student_results returns grades
   else Rejected (comment required)
@@ -129,9 +129,9 @@ sequenceDiagram
 
 `trg_sync_student_grade_publication` guarantees `student_grades.is_published = true` **if and only if** `status = 'published'`, and sets `published_at` when publishing. Student RLS includes `user_id = auth.uid() and is_published`; `parents-admin` filters on `is_published = true`.
 
-### Important term rule (fixed in migration `20261224170000`)
+### Important semester rule (fixed in migration `20261224170000`)
 
-Terms are created per student by `ensureTermsForStudents` when a teacher or HOD opens marks for a semester that does not yet exist. **Only one semester record per student can have `is_current = true`** (`academic_terms_one_current_per_student` partial unique index). When an administrator publishes a submission, `publish_result_submission` clears other current semester records and marks the **published semester** as `is_current = true` for every affected student. That makes the published results appear immediately on the student portal's **Current Semester → Academic Grades** tab. Migration `20261224170000_published_results_visibility.sql` backfilled existing published grades, submissions and current semester records. The student client also falls back to the semester with the most recently published grades if no semester is marked current.
+Semesters are created per student by `ensureSemestersForStudents` when a teacher or HOD opens marks for a semester that does not yet exist. **Only one semester record per student can have `is_current = true`** (`academic_semesters_one_current_per_semester` partial unique index). When an administrator publishes a submission, `publish_result_submission` clears other current semester records and marks the **published semester** as `is_current = true` for every affected student. That makes the published results appear immediately on the student portal's **Current Semester → Academic Grades** tab. Migration `20261224170000_published_results_visibility.sql` backfilled existing published grades, submissions and current semester records. The student client also falls back to the semester with the most recently published grades if no semester is marked current.
 
 ### Rejection paths
 
@@ -185,7 +185,7 @@ flowchart TD
   D["Admin remove_student or Data Manager delete_record"] --> B["Auth user banned 876000h<br/>student_profiles.deleted_at set<br/>recycle_bin_items snapshot saved<br/>recycle_bin_audit: deleted"]
   B --> R{"Staff chooses"}
   R -->|"restore_student / recover"| U["Auth unbanned<br/>deleted_at/by/reason cleared<br/>snapshot restored<br/>bin item removed<br/>audit: recovered"]
-  R -->|"permanently_delete_student / purge"| P["Delete linked admission_applications<br/>+ their admission-documents files<br/>Delete student_profiles (DB CASCADE clears<br/>terms, grades, attendance, fees, parent links,<br/>assignments, preferences, timetable)<br/>Delete student_account_requests<br/>Delete recycle_bin_items<br/>Best-effort auth.admin.deleteUser<br/>audit: purged"]
+  R -->|"permanently_delete_student / purge"| P["Delete linked admission_applications<br/>+ their admission-documents files<br/>Delete student_profiles (DB CASCADE clears<br/>semesters, grades, attendance, fees, parent links,<br/>assignments, preferences, timetable)<br/>Delete student_account_requests<br/>Delete recycle_bin_items<br/>Best-effort auth.admin.deleteUser<br/>audit: purged"]
 ```
 
 - Soft-deleted students disappear from the student portal immediately because the `student_profiles` SELECT RLS policy requires `deleted_at is null`.

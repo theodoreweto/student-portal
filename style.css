@@ -768,7 +768,7 @@ body{background:#dde4ec}
 .student-greeting-meta{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
 .student-greeting-date{color:rgba(255,255,255,.88);font-size:13px;font-weight:600;white-space:nowrap}
 .student-greeting-semester{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.student-greeting-term{color:rgba(255,255,255,.78);font-size:10px;font-weight:600}
+.student-greeting-semester-label{color:rgba(255,255,255,.78);font-size:10px;font-weight:600}
 .student-greeting-week{padding:5px 10px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
 .student-greeting-shapes{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
 .student-greeting-shape{position:absolute;display:block;opacity:.11}

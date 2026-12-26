@@ -49,7 +49,7 @@ The Supabase CLI is linked to the project via `supabase/.temp/linked-project.jso
 5. Update all six `supabase-config.js` files with the new project URL and **publishable** key. Student config also has `studentEmailDomain` (default `students.anlo.invalid`).
 6. Update `allowedOrigins` in all five Edge Functions to the school's GitHub Pages domain and deploy them.
 7. Create the first administrator account in Supabase Auth and insert its UUID into `public.admins` (role `admin`, `is_active = true`). There is no public admin registration.
-8. Sign in to the Admin portal, then create departments, subjects, academic years/terms and HOD accounts through the portal (HOD accounts are created by the administrator and assigned a `department_id`).
+8. Sign in to the Admin portal, then create departments, subjects, academic years/semesters and HOD accounts through the portal (HOD accounts are created by the administrator and assigned a `department_id`).
 9. Publish the repository to GitHub Pages (branch `main`, root directory).
 10. Smoke-test with non-real data: public application upload, enrollment and credential notice, teacher registration/approval/assignment, marks entry, HOD approval, admin publication, student and parent login, and recycle-bin restore/permanent delete. Delete test records before going live.
 
@@ -72,18 +72,18 @@ The Supabase CLI is linked to the project via `supabase/.temp/linked-project.jso
 ## 5. Backups, privacy and retention
 
 - Enable Supabase daily database backups; the database is the single source of truth. Browser storage only holds session tokens and preferences.
-- Private admission documents live in the `admission-documents` bucket; back up Storage separately if the school requires long-term document retention.
+- Private admission documents live in the `admission-documents` bucket; back up Storage separately if the school requires long-semester document retention.
 - Passwords are hashed by Supabase Auth. Generated passwords are displayed only in the private credential notice dialog and should be handed to the student/parent through a private channel. For student notice recovery, an AES-256-GCM encrypted copy is stored in `student_access_credentials` (service-role only, key derived from `SUPABASE_SERVICE_ROLE_KEY` + `user_id`); it is deleted as soon as the student changes their own password. Parent passwords are not stored.
-- Deleting a student permanently removes linked applications, documents, profile (cascading terms, grades, attendance, fees, parent links, assignments, preferences, timetable), account requests and recycle-bin entries, and then deletes the Auth user. Confirm with the school's retention policy before permanent deletion.
+- Deleting a student permanently removes linked applications, documents, profile (cascading semesters, grades, attendance, fees, parent links, assignments, preferences, timetable), account requests and recycle-bin entries, and then deletes the Auth user. Confirm with the school's retention policy before permanent deletion.
 - Before widely publishing the public application form, add rate limiting or a CAPTCHA; the function currently has a hidden honeypot field only.
 
 ## 6. Troubleshooting guide
 
 | Symptom | Likely cause | What to check / fix |
 | --- | --- | --- |
-| Published results do not appear for a student | Grades are attached to a term that is not the student's current term, or `is_published` is false | Check `student_grades` (`status = 'published'`, `is_published = true`) and `academic_terms.is_current` for that `user_id`. Publishing through the current Edge Function sets the published term as current automatically; migration `20261224170000_published_results_visibility.sql` backfilled existing rows. |
+| Published results do not appear for a student | Grades are attached to a semester that is not the student's current semester, or `is_published` is false | Check `student_grades` (`status = 'published'`, `is_published = true`) and `academic_semesters.is_current` for that `user_id`. Publishing through the current Edge Function sets the published semester as current automatically; migration `20261224170000_published_results_visibility.sql` backfilled existing rows. |
 | Student sees "Student ID or password is incorrect" | Wrong ID/password, account deleted/banned, or no `student_profiles` row | Check Auth user `<student-id>@students.anlo.invalid`, verify `student_profiles.user_id`, and check `banned_until`. |
-| Teacher cannot enter marks | Registration pending/rejected/suspended, no active `teacher_class_assignments` row, or class/subject/term mismatch | Verify `teacher_account_requests.status = 'approved'`, `teachers.is_active = true`, and an active assignment for the exact class, subject and term. |
+| Teacher cannot enter marks | Registration pending/rejected/suspended, no active `teacher_class_assignments` row, or class/subject/semester mismatch | Verify `teacher_account_requests.status = 'approved'`, `teachers.is_active = true`, and an active assignment for the exact class, subject and semester. |
 | HOD cannot see a class or teacher | HOD has no `department_id`, or class/teacher belongs to a different department | Set `hods.department_id`, check `department_classes` and `teacher_class_assignments.department`. Legacy HOD rows use a department-name fallback/backfill. |
 | Admin cannot publish a submission | Submission is not in `approved` status, or grades are not linked to the submission via `submission_id` | Approve the submission first (`approve_result_submission`), then call `publish_result_submission`; check `student_grades.submission_id`. |
 | "Origin is not allowed" | Site served from a domain not in `allowedOrigins` | Add the origin to all five Edge Functions and redeploy. |
@@ -103,7 +103,7 @@ The Supabase CLI is linked to the project via `supabase/.temp/linked-project.jso
 ## 8. Handover sign-off checklist
 
 - [ ] School has administrator credentials and can sign in to `/admissions/staff.html`.
-- [ ] Departments, subjects, academic years/terms and HOD accounts are entered and verified.
+- [ ] Departments, subjects, academic years/semesters and HOD accounts are entered and verified.
 - [ ] At least one test student, one approved teacher and one parent have completed the full marks → publication → student/parent visibility cycle with test data, then test records were removed.
 - [ ] School understands that only administrators publish results; student and parent credentials are shared privately, and Admin can reopen the same student access notice until the student changes their password.
 - [ ] School has a private procedure for distributing credential notices and a password-reset procedure for students/staff/parents.

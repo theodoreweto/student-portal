@@ -89,7 +89,7 @@
         $('greetingName').textContent = salute + ', ' + (parent.full_name || 'Parent / Guardian');
       }
       if ($('studentsCount')) $('studentsCount').textContent = String(students.length);
-      if ($('termsCount')) $('termsCount').textContent = '—';
+      if ($('semestersCount')) $('semestersCount').textContent = '—';
       var sel = $('studentSelect');
       sel.innerHTML = '<option value="">Select a student</option>' + students.map(function(s){
         var label = (s.full_name || 'Student') + (s.student_id ? ' ('+s.student_id+')' : '') + (s.form ? ' - '+s.form : '');
@@ -123,20 +123,20 @@
     var studentId = $('studentSelect').value;
     var student = students.find(function(s){ return s.user_id === studentId; });
     renderStudentSummary(student);
-    if ($('termsCount')) $('termsCount').textContent = '—';
+    if ($('semestersCount')) $('semestersCount').textContent = '—';
     if (!studentId) { $('resultsContainer').innerHTML = '<span class="muted">Select a student to load published results.</span>'; return; }
     $('resultsContainer').innerHTML = '<span class="muted">Loading published results…</span>';
     try {
       var res = await invoke('get_student_results', { student_user_id: studentId });
-      var terms = res.terms || [];
-      if ($('termsCount')) $('termsCount').textContent = String(terms.length);
-      if (!terms.length) { $('resultsContainer').innerHTML = '<p class="muted">No published results are available for this student yet. Results appear here once the school publishes them.</p>'; return; }
-      $('resultsContainer').innerHTML = terms.map(function(term){
-        var rows = term.rows || [];
+      var semesters = res.semesters || [];
+      if ($('semestersCount')) $('semestersCount').textContent = String(semesters.length);
+      if (!semesters.length) { $('resultsContainer').innerHTML = '<p class="muted">No published results are available for this student yet. Results appear here once the school publishes them.</p>'; return; }
+      $('resultsContainer').innerHTML = semesters.map(function(semester){
+        var rows = semester.rows || [];
         var avg = rows.length ? (rows.reduce(function(sum,r){ return sum + (Number(r.score)||0); },0) / rows.length) : 0;
-        return '<div class="term-block">' +
-          '<div class="term-head"><div><h3>'+escapeHtml(term.term_name || 'Term')+'</h3>' +
-          '<div class="term-meta">'+rows.length+' published subject' + (rows.length === 1 ? '' : 's') + ' • Average: '+avg.toFixed(1)+'</div></div>' +
+        return '<div class="semester-block">' +
+          '<div class="semester-head"><div><h3>'+escapeHtml(semester.semester_name || 'Semester')+'</h3>' +
+          '<div class="semester-meta">'+rows.length+' published subject' + (rows.length === 1 ? '' : 's') + ' • Average: '+avg.toFixed(1)+'</div></div>' +
           '<span class="status-chip published">Published</span></div>' +
           '<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Class score (30)</th><th>Exam score (70)</th><th>Total (100)</th><th>Grade</th><th>Remark</th></tr></thead><tbody>' +
           rows.map(function(r){

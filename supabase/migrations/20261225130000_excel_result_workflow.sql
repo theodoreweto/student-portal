@@ -95,7 +95,7 @@ create table if not exists public.result_upload_batches (
   department_id uuid references public.departments(id) on delete set null,
   class_name text not null,
   subject text not null,
-  term_name text not null,
+  semester_name text not null,
   academic_year text,
   file_name text not null,
   file_size_bytes integer,
@@ -124,7 +124,7 @@ create table if not exists public.result_upload_batches (
 );
 
 create index if not exists result_upload_batches_teacher_idx on public.result_upload_batches (teacher_user_id, created_at desc);
-create index if not exists result_upload_batches_scope_idx on public.result_upload_batches (class_name, subject, term_name, academic_year);
+create index if not exists result_upload_batches_scope_idx on public.result_upload_batches (class_name, subject, semester_name, academic_year);
 create index if not exists result_upload_batches_status_idx on public.result_upload_batches (status, created_at desc);
 
 do $$
@@ -147,7 +147,7 @@ create table if not exists public.result_corrections (
   student_name text,
   class_name text,
   subject text,
-  term_name text,
+  semester_name text,
   academic_year text,
   previous_assessment_score numeric(5,2),
   previous_examination_score numeric(5,2),
@@ -186,7 +186,7 @@ create table if not exists public.result_audit_logs (
   entity_id uuid,
   class_name text,
   subject text,
-  term_name text,
+  semester_name text,
   academic_year text,
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
